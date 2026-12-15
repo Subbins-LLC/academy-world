@@ -79,8 +79,8 @@ export function PracticeBoard({ rows, enabled, title }: { rows: { name: string; 
   if (!enabled) return null
   const max = Math.max(1, ...rows.map((r) => r.minutes))
   return (
-    <div data-testid="practice-board" className="rounded-xl bg-white p-3 text-sm shadow-sm">
-      <div className="mb-1 font-bold">🏃 {title}</div>
+    <div data-testid="practice-board" className={title ? 'rounded-xl bg-white p-3 text-sm shadow-sm' : 'text-sm'}>
+      {title && <div className="mb-1 font-bold">🏃 {title}</div>}
       {rows.length === 0 && <div className="text-slate-400">—</div>}
       {rows.slice(0, 8).map((r) => (
         <div key={r.name} className="mb-1 flex items-center gap-2">

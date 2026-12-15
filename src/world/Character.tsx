@@ -92,6 +92,8 @@ export function useCharacter(name: CharacterName): CharacterRig {
         const prev = actions[r.current]
         next.reset().setEffectiveWeight(1).fadeIn(fade).play()
         prev?.fadeOut(fade)
+        // The very first clip is applied at once, so no frame ever shows the bind (T) pose.
+        if (!prev) r.mixer.update(0)
         r.current = clipName
       },
     }

@@ -245,5 +245,18 @@ export function buildDemoData() {
   ] as const
   log.forEach(([at, who, what], k) => docs.push([`staffLog/log-${k + 1}`, { academyId: a, at: new Date(at), who, what }]))
 
+  // This month's AI usage for the seeded lessons, at the measured rates (README "Business": ~$0.035 per lesson, voice
+  // included; a reports run ~$0.02), so the owner's board shows a real cost estimate, not $0 next to the minutes.
+  const month = kstMonthId(TODAY)
+  const thisMonth = docs.filter(([path, d]) => path.startsWith('lessons/') && kstMonthId((d.date as Date).getTime()) === month)
+  const lessonUsd = thisMonth.length * 0.035
+  docs.push([`usage/${a}_${month}`, {
+    academyId: a, month, updatedAt: new Date(TODAY), seeded: true,
+    calls: thisMonth.length * 8 + 2, tokensIn: thisMonth.length * 8 * 1080, tokensOut: thisMonth.length * 8 * 80,
+    ttsChars: thisMonth.length * 8 * 134, lessonMinutes: thisMonth.reduce((n, [, d]) => n + (Number(d.minutes) || 0), 0),
+    costUsd: Math.round((lessonUsd + 0.02) * 1000) / 1000,
+    byKind: { lesson: { calls: thisMonth.length * 8, costUsd: lessonUsd }, reports: { calls: 2, costUsd: 0.02 } },
+  }])
+
   return { academyName, docs, authUsers, lessonCount }
 }

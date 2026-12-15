@@ -74,7 +74,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         const last = ls[ls.length - 1]
         const daysSince = last ? Math.floor((now - ms(last.date)) / KST.DAY) : 99
         const drop = ls.length >= 2 ? (ls[ls.length - 2].score ?? 0) - (last.score ?? 0) : 0
-        const reason = daysSince >= 6 ? (lang === 'ko' ? `${daysSince}일째 수업 없음` : `no lesson for ${daysSince} days`) : drop >= 5 ? (lang === 'ko' ? `점수 ${drop}점 하락` : `score down ${drop}`) : ''
+        const reason = daysSince >= 6 ? (lang === 'ko' ? `${daysSince}일째 수업 없음` : `no lesson for ${daysSince} days`) : drop >= 5 ? (lang === 'ko' ? `점수 ${drop}점 하락` : `score dropped ${drop} points`) : ''
         return { id: s.id, name: s.name as string, reason, daysSince }
       })
       .filter((x) => x.reason)
@@ -195,7 +195,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           {academy.showPracticeBoard === false ? (
             <Empty>{t('practiceBoardOff')}</Empty>
           ) : (
-            <PracticeBoard enabled title={t('practiceBoard')} rows={(() => {
+            <PracticeBoard enabled title="" rows={(() => {
               const by = new Map<string, number>()
               for (const l of thisWeek) by.set(l.studentId, (by.get(l.studentId) ?? 0) + (Number(l.minutes) || 0))
               return [...by.entries()].map(([id, minutes]) => ({ name: names.get(id) ?? id, minutes })).sort((x, y) => y.minutes - x.minutes)
@@ -279,21 +279,24 @@ const Empty = ({ children }: { children: React.ReactNode }) => <div className="t
 /** This month's lesson minutes and AI cost estimate, from lessons actually run and metered AI usage (Phase 17). */
 function UsageCard({ academyId }: { academyId: string }) {
   const { t } = useT()
-  const now = Date.now()
-  // First day of this month in Korean time.
-  const monthStart = Timestamp.fromMillis(kstDayStart(now) - (new Date(now + 9 * 3600_000).getUTCDate() - 1) * KST.DAY)
-  const [usage, setUsage] = useState<{ minutes: number; cost: number } | null>(null)
+  // This month in Korean time. Keyed by the month id, so the listeners below are set up once, not on every render
+  // (a new Timestamp each render used to re-subscribe in a loop).
+  const month = kstMonthId(Date.now())
+  const [minutes, setMinutes] = useState(0)
+  const [cost, setCost] = useState(0)
   useEffect(() => {
     if (!academyId) return
+    const now = Date.now()
+    const monthStart = Timestamp.fromMillis(kstDayStart(now) - (new Date(now + 9 * 3600_000).getUTCDate() - 1) * KST.DAY)
     const u1 = onSnapshot(query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', monthStart)),
-      (s) => setUsage((cur) => ({ minutes: s.docs.reduce((n, d) => n + (Number(d.get('minutes')) || 0), 0), cost: cur?.cost ?? 0 })))
-    const u2 = onSnapshot(fsDoc(db, 'usage', `${academyId}_${kstMonthId(now)}`), (d) => setUsage((cur) => ({ minutes: cur?.minutes ?? 0, cost: Number(d.get('costUsd') ?? 0) })))
+      (s) => setMinutes(s.docs.reduce((n, d) => n + (Number(d.get('minutes')) || 0), 0)))
+    const u2 = onSnapshot(fsDoc(db, 'usage', `${academyId}_${month}`), (d) => setCost(Number(d.get('costUsd') ?? 0)))
     return () => (u1(), u2())
-  }, [academyId, monthStart])
+  }, [academyId, month])
   return (
     <div data-testid="usage-card" className="text-sm">
-      <div className="text-2xl font-extrabold">{usage?.minutes ?? 0} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
-      <div className="text-xs text-slate-500">{t('aiCostEstimate')}: ${(usage?.cost ?? 0).toFixed(3)}</div>
+      <div className="text-2xl font-extrabold">{minutes} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
+      <div className="text-xs text-slate-500">{t('aiCostEstimate')}: ${cost < 1 ? cost.toFixed(3) : cost.toFixed(2)}</div>
     </div>
   )
 }

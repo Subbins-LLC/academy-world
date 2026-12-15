@@ -51,7 +51,7 @@ try {
   await owner.goto(`${BASE}/?e2e=1&as=demo-owner@sunshine.demo`)
   await owner.locator('[data-testid=hud-owner-board]').click({ timeout: 40000 })
   check(await until(owner, async () => ((await owner.locator('[data-testid=usage-card]').textContent()) ?? '').includes(String(expectedMinutes))), `the board shows this month's lesson minutes (${expectedMinutes} expected)`)
-  check(await until(owner, async () => /AI cost estimate: \$0\.\d{3}/.test((await owner.locator('[data-testid=usage-card]').textContent()) ?? '')), 'the board shows an AI cost estimate')
+  check(await until(owner, async () => /AI cost estimate: \$\d+\.\d{2,3}/.test((await owner.locator('[data-testid=usage-card]').textContent()) ?? '')), 'the board shows an AI cost estimate')
   await owner.screenshot({ path: `${OUT}/p17-usage.png` })
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)
 } finally {
