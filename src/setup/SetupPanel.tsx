@@ -1,3 +1,4 @@
+import { InviteCards, type InviteCard } from './InviteCards'
 import { LaunchChecklist, useLaunchSteps, type LaunchStepId } from './LaunchChecklist'
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
@@ -202,6 +203,7 @@ function People() {
       setBusy(false)
     }
   }
+  const [cards, setCards] = useState<InviteCard[] | null>(null)
   const copy = async (code: string) => {
     await navigator.clipboard?.writeText(inviteLink(code)).catch(() => {})
     setCopied(code)
@@ -236,7 +238,15 @@ function People() {
         {last.some((p) => p.error) && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{last.filter((p) => p.error).map((p) => `${p.name}: ${p.error}`).join(' · ')}</div>}
       </div>
       <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
-        <div className="mb-1 font-bold">{t('inviteLinks')}</div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="font-bold">{t('inviteLinks')}</div>
+          {sorted.some((i) => i.role === 'student') && (
+            <button data-testid="print-student-cards" onClick={() => setCards(sorted.filter((i) => i.role === 'student').map((i) => ({ code: i.id, name: i.name, role: i.role })))}
+              className="rounded-lg bg-orange-500 px-2.5 py-1 text-xs font-bold text-white hover:bg-orange-600">
+              {t('printAllCards')}
+            </button>
+          )}
+        </div>
         <div className="mb-2 text-xs text-slate-500">{t('inviteHelp')}</div>
         {sorted.length === 0 && <div className="text-slate-400">—</div>}
         {sorted.map((i) => (
@@ -245,12 +255,18 @@ function People() {
               <span className="font-semibold">{i.name}</span> <span className="text-xs text-slate-500">· {i.role === 'teacher-admin' ? t('role.teacher-admin') : t(`role.${i.role}` as 'role.student')}</span>
               {(i.acceptedUids ?? []).length > 0 && <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">{t('joined')}</span>}
             </span>
-            <button onClick={() => void copy(i.id)} className="shrink-0 rounded bg-slate-100 px-2 py-1 font-mono text-xs hover:bg-slate-200">
-              {copied === i.id ? t('copied') : `/join/${i.id}`}
-            </button>
+            <span className="flex shrink-0 items-center gap-1">
+              <button data-testid="pp-copy" onClick={() => void copy(i.id)} title={inviteLink(i.id)} className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold hover:bg-slate-200">
+                {copied === i.id ? `✓ ${t('copied')}` : `📋 ${t('copyLink')}`}
+              </button>
+              <button data-testid="pp-card" onClick={() => setCards([{ code: i.id, name: i.name, role: i.role }])} className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold hover:bg-slate-200">
+                🪪 {t('card')}
+              </button>
+            </span>
           </div>
         ))}
       </div>
+      {cards && <InviteCards cards={cards} link={inviteLink} onClose={() => setCards(null)} />}
     </div>
   )
 }

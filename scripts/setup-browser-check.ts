@@ -68,6 +68,15 @@ try {
   const studentCode = await owner.locator('[data-testid=pp-invite][data-name="Jiho Park"]').getAttribute('data-code')
   const parentCode = await owner.locator('[data-testid=pp-invite][data-name="Minji Park"]').getAttribute('data-code')
 
+  // Printable student cards: a QR code per student that opens their own link (kids often have no email).
+  await owner.locator('[data-testid=print-student-cards]').click()
+  const cardOk = await until(owner, async () => (await owner.locator('[data-testid=invite-card] img').count()) === 1
+    && ((await owner.locator('[data-testid=invite-card] img').getAttribute('src')) ?? '').startsWith('data:image/png'), 15000)
+  const cardText = (await owner.locator('[data-testid=invite-card]').first().textContent()) ?? ''
+  check(cardOk && cardText.includes('Jiho Park') && cardText.includes(`/join/${studentCode}`), "printable student card with a QR code for the student's own link")
+  await owner.screenshot({ path: `${OUT}/p9-cards.png` })
+  await owner.getByRole('button', { name: 'Close', exact: true }).click()
+
   // ---- The student opens the invite link and takes a lesson ----
   const student = await fresh(browser, `${BASE}/join/${studentCode}?e2e=1`)
   await student.locator('[data-testid=join-btn]').click({ timeout: 20000 })

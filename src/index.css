@@ -5,6 +5,8 @@ html, body, #root { height: 100%; margin: 0; }
   body * { visibility: hidden; }
   .print-cert, .print-cert * { visibility: visible; }
   .print-cert { position: fixed; left: 0; top: 0; border: 6px double #b45309; }
+  .print-cards, .print-cards * { visibility: visible; }
+  .print-cards { position: absolute; left: 0; top: 0; width: 100%; }
 }
 body { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background: #bfe3f5; }
 
