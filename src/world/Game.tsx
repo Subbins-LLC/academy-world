@@ -91,6 +91,13 @@ export function Game() {
   const lessonDone = useLesson((s) => s.phase === 'done')
   const bubbles = useOffice((s) => s.bubbles)
   const canLesson = role === 'student'
+  const [menu, setMenu] = useState(false)
+  useEffect(() => {
+    if (!menu) return
+    const close = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('[data-hud-menu]')) setMenu(false) }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [menu])
   const [chooser, setChooser] = useState(false)
   const praise = useRef(0)
   const muted = useMuted()
@@ -197,7 +204,11 @@ export function Game() {
     // Room names sit over each doorway, so they never cover the teacher.
     ...(Object.keys(DOORS) as (keyof typeof DOORS)[]).map((id) => ({
       id: `room-${id}`,
-      at: [(DOORS[id].inside[0] + DOORS[id].outside[0]) / 2, WALL_HEIGHT + 0.9, (DOORS[id].inside[1] + DOORS[id].outside[1]) / 2] as [number, number, number],
+      // Doors in the near (south) wall face away from the camera: a label above them would float in the middle of
+      // the courtyard, right under the avatar. Those labels sit on the door itself instead.
+      at: (DOORS[id].inside[1] > DOORS[id].outside[1] + 1
+        ? [DOORS[id].outside[0], 1.25, DOORS[id].outside[1] + 0.9]
+        : [(DOORS[id].inside[0] + DOORS[id].outside[0]) / 2, WALL_HEIGHT + 0.9, (DOORS[id].inside[1] + DOORS[id].outside[1]) / 2]) as [number, number, number],
       hidden: room === id, // no need to label the room you're standing in
       content: <div className={pill}>{roomName(id)}</div>,
     })),
@@ -276,11 +287,11 @@ export function Game() {
       {sceneReady && <WelcomeCaption name={academy.name || 'Academy World'} />}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
-        <div data-testid="room" data-room={room} className="shrink-0 rounded-xl bg-white/90 px-3 py-1.5 shadow sm:px-4 sm:py-2">
+        <div data-testid="room" data-room={room} data-hud-block className="shrink-0 rounded-xl bg-white/90 px-3 py-1.5 shadow sm:px-4 sm:py-2">
           <div className="text-[11px] text-slate-500 sm:text-xs">{t('youAreIn')}</div>
           <div className="text-base font-bold text-slate-800 sm:text-lg">{roomName(room)}</div>
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+        <div data-hud-block className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {lessonActive && !lessonDone && (
             <button data-testid="end-lesson" onClick={endLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
               {t('endLesson')}
@@ -327,17 +338,42 @@ export function Game() {
               <span className="ml-2 text-slate-500">{t(`role.${profile.role}`)}</span>
             </div>
           )}
-          <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
-            {muted ? '🔇' : '🔊'}
-          </button>
-          <button onClick={toggle} aria-label={t('language')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
-            <span className="sm:hidden">{lang === 'en' ? '한' : 'EN'}</span>
-            <span className="hidden sm:inline">{t('language')}</span>
-          </button>
-          <button onClick={leave} aria-label={t('signOut')} title={t('signOut')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
-            <span className="sm:hidden">🚪</span>
-            <span className="hidden sm:inline">{t('signOut')}</span>
-          </button>
+          <div className="hidden items-center gap-2 sm:flex">
+            <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+              {muted ? '🔇' : '🔊'}
+            </button>
+            <button onClick={toggle} aria-label={t('language')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+              {t('language')}
+            </button>
+            <button onClick={leave} aria-label={t('signOut')} title={t('signOut')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+              {t('signOut')}
+            </button>
+          </div>
+          {/* Phones: sound, language and sign out live in one menu, so the role buttons fit on a single row. */}
+          <div data-hud-menu className="relative sm:hidden">
+            <button data-testid="hud-menu" onClick={() => setMenu(!menu)} aria-label={t('menu')} aria-expanded={menu} className="min-h-[40px] min-w-[40px] rounded-xl bg-white/90 px-3 py-2 text-sm font-bold shadow">
+              {muted ? '🔇' : '⋯'}
+            </button>
+            {menu && (
+              <div data-testid="hud-menu-list" className="absolute right-0 top-12 z-30 w-48 overflow-hidden rounded-2xl bg-white text-sm text-slate-800 shadow-xl ring-1 ring-black/5">
+                {profile && (
+                  <div className="border-b border-slate-100 px-4 py-2.5">
+                    <div className="font-semibold">{profile.displayName}</div>
+                    <div className="text-xs text-slate-500">{t(`role.${profile.role}`)}</div>
+                  </div>
+                )}
+                <button data-testid="mute-phone" onClick={() => { setMuted(!muted); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
+                  {muted ? `🔊 ${t('unmute')}` : `🔇 ${t('mute')}`}
+                </button>
+                <button onClick={() => { toggle(); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
+                  🌐 {lang === 'en' ? '한국어' : 'English'}
+                </button>
+                <button onClick={leave} className="block w-full px-4 py-3 text-left text-rose-600 hover:bg-rose-50">
+                  🚪 {t('signOut')}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

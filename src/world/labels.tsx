@@ -22,16 +22,32 @@ const tmp = new THREE.Vector3()
 export function LabelProjector() {
   const { camera, size } = useThree()
   useFrame(() => {
+    // Screen boxes of the HUD (cards and buttons): a label never shows underneath them.
+    const blocks = Array.from(document.querySelectorAll<HTMLElement>('[data-hud-block]')).map((b) => b.getBoundingClientRect())
+    const root = document.querySelector('[data-label-layer]')?.getBoundingClientRect()
     for (const [id, el] of elements) {
       const p = positions.get(id)
       if (!p) continue
       const dist = camera.position.distanceTo(p.v)
       tmp.copy(p.v).project(camera)
-      const visible = tmp.z < 1 && dist < p.max && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2
+      let visible = tmp.z < 1 && dist < p.max && Math.abs(tmp.x) < 1.1 && tmp.y > -1 && tmp.y < 1
+      let x = 0
+      let y = 0
+      if (visible) {
+        // Nudge sideways so a room name near the edge is shown whole, not cut off.
+        const w = el.offsetWidth
+        const h = el.offsetHeight
+        const half = w / 2 + 6
+        x = THREE.MathUtils.clamp((tmp.x * 0.5 + 0.5) * size.width, half, Math.max(half, size.width - half))
+        y = (-tmp.y * 0.5 + 0.5) * size.height
+        if (y - h < 2) visible = false // would stick out past the top edge
+        else if (root) {
+          const L = root.left + x - w / 2, R = L + w, B = root.top + y, T = B - h
+          if (blocks.some((r) => L < r.right && R > r.left && T < r.bottom && B > r.top)) visible = false
+        }
+      }
       el.style.display = visible ? '' : 'none'
       if (!visible) continue
-      const x = (tmp.x * 0.5 + 0.5) * size.width
-      const y = (-tmp.y * 0.5 + 0.5) * size.height
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`
       el.style.zIndex = String(Math.round(1000 - dist * 10))
     }
@@ -42,7 +58,7 @@ export function LabelProjector() {
 /** Outside the Canvas: the label elements. `isolate` keeps their z-index inside this layer, so panels and the HUD stay on top. */
 export function LabelLayer({ labels }: { labels: LabelSpec[] }) {
   return (
-    <div className="pointer-events-none absolute inset-0 isolate overflow-hidden">
+    <div data-label-layer className="pointer-events-none absolute inset-0 isolate overflow-hidden">
       {labels.map((l) => {
         positions.set(l.id, { v: new THREE.Vector3(...l.at), max: l.maxDistance ?? 60 })
         return (

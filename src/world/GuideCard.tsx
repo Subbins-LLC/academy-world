@@ -22,7 +22,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
     setOpen(!open)
   }
   return (
-    <div data-testid="guide" className="pointer-events-auto absolute left-3 top-[78px] w-[min(300px,calc(100vw-1.5rem))] sm:left-4 sm:top-[92px] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
+    <div data-testid="guide" data-hud-block className="pointer-events-auto absolute left-3 top-[78px] w-[min(300px,calc(100vw-1.5rem))] sm:left-4 sm:top-[92px] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
       <button onClick={toggle} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-extrabold">
         <span>🧭 {t('whereToGo')}</span>
         <span className="text-slate-400">{open ? '–' : '+'}</span>
@@ -44,7 +44,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
                   <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">✓ {t('youAreHere')}</span>
                 ) : (
                   <button data-testid={`go-${id}`} onClick={() => onGo(id)}
-                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow ${i === 0 ? 'bg-orange-500 hover:bg-orange-600' : 'bg-slate-700 hover:bg-slate-800'}`}>
+                    className={`shrink-0 min-h-[34px] rounded-lg px-3 py-2 text-xs font-bold text-white shadow ${i === 0 ? 'bg-orange-500 hover:bg-orange-600' : 'bg-slate-700 hover:bg-slate-800'}`}>
                     {t('takeMeThere')}
                   </button>
                 )}
@@ -52,7 +52,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
             )
           })}
           {phone && all.length > 1 && (
-            <button onClick={() => setMore(!more)} className="w-full rounded-lg py-1 text-xs font-semibold text-slate-500">
+            <button onClick={() => setMore(!more)} className="w-full min-h-[36px] rounded-lg py-2 text-xs font-semibold text-slate-500">
               {more ? '−' : `+ ${t('morePlaces')} (${all.length - 1})`}
             </button>
           )}

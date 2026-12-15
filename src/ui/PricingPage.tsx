@@ -116,7 +116,7 @@ export function PricingPage() {
             <div data-testid="pricing-calc" className="rounded-3xl bg-slate-900 p-6 text-white shadow-lg">
               <div className="text-sm font-bold uppercase tracking-wider text-orange-300">{c.calcTitle}</div>
               <div className="mt-2 text-lg font-bold">{c.calcStudents(n)}</div>
-              <input type="range" min={10} max={300} step={5} value={n} onChange={(e) => setN(Number(e.target.value))} className="mt-2 w-full accent-orange-500" aria-label={c.calcTitle} />
+              <input type="range" min={10} max={300} step={5} value={n} onChange={(e) => setN(Number(e.target.value))} className="mt-2 h-8 w-full cursor-pointer accent-orange-500" aria-label={c.calcTitle} />
               <div className="mt-3 text-4xl font-extrabold">{monthly}<span className="ml-1 text-base font-semibold text-slate-300">{c.calcMonthly}</span></div>
               <div className="mt-1 text-sm text-slate-300">{c.calcLessons(n * LESSONS_PER_MONTH)}</div>
               <div className="text-sm text-slate-300">{c.calcPerLesson(perLesson)}</div>

@@ -37,8 +37,8 @@ export function PrivacyPage() {
     <div data-testid="privacy-page" className="h-full overflow-y-auto bg-slate-50 px-6 py-10 text-slate-800">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
-          <a href="/" className="text-sm font-semibold text-orange-600">← Academy World</a>
-          <button onClick={toggle} className="rounded-lg bg-white px-3 py-1 text-sm shadow">{t('language')}</button>
+          <a href="/" className="inline-block py-2 text-sm font-semibold text-orange-600">← Academy World</a>
+          <button onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm shadow">{t('language')}</button>
         </div>
         <h1 className="text-3xl font-extrabold">{c.title}</h1>
         <div className="mb-6 text-sm text-slate-500">{c.updated}</div>

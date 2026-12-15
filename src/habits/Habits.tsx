@@ -31,13 +31,13 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
   const unlocked = Math.max(1, Math.floor((current + Number(s?.missions ?? 0)) / 1)) // cosmetic unlock steps
   if (phone && !expanded)
     return (
-      <button data-testid="mission-chip" onClick={() => setExpanded(true)}
+      <button data-testid="mission-chip" data-hud-block onClick={() => setExpanded(true)}
         className="pointer-events-auto absolute bottom-[200px] right-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
         🎯 {doneToday ? '✅' : t('todaysMission')} <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>
       </button>
     )
   return (
-    <div data-testid="mission-card" className="pointer-events-auto absolute right-3 top-auto bottom-[200px] w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
+    <div data-testid="mission-card" data-hud-block className="pointer-events-auto absolute right-3 top-auto bottom-[200px] w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
       {phone && <button onClick={() => setExpanded(false)} aria-label="Close" className="absolute right-2 top-1 text-slate-400">✕</button>}
       <div className="flex items-center justify-between">
         <div className="font-bold">🎯 {t('todaysMission')}</div>
@@ -59,7 +59,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
           {COSMETICS.map((c) => (
             <button key={c.id} data-testid={`cosmetic-${c.id}`} onClick={() => onCosmetic(c.id)}
               title={lang === 'ko' ? c.ko : c.en}
-              className={`rounded-lg border px-1.5 py-1 ${(s?.cosmetic ?? 'none') === c.id ? 'border-orange-500 bg-orange-50' : 'border-slate-200'}`}>
+              className={`min-h-[36px] min-w-[36px] rounded-lg border px-1.5 py-1 ${(s?.cosmetic ?? 'none') === c.id ? 'border-orange-500 bg-orange-50' : 'border-slate-200'}`}>
               {c.id === 'none' ? '🚫' : c.id === 'cap-red' ? '🧢' : c.id === 'cap-blue' ? '🧢' : '⭐'}
             </button>
           ))}

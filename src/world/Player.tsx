@@ -18,6 +18,12 @@ function playDoor() {
 
 const SPEED = 5
 const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
+/** Follow-camera offset. A portrait screen (phone, iPad held upright) sees a narrow slice of the campus,
+ *  so the camera rises and steps back until about as much of the academy is in view as on a laptop. */
+const followOffset = (aspect: number) => {
+  const scale = THREE.MathUtils.clamp(Math.pow(1.3 / Math.max(0.3, aspect), 0.75), 1, 1.85)
+  return CAMERA_OFFSET.clone().multiplyScalar(scale)
+}
 
 // Lesson close-up: like a video call with the student's own teacher (in their own classroom, see stage.ts).
 // The camera sits in front of her at head height, shifted right so the teacher is on the left and the board fits right.
@@ -118,7 +124,8 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
       evs.forEach((ev) => window.addEventListener(ev, endIntro, { once: true }))
       return () => evs.forEach((ev) => window.removeEventListener(ev, endIntro))
     }
-    camera.position.set(SPAWN[0] + CAMERA_OFFSET.x, CAMERA_OFFSET.y, SPAWN[1] + CAMERA_OFFSET.z)
+    const off = followOffset((camera as THREE.PerspectiveCamera).aspect ?? 1)
+    camera.position.set(SPAWN[0] + off.x, off.y, SPAWN[1] + off.z)
     camera.lookAt(SPAWN[0], 0.8, SPAWN[1])
   }, [camera])
 
@@ -194,7 +201,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     if (intro.on && !closeup) {
       if (!intro.startedAt) intro.startedAt = performance.now()
       const a = smooth(((performance.now() - intro.startedAt) / 1000 - 1.0) / 2.4) // hold the overview for a second, then glide down
-      const follow = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
+      const follow = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(followOffset((camera as THREE.PerspectiveCamera).aspect ?? 1))
       camera.position.copy(OVERVIEW_POS).lerp(follow, a)
       lookTarget.current.copy(OVERVIEW_LOOK).lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), a)
       if (a >= 1) endIntro()
@@ -202,7 +209,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
       camera.position.lerp(closeupPos((camera as THREE.PerspectiveCamera).aspect ?? 1), k)
       lookTarget.current.lerp(closeupLook(), k)
     } else {
-      const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
+      const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(followOffset((camera as THREE.PerspectiveCamera).aspect ?? 1))
       camera.position.lerp(goal, k)
       lookTarget.current.lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), Math.min(1, smoothDt * 8))
     }
