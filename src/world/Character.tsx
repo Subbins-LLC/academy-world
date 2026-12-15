@@ -15,6 +15,9 @@ export interface CharacterRig {
   mixer: THREE.AnimationMixer
   actions: Record<string, THREE.AnimationAction>
   play: (name: string, fade?: number) => void
+  /** Put every bone back to its rest pose. Call before mixer.update when adding procedural motion on top,
+   *  so offsets never pile up on bones the clip doesn't animate (that made the head spin). */
+  resetPose: () => void
   current: string
 }
 
@@ -31,6 +34,11 @@ export function useCharacter(name: string): CharacterRig {
     })
     const find = (n: string) => root.getObjectByName(n)
     const mixer = new THREE.AnimationMixer(root)
+    const rest: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = []
+    for (const n of ['root', 'torso', 'head', 'arm-left', 'arm-right', 'leg-left', 'leg-right']) {
+      const o = find(n)
+      if (o) rest.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() })
+    }
     const actions: Record<string, THREE.AnimationAction> = {}
     for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip)
     const r: CharacterRig = {
@@ -39,6 +47,13 @@ export function useCharacter(name: string): CharacterRig {
       mixer,
       actions,
       current: '',
+      resetPose() {
+        for (const r of rest) {
+          r.o.position.copy(r.p)
+          r.o.quaternion.copy(r.q)
+          r.o.scale.copy(r.s)
+        }
+      },
       play(clipName, fade = 0.25) {
         if (r.current === clipName || !actions[clipName]) return
         const next = actions[clipName]
@@ -73,5 +88,5 @@ export function WalkingCharacter({ name, height, walkRef }: { name: string; heig
   return <primitive object={rig.root} scale={scale} />
 }
 
-useGLTF.preload(CHARACTER_URL('female-e'))
+useGLTF.preload(CHARACTER_URL('female-f'))
 useGLTF.preload(CHARACTER_URL('male-a'))

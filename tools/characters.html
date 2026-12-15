@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Dev only: renders the Kenney female characters head-on to choose Ms. Kim's look. Not part of the app build. -->
+<html><body style="margin:0;background:#2d4d44">
+<canvas id="c" width="1500" height="420"></canvas>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+const names = (new URLSearchParams(location.search).get('n') ?? 'a,b,c,d,e,f').split(',')
+const base = new URLSearchParams(location.search).get('base') ?? '/models/kenney-mini-characters/'
+const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true })
+const scene = new THREE.Scene()
+scene.add(new THREE.HemisphereLight('#fff', '#667', 1.6))
+const d = new THREE.DirectionalLight('#fff', 1.5); d.position.set(1, 2, 3); scene.add(d)
+const cam = new THREE.OrthographicCamera(-names.length * 0.5, names.length * 0.5, 0.62, -0.06, 0.1, 10)
+cam.position.set(0, 0.3, 3); cam.lookAt(0, 0.3, 0)
+const loader = new GLTFLoader()
+let left = names.length
+names.forEach((n, i) => loader.load(`${base}character-female-${n}.glb`, (g) => {
+  g.scene.position.x = (i - (names.length - 1) / 2)
+  scene.add(g.scene)
+  if (--left === 0) { renderer.render(scene, cam); document.title = 'done' }
+}))
+</script></body></html>

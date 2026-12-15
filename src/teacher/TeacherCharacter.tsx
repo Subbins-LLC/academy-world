@@ -13,10 +13,10 @@ const FACE = {
   z: 0.2125, // just in front of the face
   eyeY: 0.14,
   eyeX: 0.098,
-  eyeW: 0.1,
+  eyeW: 0.088,
   eyeH: 0.072,
   mouthY: 0.089,
-  mouthW: 0.09,
+  mouthW: 0.072,
   skinUV: [0.3438, 0.525] as const, // the face's skin texel in Kenney's palette texture
 }
 
@@ -32,9 +32,53 @@ function skinBox(w: number, h: number, d: number) {
   return g
 }
 
+// Ms. Kim's look: Kenney "female-f" (long hair). Her hair samples the palette blocks at x 0-127, y 256-383 of the shared
+// texture (read from the model's UVs), which nothing else on her uses, so her own copy repaints them near-black.
+const HAIR_STRIP = { x: 0, y: 256, w: 128, h: 128 }
+
+function darkHairTexture(src: THREE.Texture): THREE.Texture {
+  const img = src.image as HTMLImageElement | ImageBitmap
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width
+  canvas.height = img.height
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(img as CanvasImageSource, 0, 0)
+  const sx = (HAIR_STRIP.x * img.width) / 512
+  const sy = (HAIR_STRIP.y * img.height) / 512
+  const data = ctx.getImageData(sx, sy, (HAIR_STRIP.w * img.width) / 512, (HAIR_STRIP.h * img.height) / 512)
+  for (let i = 0; i < data.data.length; i += 4) {
+    const lum = (data.data[i] * 0.3 + data.data[i + 1] * 0.59 + data.data[i + 2] * 0.11) / 255
+    const v = 22 + lum * 48 // keep the shading, make it dark brown-black
+    data.data[i] = v * 1.05
+    data.data[i + 1] = v * 0.92
+    data.data[i + 2] = v * 0.88
+  }
+  ctx.putImageData(data, sx, sy)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.flipY = src.flipY
+  tex.colorSpace = src.colorSpace
+  tex.magFilter = src.magFilter
+  tex.minFilter = src.minFilter
+  return tex
+}
+
 /** Ms. Kim: Kenney CC0 character with blinking, a talking mouth, nods, a smile and simple gestures, all done in code. */
 export function TeacherCharacter() {
-  const rig = useCharacter('female-e')
+  const rig = useCharacter('female-f')
+  // Her own material with dark hair (the other characters keep the shared texture).
+  useMemo(() => {
+    const done = new Map<THREE.Material, THREE.Material>()
+    rig.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+      if (!(o as THREE.Mesh).isMesh || !m?.map) return
+      if (!done.has(m)) {
+        const c = m.clone()
+        c.map = darkHairTexture(m.map)
+        done.set(m, c)
+      }
+      ;(o as THREE.Mesh).material = done.get(m)!
+    })
+  }, [rig])
   const group = useRef<THREE.Group>(null)
   const mouth = useRef<THREE.Mesh>(null)
   const lids = useRef<THREE.Group>(null)
@@ -49,7 +93,7 @@ export function TeacherCharacter() {
     })
     // The face texel reads slightly lighter than the shaded face, so tint the eyelids down a little.
     const lid = (m as THREE.MeshStandardMaterial | undefined)?.clone() ?? new THREE.MeshStandardMaterial({ color: '#eeb993' })
-    lid.color.multiplyScalar(0.74)
+    lid.color.multiplyScalar(0.68)
     return lid
   }, [rig])
   const lidGeo = useMemo(() => skinBox(FACE.eyeW, FACE.eyeH, 0.004), [])
@@ -69,6 +113,8 @@ export function TeacherCharacter() {
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const time = clock.elapsedTime
+    // Rest pose -> animation clip -> our small offsets, every frame (offsets must never accumulate).
+    rig.resetPose()
     rig.mixer.update(dt)
     const b = teacherBody
     const head = rig.bones.head
@@ -121,7 +167,7 @@ export function TeacherCharacter() {
     // Mouth: the model's own drawn smile when quiet; an open mouth over it that moves with speech
     if (mouth.current) {
       mouth.current.visible = b.speaking || FACE_DEBUG
-      mouth.current.scale.set(1, 0.35 + b.mouth * 1.0, 1)
+      mouth.current.scale.set(1, 0.3 + b.mouth * 0.75, 1)
     }
 
     // Blinking every 2 to 5 seconds
@@ -163,7 +209,7 @@ function createFacePortal(
     <>
       <mesh ref={mouth} position={[0, FACE.mouthY, 0.001]} visible={false}>
         <boxGeometry args={[FACE.mouthW, 0.05, 0.004]} />
-        <meshBasicMaterial color="#3a1420" />
+        <meshBasicMaterial color="#5a2030" />
       </mesh>
       <group ref={lids} position={[0, FACE.eyeY, 0.002]}>
         {[-FACE.eyeX, FACE.eyeX].map((x) => (

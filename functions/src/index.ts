@@ -1,5 +1,5 @@
-// Academy World Cloud Functions. All Fireworks calls happen here (never in the browser); model names come from env vars.
-//   ping           one quick call to check the Fireworks connection
+// Academy World Cloud Functions. All model calls happen here (never in the browser); provider and model names come from env vars.
+//   ping           one quick call to check the model provider connection
 //   teacherTurn    Ms. Kim's lesson replies, streamed (also the classroom warm-up)
 //   finishLesson   save a lesson and write notes back to the student's memory
 //   frontDesk      the AI front desk chat: questions, trial bookings, moving/cancelling classes, hand-off to billing
@@ -9,14 +9,14 @@
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
-import { chat, FIREWORKS_API_KEY } from './fireworks.js'
+import { chat, LLM_SECRETS, provider } from './llm.js'
 
 initializeApp()
 
 // No always-on instances (SPEC section 7): scale to zero, wake on demand.
 setGlobalOptions({ region: 'us-central1', minInstances: 0, maxInstances: 10 })
 
-const withKey = { secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60 }
+const withKey = { secrets: LLM_SECRETS, timeoutSeconds: 60 }
 
 function requireRole(req: CallableRequest, roles: string[]) {
   const role = req.auth?.token.role as string | undefined
@@ -28,14 +28,14 @@ function requireRole(req: CallableRequest, roles: string[]) {
 const TEACHER_SYSTEM =
   "You are Ms. Kim, an AI English teacher at Sunshine English Academy. Keep replies short (1 to 2 sentences), warm and simple. Stay on English-lesson topics and never ask for personal details."
 
-/** One working Fireworks call: a short hello from the teacher model, with timing. */
+/** One quick model call: a short hello from the teacher model, with timing and provider name. */
 export const ping = onCall(withKey, async (req) => {
   requireRole(req, ['owner', 'teacher-admin', 'student', 'parent'])
   const r = await chat('TEACHER_MODEL', [
     { role: 'system', content: TEACHER_SYSTEM },
     { role: 'user', content: 'Say hello to a new student in one short sentence.' },
   ], { maxTokens: 60 })
-  return { ok: true, model: r.model, reply: r.text, ms: r.ms }
+  return { ok: true, provider: provider('TEACHER_MODEL').name, model: r.model, reply: r.text, ms: r.ms }
 })
 
 // The teacher (streaming, with memory). Warm-up is teacherTurn({ warm: true }) so it wakes the same instance.

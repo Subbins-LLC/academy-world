@@ -3,7 +3,7 @@
 
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
-import { chat, FIREWORKS_API_KEY } from './fireworks.js'
+import { chat, LLM_SECRETS } from './llm.js'
 import { KST, kstAt, kstDateId, kstDayStart, kstDow, kstLabel, kstMonthId } from './kst.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
@@ -54,7 +54,7 @@ type Action =
 
 interface DeskMessage { from: 'parent' | 'desk'; text: string }
 
-export const frontDesk = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const frontDesk = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['parent'])
   const db = getFirestore()
@@ -181,7 +181,7 @@ Reply with JSON only:
 })
 
 /** The billing clerk drafts next month's invoices (test mode) and flags unpaid ones, with polite reminder drafts. Nothing is sent. */
-export const billingRun = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const billingRun = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['owner', 'teacher-admin'])
   const db = getFirestore()

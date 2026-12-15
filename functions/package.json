@@ -11,6 +11,7 @@
     "build:watch": "tsc -p tsconfig.json --watch"
   },
   "dependencies": {
+    "@aws-sdk/client-polly": "^3.1190.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0"
   },

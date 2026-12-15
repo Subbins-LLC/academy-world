@@ -31,12 +31,43 @@ export async function teacherVoice(): Promise<SpeechSynthesisVoice | null> {
 
 export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window
 
+// ---------- Teacher voice from the speech model (Amazon Polly MP3 via the teacher function) ----------
+
+let audioCtx: AudioContext | null = null
+/** Call from a click or key press (browsers only allow audio after a user gesture). */
+export function unlockAudio() {
+  if (typeof window === 'undefined') return
+  audioCtx ??= new AudioContext()
+  if (audioCtx.state === 'suspended') void audioCtx.resume()
+}
+
+function decode(b64: string): Promise<AudioBuffer> | null {
+  if (!audioCtx) return null
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return audioCtx.decodeAudioData(bytes.buffer)
+}
+
+/** Dev/recording only: when window.__voiceLog is an array, each played clip is logged (for muxing voice into demo videos). */
+function logVoice(b64: string) {
+  const w = window as unknown as { __voiceLog?: { at: number; audio: string }[] }
+  if (Array.isArray(w.__voiceLog)) w.__voiceLog.push({ at: Date.now(), audio: b64 })
+}
+
 /**
  * Speaks text one sentence at a time, as sentences arrive. Drives the teacher's mouth.
  * Falls back to timed mouth movement when the browser has no voices (so the lesson still works silently).
  */
+interface QueueItem {
+  text: string
+  audio?: string
+  decoded?: Promise<AudioBuffer> | null
+}
+
 export class Speaker {
-  private queue: string[] = []
+  private queue: QueueItem[] = []
+  private source: AudioBufferSourceNode | null = null
   private busy = false
   private voice: SpeechSynthesisVoice | null = null
   private mouthTimer = 0
@@ -50,8 +81,10 @@ export class Speaker {
     void loadVoices()
   }
 
-  speak(sentence: string) {
-    this.queue.push(sentence)
+  /** Queue a sentence. With `audio` (base64 MP3 from the speech model) it plays that; otherwise the browser voice. */
+  speak(sentence: string, audio?: string | null) {
+    // Decode right away so the next sentence is ready the moment the current one ends.
+    this.queue.push({ text: sentence, audio: audio ?? undefined, decoded: audio ? decode(audio) : null })
     if (!this.busy) this.next()
   }
 
@@ -61,6 +94,12 @@ export class Speaker {
 
   stop() {
     this.queue = []
+    try {
+      this.source?.stop()
+    } catch {
+      /* already stopped */
+    }
+    this.source = null
     if (canSpeak()) speechSynthesis.cancel()
     this.setSpeaking(false)
     this.busy = false
@@ -85,8 +124,8 @@ export class Speaker {
   }
 
   private next() {
-    const text = this.queue.shift()
-    if (text === undefined) {
+    const item = this.queue.shift()
+    if (item === undefined) {
       this.busy = false
       this.setSpeaking(false)
       this.onIdle?.()
@@ -94,7 +133,51 @@ export class Speaker {
     }
     this.busy = true
     const done = () => this.next()
+    if (item.decoded && audioCtx) {
+      item.decoded.then(
+        (buf) => this.playBuffer(buf, item.audio!, done),
+        () => this.speakWithBrowser(item.text, done),
+      )
+      return
+    }
+    this.speakWithBrowser(item.text, done)
+  }
 
+  /** Play speech-model audio; the mouth follows the audio's loudness. */
+  private playBuffer(buf: AudioBuffer, b64: string, done: () => void) {
+    const ctx = audioCtx!
+    if (!this.busy) return
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 512
+    src.connect(analyser)
+    analyser.connect(ctx.destination)
+    const data = new Uint8Array(analyser.fftSize)
+    this.source = src
+    cancelAnimationFrame(this.mouthTimer)
+    teacherBody.speaking = true
+    const tick = () => {
+      analyser.getByteTimeDomainData(data)
+      let sum = 0
+      for (const v of data) sum += ((v - 128) / 128) ** 2
+      teacherBody.mouth = Math.min(1, Math.sqrt(sum / data.length) * 5)
+      this.mouthTimer = requestAnimationFrame(tick)
+    }
+    src.onended = () => {
+      if (this.source !== src) return
+      this.source = null
+      cancelAnimationFrame(this.mouthTimer)
+      teacherBody.mouth = 0
+      done()
+    }
+    logVoice(b64)
+    src.start()
+    this.onStart?.()
+    tick()
+  }
+
+  private speakWithBrowser(text: string, done: () => void) {
     if (!canSpeak() || this.muted || !this.voice) {
       // Silent fallback: move the mouth for about as long as the sentence would take to say.
       this.onStart?.()
@@ -115,33 +198,6 @@ export class Speaker {
     u.onend = done
     u.onerror = done
     speechSynthesis.speak(u)
-  }
-
-  /** Future: play audio from a speech model and move the mouth with its loudness (SPEC 7b: speak(text|audio)). */
-  async speakAudio(src: string | Blob) {
-    const url = typeof src === 'string' ? src : URL.createObjectURL(src)
-    const audio = new Audio(url)
-    const ctx = new AudioContext()
-    const analyser = ctx.createAnalyser()
-    analyser.fftSize = 512
-    ctx.createMediaElementSource(audio).connect(analyser)
-    analyser.connect(ctx.destination)
-    const buf = new Uint8Array(analyser.fftSize)
-    teacherBody.speaking = true
-    this.onStart?.()
-    const tick = () => {
-      analyser.getByteTimeDomainData(buf)
-      let sum = 0
-      for (const v of buf) sum += ((v - 128) / 128) ** 2
-      teacherBody.mouth = Math.min(1, Math.sqrt(sum / buf.length) * 6)
-      if (!audio.ended) requestAnimationFrame(tick)
-    }
-    await audio.play()
-    tick()
-    await new Promise((r) => (audio.onended = r))
-    teacherBody.speaking = false
-    teacherBody.mouth = 0
-    void ctx.close()
   }
 }
 

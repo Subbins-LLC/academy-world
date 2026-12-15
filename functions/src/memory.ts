@@ -3,7 +3,7 @@
 
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { chat, FIREWORKS_API_KEY } from './fireworks.js'
+import { chat, LLM_SECRETS } from './llm.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
 
 export interface LessonNotes {
@@ -88,7 +88,7 @@ Return JSON with exactly these keys:
   }
 }
 
-export const finishLesson = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const who = resolveStudent(req)
   const data = (req.data ?? {}) as FinishInput
   const turns = (Array.isArray(data.turns) ? data.turns : [])

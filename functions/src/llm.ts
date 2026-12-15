@@ -1,13 +1,34 @@
-// Fireworks API client (OpenAI-compatible chat completions). Server-side only.
-// The API key comes from Secret Manager (FIREWORKS_API_KEY) and is never logged or returned.
+// LLM client (OpenAI-compatible chat completions). Server-side only.
+// Provider: INFERENCE_PROVIDER = openscale (default) | fireworks. Each has its own key in Secret Manager
+// (OPENSCALE_API_KEY, FIREWORKS_API_KEY); keys are never logged or returned.
 // Model names come from env vars so Chris picks them (SPEC section 6); nothing is hard-coded here.
 
 import { defineSecret } from 'firebase-functions/params'
 import { HttpsError } from 'firebase-functions/v2/https'
 
 export const FIREWORKS_API_KEY = defineSecret('FIREWORKS_API_KEY')
+export const OPENSCALE_API_KEY = defineSecret('OPENSCALE_API_KEY')
+/** Bind these to every function that calls a model. */
+export const LLM_SECRETS = [OPENSCALE_API_KEY, FIREWORKS_API_KEY]
 
-const ENDPOINT = 'https://api.fireworks.ai/inference/v1/chat/completions'
+const PROVIDERS = {
+  openscale: { name: 'OpenScale', endpoint: 'https://api.openscale.so/v1/chat/completions', key: OPENSCALE_API_KEY },
+  fireworks: { name: 'Fireworks', endpoint: 'https://api.fireworks.ai/inference/v1/chat/completions', key: FIREWORKS_API_KEY },
+}
+/** The provider for a role: <ROLE>_PROVIDER (e.g. TEACHER_PROVIDER) overrides INFERENCE_PROVIDER. */
+export function provider(modelVar?: ModelVar) {
+  const roleVar = modelVar ? process.env[modelVar.replace('_MODEL', '_PROVIDER')]?.trim() : ''
+  const p = ((roleVar || process.env.INFERENCE_PROVIDER?.trim() || 'openscale').toLowerCase()) as keyof typeof PROVIDERS
+  const cfg = PROVIDERS[p]
+  if (!cfg) throw new HttpsError('failed-precondition', `Unknown INFERENCE_PROVIDER "${p}"`)
+  return cfg
+}
+function apiKey(modelVar: ModelVar): string {
+  const p = provider(modelVar)
+  const key = p.key.value()
+  if (!key) throw new HttpsError('failed-precondition', `${p.key.name} is not set.`)
+  return key
+}
 
 export type ModelVar = 'TEACHER_MODEL' | 'STAFF_MODEL' | 'MEMORY_MODEL' | 'REPORT_MODEL'
 
@@ -37,11 +58,10 @@ export function reasoningFor(v: ModelVar): string {
 
 export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
   const model = modelFor(modelVar)
-  const key = FIREWORKS_API_KEY.value()
-  if (!key) throw new HttpsError('failed-precondition', 'FIREWORKS_API_KEY is not set.')
+  const key = apiKey(modelVar)
 
   const started = Date.now()
-  const res = await fetch(ENDPOINT, {
+  const res = await fetch(provider(modelVar).endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
@@ -52,23 +72,22 @@ export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { 
   if (!res.ok) {
     // Log status and the API's error message only; never the request headers.
     const detail = (await res.text()).slice(0, 300)
-    console.error(`Fireworks ${res.status} for ${modelVar}: ${detail}`)
-    throw new HttpsError('unavailable', `Fireworks returned ${res.status}`)
+    console.error(`${provider(modelVar).name} ${res.status} for ${modelVar}: ${detail}`)
+    throw new HttpsError('unavailable', `${provider(modelVar).name} returned ${res.status}`)
   }
   const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: ChatResult['usage'] }
   return { model, text: json.choices[0]?.message?.content ?? '', ms: Date.now() - started, usage: json.usage }
 }
 
-/** Streams the reply text as it is generated (server-sent events from Fireworks). */
+/** Streams the reply text as it is generated (server-sent events). */
 export async function* chatStream(
   modelVar: ModelVar,
   messages: ChatMessage[],
   opts: { maxTokens?: number; temperature?: number; signal?: AbortSignal } = {},
 ): AsyncGenerator<string> {
   const model = modelFor(modelVar)
-  const key = FIREWORKS_API_KEY.value()
-  if (!key) throw new HttpsError('failed-precondition', 'FIREWORKS_API_KEY is not set.')
-  const res = await fetch(ENDPOINT, {
+  const key = apiKey(modelVar)
+  const res = await fetch(provider(modelVar).endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify({
@@ -79,8 +98,8 @@ export async function* chatStream(
   })
   if (!res.ok || !res.body) {
     const detail = (await res.text()).slice(0, 300)
-    console.error(`Fireworks stream ${res.status} for ${modelVar}: ${detail}`)
-    throw new HttpsError('unavailable', `Fireworks returned ${res.status}`)
+    console.error(`${provider(modelVar).name} stream ${res.status} for ${modelVar}: ${detail}`)
+    throw new HttpsError('unavailable', `${provider(modelVar).name} returned ${res.status}`)
   }
   const decoder = new TextDecoder()
   let buf = ''

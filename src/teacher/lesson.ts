@@ -3,6 +3,7 @@ import { httpsCallable } from 'firebase/functions'
 import { useSyncExternalStore } from 'react'
 import { functions } from '../lib/firebase'
 import { createBrowserTeacher, type Teacher } from './teacher'
+import { unlockAudio } from './voice'
 
 export interface Turn {
   who: 'teacher' | 'student'
@@ -69,7 +70,7 @@ export function useLesson<T>(select: (s: LessonState) => T): T {
   )
 }
 
-type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string } | { type: 'hints'; items: string[] }
+type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string; audio?: string | null } | { type: 'hints'; items: string[] }
 interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number } }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
@@ -129,12 +130,12 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     })
 
   try {
-    const { stream, data } = await teacherTurn.stream(payload)
+    const { stream, data } = await teacherTurn.stream({ ...payload, voice: true })
     for await (const ev of stream) {
       if (ev.type === 'say') {
         if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
         appendTeacher(ev.text)
-        t.speak(ev.text)
+        t.speak({ text: ev.text, audio: ev.audio })
       } else if (ev.type === 'fix' && isStudentTurn) {
         const said = state.turns[state.turns.length - 2]?.text ?? ''
         markStudent({ fix: { better: ev.better, why: ev.why } })
@@ -162,6 +163,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
 
 export async function startLesson() {
   if (state.active) return
+  unlockAudio() // called from the click / key press that starts the lesson
   const t = getTeacher()
   t.stop()
   set({ ...initial, active: true, phase: 'starting', startedAt: Date.now() })
@@ -173,6 +175,7 @@ export async function startLesson() {
 export async function sendStudentText(raw: string) {
   const text = raw.trim()
   if (!text || !state.active || state.phase === 'thinking' || state.phase === 'done') return
+  unlockAudio()
   const t = getTeacher()
   t.stop() // the student may interrupt
   const past = history()

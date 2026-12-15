@@ -2,7 +2,8 @@
 
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
-import { chatStream, FIREWORKS_API_KEY, type ChatMessage } from './fireworks.js'
+import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
+import { synthesize, VOICE_SECRETS } from './voice.js'
 import { checkStudentInput, SAFE_REDIRECT, SELF_HARM_REPLY, teacherSentenceUnsafe } from './safety.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
@@ -118,16 +119,19 @@ interface TurnInput {
   text?: string
   history?: { role: 'teacher' | 'student'; text: string }[]
   studentId?: string
+  /** true: each spoken sentence comes with Ms. Kim's voice (MP3, base64) */
+  voice?: boolean
 }
 
-export const teacherTurn = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
+export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
   const t0 = Date.now()
   const data = (req.data ?? {}) as TurnInput
   const who = resolveStudent(req)
 
   // Warm-up ping when the student walks into the classroom: wakes this instance and preloads the student.
   if (data.warm) {
-    await loadStudent(who.studentId, true)
+    // Also open the voice connection now, so the first greeting isn't slowed by connection setup.
+    await Promise.all([loadStudent(who.studentId, true), synthesize('Hi.')])
     return { warm: true, ms: Date.now() - t0 }
   }
 
@@ -139,17 +143,26 @@ export const teacherTurn = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds
   if (!data.start && !text) throw new HttpsError('invalid-argument', 'text is required')
 
   let firstMs = 0
+  let firstTextMs = 0
   const said: string[] = []
   let fix: { better: string; why: string } | null = null
   let hints: string[] = []
-  const send = async (ev: TeacherEvent | { type: 'end' }) => {
+  // Events go out in order through this chain. A spoken sentence starts its voice synthesis the moment it is parsed,
+  // while the model keeps writing; it is sent (text + audio) as soon as its audio is ready and everything before it is out.
+  let chain: Promise<void> = Promise.resolve()
+  const send = async (ev: TeacherEvent) => {
     if (ev.type === 'say') {
-      if (!firstMs) firstMs = Date.now() - t0
+      if (!firstTextMs) firstTextMs = Date.now() - t0
       said.push(ev.text)
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
-    await res?.sendChunk(ev)
+    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text) : null
+    chain = chain.then(async () => {
+      const out = ev.type === 'say' && audio ? { ...ev, audio: (await audio)?.toString('base64') ?? null } : ev
+      if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
+      await res?.sendChunk(out)
+    })
   }
 
   // Content filter on what the student said.
@@ -157,6 +170,7 @@ export const teacherTurn = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds
   if (verdict !== 'ok') {
     await send({ type: 'ok' })
     await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : SAFE_REDIRECT })
+    await chain
     return { fix: null, say: said.join(' '), turn, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
   }
 
@@ -182,6 +196,7 @@ export const teacherTurn = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds
   }
   if (!stopped) for (const ev of parser.end()) await send(ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? { type: 'say', text: SAFE_REDIRECT } : ev)
 
+  await chain
   const end = turn >= LESSON_TURNS - 1
-  return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, total: Date.now() - t0 } }
+  return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })

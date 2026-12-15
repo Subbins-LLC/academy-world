@@ -3,7 +3,7 @@
 
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { chat, FIREWORKS_API_KEY } from './fireworks.js'
+import { chat, LLM_SECRETS } from './llm.js'
 import { KST, kstWeekId, kstWeekStart } from './kst.js'
 import { logStaff } from './office.js'
 
@@ -24,7 +24,7 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return out
 }
 
-export const writeReports = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
+export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
   const t0 = Date.now()
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   const role = req.auth.token.role as string
