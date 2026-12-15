@@ -109,7 +109,7 @@ const studentDesks: Furniture[] = []
 for (const z of [-11.6, -9.0]) {
   for (const x of [-4.3, -2.3, 2.3, 4.3]) {
     studentDesks.push({ model: 'desk', rect: at(x, z, 0.73 * F, 0.56 * F), rotY: Math.PI, scale: F, solid: true })
-    studentDesks.push({ model: 'chairDesk', rect: at(x, z + 0.95, 0.5 * F, 0.45 * F), rotY: 0, scale: F })
+    studentDesks.push({ model: 'chairDesk', rect: at(x, z + 0.95, 0.5 * F, 0.45 * F), rotY: Math.PI, scale: F }) // facing the board
   }
 }
 

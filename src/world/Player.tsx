@@ -22,7 +22,8 @@ const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
 // Lesson close-up: like a video call with the teacher. Camera sits in front of her at head height,
 // shifted right so the teacher is on the left and the board panel fits on the right.
 const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25)
-const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.48, TEACHER_POS[2])
+// Aimed a little below her face, so her eyes sit near the top third of the frame (like a video call), not mid-screen.
+const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.38, TEACHER_POS[2])
 /** On a portrait screen (iPad held upright, phone) step back so the teacher and board both fit. */
 const closeupPos = (aspect: number) => {
   const back = THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1)

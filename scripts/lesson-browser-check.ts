@@ -3,6 +3,7 @@
 // Needs: npm run emulators, npm run seed, npm run dev. Then: npm run check:lesson [screenshot dir]
 import { mkdirSync } from 'node:fs'
 import { chromium, type Page } from 'playwright-core'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 const URL = (process.env.APP_URL ?? 'http://localhost:5173') + '/?e2e=1'
 const OUT = process.argv[2] ?? 'screenshots'
@@ -21,6 +22,7 @@ const until = async (p: Page, fn: () => Promise<boolean>, ms = 15000) => {
 }
 const phase = (p: Page) => p.getAttribute('[data-testid=lesson-phase]', 'data-phase').catch(() => null)
 
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,

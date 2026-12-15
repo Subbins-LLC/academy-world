@@ -2,6 +2,7 @@
 // Replies must stay within about 2 seconds. Needs emulators + seed + dev server. Run: npm run check:memory [screenshot dir]
 import { mkdirSync } from 'node:fs'
 import { chromium, type Page } from 'playwright-core'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 const URL = (process.env.APP_URL ?? 'http://localhost:5173') + '/?e2e=1'
 const OUT = process.argv[2] ?? 'screenshots'
@@ -23,6 +24,7 @@ const until = async (p: Page, fn: () => Promise<boolean>, ms = 20000) => {
 const phase = (p: Page) => p.getAttribute('[data-testid=lesson-phase]', 'data-phase', { timeout: 1000 }).catch(() => null)
 const transcript = async (p: Page) => (await p.locator('[data-testid=transcript]').textContent({ timeout: 1000 }).catch(() => '')) ?? ''
 
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors: string[] = []

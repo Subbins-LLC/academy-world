@@ -40,10 +40,10 @@ try {
   check(await p.getByText('데모로 입장:').isVisible(), 'the landing page is in Korean')
   await p.getByRole('link', { name: '요금' }).click()
   await p.locator('[data-testid=pricing-page]').waitFor()
-  check(((await p.locator('[data-testid=pricing-page]').textContent()) ?? '').includes('학생 1명'), 'the pricing page is in Korean with a per-student price')
+  check(((await p.locator('[data-testid=pricing-page]').textContent()) ?? '').includes('학생 1명') && ((await p.locator('[data-testid=price]').textContent()) ?? '').includes('25,000'), 'the pricing page is in Korean with the per-student price (₩25,000)')
   await p.screenshot({ path: `${OUT}/p17-pricing-ko.png` })
   await p.getByRole('button', { name: 'English' }).click()
-  check(((await p.locator('[data-testid=price]').textContent()) ?? '').includes('12,000'), 'the pricing page is in English with the price')
+  check(((await p.locator('[data-testid=price]').textContent()) ?? '').includes('$20') && ((await p.locator('[data-testid=price-alt]').textContent()) ?? '').includes('25,000'), 'the pricing page is in English ($20, or ₩25,000)')
 
   // Owner's board: this month's minutes and cost estimate
   const owner = await browser.newPage({ viewport: { width: 1280, height: 900 } })

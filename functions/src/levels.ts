@@ -20,7 +20,7 @@ export const PROFILES: Record<Level, LevelProfile> = {
   'Pre-A1': {
     label: 'Pre-A1 (starter)', maxWords: 7, sentences: '1 or 2 very short sentences',
     vocabulary: 'only very common, concrete words (colors, numbers, animals, family, food, toys); no idioms',
-    grammar: 'present simple, "I like", "I have", "It is"', questions: 'yes/no questions or "A or B?" choices, and give a model answer to copy', rate: 0.82,
+    grammar: 'present simple, "I like", "I have", "It is"', questions: 'yes/no questions or "A or B?" choices, and give one short model answer in quotes to copy', rate: 0.82,
   },
   A1: {
     label: 'A1 (beginner)', maxWords: 10, sentences: '1 to 2 short sentences',
@@ -54,12 +54,21 @@ export function toLevel(v: unknown): Level {
   return map[s.toLowerCase()] ?? 'A2'
 }
 
+/** How much of the class unit's grammar to use at each level: the same unit, made simpler for beginners. */
+const UNIT_GRAMMAR: Record<Level, string> = {
+  'Pre-A1': "Use only the single simplest form of this week's grammar (e.g. just \"bigger\", never \"the biggest\"; just \"I went\", never a question form), and use it in the model answer, not in your question.",
+  A1: "Use only the basic form of this week's grammar, one form at a time.",
+  A2: '',
+  B1: '',
+  B2: '',
+}
+
 export function levelBlock(level: Level): string {
   const p = PROFILES[level]
   return `Level: ${p.label}. Speak at this level:
 - ${p.sentences}, each at most about ${p.maxWords} words.
 - Vocabulary: ${p.vocabulary}.
-- Grammar you use: ${p.grammar}.
+- Grammar you use: ${p.grammar}.${UNIT_GRAMMAR[level] ? `\n- ${UNIT_GRAMMAR[level]}` : ''}
 - Questions: ${p.questions}.`
 }
 

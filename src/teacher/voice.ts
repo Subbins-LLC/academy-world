@@ -1,6 +1,7 @@
 // Browser voice: speech synthesis for the teacher, speech recognition for the student (SPEC section 5).
 // Free and in-browser; no paid voice service.
 
+import { speakable } from '../../functions/src/speakable'
 import { teacherBody } from './body'
 
 // ---------- Teacher voice (speech synthesis) ----------
@@ -185,7 +186,7 @@ export class Speaker {
       setTimeout(done, Math.max(700, text.split(/\s+/).length * 330))
       return
     }
-    const u = new SpeechSynthesisUtterance(text)
+    const u = new SpeechSynthesisUtterance(speakable(text))
     u.voice = this.voice
     u.lang = this.voice.lang
     u.rate = 1.02

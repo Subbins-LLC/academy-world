@@ -1,0 +1,46 @@
+#!/bin/sh
+# Every done check, in phase order, from a fresh seed. Needs the emulators and the dev server running:
+#   npm run emulators   (one terminal)      npm run dev   (another)
+#   npm run check:all [screenshot dir]
+# Prints one line per check and a summary; full logs go to <dir>/logs. Exit code 1 if anything failed.
+cd "$(dirname "$0")/.." || exit 1
+OUT=${1:-screenshots/all}
+mkdir -p "$OUT/logs"
+FAILED=""
+T0=$(date +%s)
+
+run() {
+  name=$1; shift
+  s=$(date +%s)
+  "$@" > "$OUT/logs/$name.log" 2>&1
+  code=$?
+  pass=$(grep -c '^PASS' "$OUT/logs/$name.log")
+  fail=$(grep -c '^FAIL' "$OUT/logs/$name.log")
+  [ $code -ne 0 ] && FAILED="$FAILED $name"
+  printf '%-4s %-10s %3s pass %3s fail %4ss\n' "$([ $code -eq 0 ] && echo ok || echo FAIL)" "$name" "$pass" "$fail" "$(( $(date +%s) - s ))"
+}
+
+run seed     npm run -s seed
+run unit     npx vitest run tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts
+run rules    npx vitest run tests/rules.test.ts
+run data     npx tsx scripts/check-phase1.ts
+run phase1   npx tsx scripts/browser-check.ts "$OUT/p1"
+run lesson   npx tsx scripts/lesson-browser-check.ts "$OUT/p2"
+run memory   npx tsx scripts/memory-browser-check.ts "$OUT/p3"
+run office   npx tsx scripts/office-browser-check.ts "$OUT/p4"
+run units    npx tsx scripts/units-browser-check.ts "$OUT/p7"
+run teacher  npx tsx scripts/teacher-browser-check.ts "$OUT/p8"
+run setup    npx tsx scripts/setup-browser-check.ts "$OUT/p9"
+run safety   npx tsx scripts/safety-suite.ts
+run privacy  npx tsx scripts/privacy-browser-check.ts "$OUT/p10"
+run levels   npx tsx scripts/levels-browser-check.ts "$OUT/p11"
+run progress npx tsx scripts/progress-browser-check.ts "$OUT/p12"
+run habits   npx tsx scripts/habits-browser-check.ts "$OUT/p13"
+run look     npx tsx scripts/look-browser-check.ts "$OUT/p14"
+run group    npx tsx scripts/group-browser-check.ts "$OUT/p15"
+run teachers npx tsx scripts/teachers-browser-check.ts "$OUT/p16"
+run pricing  npx tsx scripts/pricing-browser-check.ts "$OUT/p17"
+
+echo "Total $(( ($(date +%s) - T0) / 60 )) min."
+if [ -n "$FAILED" ]; then echo "FAILED:$FAILED (logs in $OUT/logs)"; exit 1; fi
+echo "All checks passed."

@@ -8,7 +8,19 @@ import { useSession } from '../lib/session'
 type Doc = DocumentData & { id: string }
 interface UnitForm { title: string; grammarName: string; explanation: string; examples: string; phrases: string; vocabulary: string; prompts: string }
 
-const draftUnitFn = httpsCallable<{ classId: string; sourceText: string }, { unitId: string; ms: number }>(functions, 'draftUnit', { timeout: 90000 })
+const draftUnitFn = httpsCallable<{ classId: string; sourceText?: string; imageDataUrl?: string }, { unitId: string; ms: number }>(functions, 'draftUnit', { timeout: 90000 })
+
+/** Phone photos are large: scale to at most 1600 px on the long side and re-encode as JPEG (well under the 4 MB cap). */
+async function photoToDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
 
 const toForm = (u: Doc): UnitForm => ({
   title: u.title ?? '',
@@ -21,7 +33,7 @@ const toForm = (u: Doc): UnitForm => ({
 })
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
 
-/** Weekly units (SPEC Phase 7): pick this week's unit per class, edit units, draft one from pasted text with AI. */
+/** Weekly units (SPEC Phase 7): pick this week's unit per class, edit units, draft one with AI from pasted text or a photo of a page. */
 export function UnitsPanel({ onClose }: { onClose: () => void }) {
   const { t } = useT()
   const { profile } = useSession()
@@ -32,7 +44,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
   const [unitId, setUnitId] = useState<string | null>(null)
   const [form, setForm] = useState<UnitForm | null>(null)
   const [source, setSource] = useState('')
-  const [busy, setBusy] = useState<'draft' | 'save' | null>(null)
+  const [busy, setBusy] = useState<'draft' | 'photo' | 'save' | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
 
   useEffect(() => {
@@ -81,14 +93,23 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
     setMsg(t('nowCurrent'))
   }
 
-  const draft = async () => {
-    if (!classId || !source.trim()) return
-    setBusy('draft')
+  const draft = async (photo?: File) => {
+    if (!classId || (!photo && !source.trim())) return
+    setBusy(photo ? 'photo' : 'draft')
     setMsg(null)
     const t0 = performance.now()
     try {
-      const r = (await draftUnitFn({ classId, sourceText: source })).data
-      setSource('')
+      let imageDataUrl: string | undefined
+      if (photo) {
+        try {
+          imageDataUrl = await photoToDataUrl(photo)
+        } catch {
+          setMsg(t('photoTooBig'))
+          return
+        }
+      }
+      const r = (await draftUnitFn(imageDataUrl ? { classId, imageDataUrl } : { classId, sourceText: source })).data
+      if (!photo) setSource('')
       setUnitId(r.unitId)
       setForm(null)
       setMsg(`${t('drafted')} ${((performance.now() - t0) / 1000).toFixed(1)}s. ${t('reviewThenPublish')}`)
@@ -139,10 +160,19 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
             <div className="mb-1 text-sm font-bold">✨ {t('draftFromText')}</div>
             <div className="mb-2 text-xs text-slate-500">{t('draftHelp')}</div>
             <textarea data-testid="unit-source" value={source} onChange={(e) => setSource(e.target.value)} rows={6} placeholder={t('draftPlaceholder')} className={field} />
-            <button data-testid="draft-unit" disabled={busy !== null || !source.trim()} onClick={draft}
+            <button data-testid="draft-unit" disabled={busy !== null || !source.trim()} onClick={() => draft()}
               className="mt-2 w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
               {busy === 'draft' ? t('drafting') : t('draftWithAi')}
             </button>
+            <div className="mt-3 border-t pt-3">
+              <div className="mb-1 text-sm font-bold">{t('draftFromPhoto')}</div>
+              <div className="mb-2 text-xs text-slate-500">{t('draftPhotoHelp')}</div>
+              <label className={`flex w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-indigo-300 px-3 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-50 ${busy !== null ? 'pointer-events-none opacity-50' : ''}`}>
+                {busy === 'photo' ? t('readingPhoto') : t('choosePhoto')}
+                <input data-testid="unit-photo" type="file" accept="image/*" capture="environment" className="hidden" disabled={busy !== null}
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void draft(f) }} />
+              </label>
+            </div>
           </div>
         </div>
 

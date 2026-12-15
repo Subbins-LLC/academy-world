@@ -3,6 +3,7 @@
 // Needs emulators + seed + dev server. Run: npm run check:teacher [screenshot dir]   (APP_URL=... for live)
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
 const OUT = process.argv[2] ?? 'screenshots'
@@ -32,6 +33,7 @@ async function openAs(browser: Browser, url: string) {
   return page
 }
 
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 try {
   // ---- The teacher, with the one-click demo login ----

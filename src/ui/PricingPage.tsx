@@ -1,11 +1,14 @@
 import { useT } from '../lib/i18n'
 
-const PRICE_KRW = 12000 // per student per month (the academy's price to its families)
+// Per student per month (Chris, Dec 15): $20 USD / 25,000 KRW.
+const PRICE_USD = 20
+const PRICE_KRW = 25000
 const CONTENT = {
   en: {
     title: 'Pricing',
     sub: 'One price per student, per month. No setup fee. Cancel any month.',
-    price: `₩${PRICE_KRW.toLocaleString('en-US')}`,
+    price: `$${PRICE_USD}`,
+    priceAlt: `or ₩${PRICE_KRW.toLocaleString('en-US')} per month`,
     per: 'per student / month',
     included: 'Included for every student',
     features: [
@@ -22,6 +25,7 @@ const CONTENT = {
     title: '요금',
     sub: '학생 한 명당 한 달 요금입니다. 시작 비용은 없고, 언제든 해지할 수 있어요.',
     price: `₩${PRICE_KRW.toLocaleString('ko-KR')}`,
+    priceAlt: `또는 학생 1명당 월 $${PRICE_USD}`,
     per: '학생 1명 / 1개월',
     included: '모든 학생에게 포함',
     features: [
@@ -50,8 +54,11 @@ export function PricingPage() {
         <h1 className="text-4xl font-extrabold">{c.title}</h1>
         <p className="mt-2 text-lg text-slate-600">{c.sub}</p>
         <div className="mt-6 rounded-2xl bg-white p-6 shadow-lg">
-          <div data-testid="price" className="text-4xl font-extrabold text-orange-600">{c.price}</div>
-          <div className="text-sm text-slate-500">{c.per}</div>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span data-testid="price" className="text-4xl font-extrabold text-orange-600">{c.price}</span>
+            <span className="text-sm text-slate-500">{c.per}</span>
+          </div>
+          <div data-testid="price-alt" className="text-sm text-slate-500">{c.priceAlt}</div>
           <div className="mt-4 font-bold">{c.included}</div>
           <ul className="mt-2 space-y-1 text-slate-700">
             {c.features.map((f) => <li key={f}>✓ {f}</li>)}

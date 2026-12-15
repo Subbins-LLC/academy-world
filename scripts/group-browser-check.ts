@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { initializeApp as adminApp } from 'firebase-admin/app'
 import { getFirestore as adminDb } from 'firebase-admin/firestore'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
@@ -52,6 +53,7 @@ async function join(browser: Browser, email: string) {
   const w = admin.bulkWriter(); old.docs.forEach((d) => void w.delete(d.ref)); await w.close()
 }
 
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const pages: Page[] = []

@@ -10,6 +10,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { chromium, type Page } from 'playwright-core'
 import { kstMonthId } from '../functions/src/kst'
 import { DEMO_PASSWORD } from '../src/lib/demoAccounts'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
@@ -42,6 +43,7 @@ await signInWithEmailAndPassword(auth, `${SID}@sunshine.demo`, DEMO_PASSWORD)
 await httpsCallable(fns, 'teacherTurn')({ text: 'my phone number is 010-9876-5432', history: [{ role: 'teacher', text: 'What did you do last weekend?' }] })
 
 const errors: string[] = []
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, acceptDownloads: true })

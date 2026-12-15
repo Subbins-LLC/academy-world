@@ -7,6 +7,7 @@ import { exec, execSync } from 'node:child_process'
 import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly'
 import { GoogleAuth } from 'google-auth-library'
 import { defineSecret } from 'firebase-functions/params'
+import { speakable } from './speakable.js'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
@@ -85,6 +86,7 @@ async function pollySynthesize(text: string): Promise<Buffer> {
 
 /** One sentence to MP3. Returns null if the voice service fails, so the lesson falls back to the browser voice. */
 export async function synthesize(text: string, voice?: string | null, rate?: number): Promise<Buffer | null> {
+  text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
   try {
     return provider() === 'google' ? await googleSynthesize(text, voice, rate) : await pollySynthesize(text)
   } catch (e) {

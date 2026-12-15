@@ -120,3 +120,11 @@ Times are Nampa time (MST).
 
 - 2026-12-15: Pricing page in English and Korean; this month's lesson minutes and AI cost estimate on the owner's board.
 - Paused here at Chris's request. Open items are in BUGS.md. Not deployed since Phase 6; Phases 15 to 17 are local and committed.
+
+## Bug fixes and stretch: textbook photo import (Tue Dec 15)
+- Started: 2026-12-15 05:04 MST
+- 2026-12-15: Full sweep of every done check (17 checks). Nexus traced the "passes alone, fails in a sweep" bugs to checks leaking state into each other (a drafted unit left current for the class; the safety suite using a student the privacy check had just deleted), fixed the isolation, and added `npm run check:all` (fresh seed, every check in phase order, one summary).
+- 2026-12-15: Nexus rendered an in-progress character rebuild before shipping it, caught that it had shredded the outfits, and reverted it. Then it measured the real models piece by piece in Blender, found the skin slivers poking through Ms. Kim's sleeves (and toes through every character's boots) as tiny loose mesh pieces, and wrote `tools/blender/clean_scraps.py` to remove just those from all seven characters, keeping animations and lip-sync.
+- 2026-12-15: "M-S Kim": voices spelled out "Ms."; every line now goes through one pronunciation pass before any voice (server and browser), with unit tests.
+- 2026-12-15: Pre-A1 lessons now use only the simplest form of the unit's grammar (5.7 vs 8.8 words per sentence at Pre-A1 vs B1).
+- 2026-12-15: Stretch done: textbook photo import. Snap or pick a photo of a page; the vision model (DeepSeek V4.1 Flash on OpenScale, Chris's pick) reads it and drafts the unit in ~5 s. Nexus first proved the model reads images with a 2-colour test image, then with a made-up textbook page, before writing the feature; the units check now uploads that page and checks the unit uses the printed words.

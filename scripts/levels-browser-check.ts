@@ -10,6 +10,7 @@ import { connectAuthEmulator, getAuth, signInWithEmailAndPassword, signOut } fro
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { DEMO_PASSWORD } from '../src/lib/demoAccounts'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
@@ -81,6 +82,7 @@ async function judge(a: string[], b: string[]) {
   return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as { clearly_different: boolean; reason: string }
 }
 
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 try {
   // ---- Part A: same unit, different levels. Each student answers the way a learner at their level would

@@ -3,6 +3,7 @@
 // Run: npm run check:units [screenshot dir]   (APP_URL=... for the live site)
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { resetCurrentUnits } from './lib/resetUnits'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
 const OUT = process.argv[2] ?? 'screenshots'
@@ -53,6 +54,7 @@ async function lesson(page: Page, lines: string[]) {
 }
 
 const errors: string[] = []
+await resetCurrentUnits() // start from the seeded current units, whatever ran before
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 try {
   // ---- Part A: two students, same class (Eagles), same unit ("Last weekend"), their own weak points ----
@@ -93,6 +95,19 @@ try {
   check(await until(owner, async () => ((await owner.locator('[data-testid=units-msg]').textContent()) ?? '').includes('this week'), 10000), "the teacher publishes it and makes it this week's unit")
   const title = (await owner.locator('[data-testid=unit-editor] input').first().inputValue()).trim()
 
+  // ---- Part B2: a photo of a textbook page -> a unit (stretch: textbook photo import; page made for this project) ----
+  const unitsBefore = await owner.locator('[data-testid=unit-row]').count()
+  const p0 = Date.now()
+  await owner.locator('[data-testid=unit-photo]').setInputFiles('tests/fixtures/textbook-page.jpg')
+  const photoReady = await until(owner, async () => (await owner.locator('[data-testid=unit-row]').count()) > unitsBefore
+    && /past/i.test(await owner.locator('[data-testid=unit-grammar]').inputValue().catch(() => '')), 45000)
+  const photoMs = Date.now() - p0
+  const photoVocab = (await owner.locator('[data-testid=unit-vocab]').inputValue().catch(() => '')).toLowerCase()
+  console.log(`      photo draft: grammar "${await owner.locator('[data-testid=unit-grammar]').inputValue().catch(() => '')}" | vocab: ${photoVocab}`)
+  check(photoReady && photoMs < 30000, `a photo of a textbook page becomes a drafted unit in ${(photoMs / 1000).toFixed(1)} s (< 30 s)`)
+  check(['giraffe', 'penguin', 'zookeeper'].filter((w) => photoVocab.includes(w)).length >= 2, 'the photo draft uses the words printed on the page')
+  await owner.screenshot({ path: `${OUT}/p7-photo-draft.png` })
+
   // Parent reports mention the unit.
   await owner.locator('[data-testid=hud-owner-board]').click()
   await owner.locator('[data-testid=write-reports]').click()
@@ -121,6 +136,7 @@ try {
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
 } finally {
   await browser.close()
+  await resetCurrentUnits() // leave the seeded unit current for the next check
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 7 checks passed')
 process.exit(failed ? 1 : 0)

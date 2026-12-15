@@ -14,8 +14,12 @@ export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
   if (role !== 'owner' && role !== 'teacher-admin') throw new HttpsError('permission-denied', 'Only staff can draft units.')
   const academyId = req.auth.token.academyId as string
   const classId = clip(req.data?.classId, 60)
-  const source = String(req.data?.sourceText ?? '').slice(0, 6000).trim()
-  if (source.length < 3) throw new HttpsError('invalid-argument', 'Paste a word list or a textbook page first.')
+  let source = String(req.data?.sourceText ?? '').slice(0, 6000).trim()
+  // Or a photo of a textbook page (Stretch: textbook photo import), sent as a downscaled JPEG/PNG/WebP data URL.
+  const image = typeof req.data?.imageDataUrl === 'string' ? req.data.imageDataUrl : ''
+  if (image && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 6_000_000))
+    throw new HttpsError('invalid-argument', 'That photo could not be read. Try a JPEG or PNG under 4 MB.')
+  if (!image && source.length < 3) throw new HttpsError('invalid-argument', 'Paste a word list or a textbook page first.')
 
   await checkCap(academyId)
   const db = getFirestore()
@@ -23,35 +27,44 @@ export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
   if (!cls.exists || cls.get('academyId') !== academyId) throw new HttpsError('not-found', 'Class not found')
   const level = (cls.get('level') as string) ?? 'Elementary'
 
-  const r = await chat(
-    'STAFF_MODEL',
-    [
-      { role: 'system', content: 'You are an experienced English teacher at an academy for children aged 7 to 14. You turn source material into a one-week speaking unit. Keep everything short, child-friendly and right for the level. Reply with JSON only.' },
-      {
-        role: 'user',
-        content: `Class level: ${level}
-Source material (a word list or a textbook page):
-"""
-${source}
-"""
-
-Return JSON with exactly these keys:
-{"title": "short unit title (2 to 4 words)",
+  const system = 'You are an experienced English teacher at an academy for children aged 7 to 14. You turn source material into a one-week speaking unit. Keep everything short, child-friendly and right for the level. Reply with JSON only.'
+  const keys = `Return JSON with exactly these keys:
+{${image ? '"sourceText": "the English text you can read on the page, word for word (up to 120 words)",\n ' : ''}"title": "short unit title (2 to 4 words)",
  "grammarPoint": {"name": "the one grammar point", "explanation": "one simple sentence", "examples": ["example 1", "example 2"]},
  "targetPhrases": ["3 useful phrases from or for this material"],
  "vocabulary": ["5 to 8 words from the material"],
- "practicePrompts": ["3 questions a teacher can ask so the child speaks using the grammar point and words"]}`,
-      },
-    ],
-    { maxTokens: 600, temperature: 0.4, json: true },
-  )
-  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + 300, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
+ "practicePrompts": ["3 questions a teacher can ask so the child speaks using the grammar point and words"]}`
+  const r = image
+    ? await chat(
+        'VISION_MODEL',
+        [
+          { role: 'system', content: system },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: `Class level: ${level}\nThe photo is a textbook page or a word list. Read it carefully and build the unit only from what is on it. If people's names, phone numbers or addresses appear, leave them out.\n\n${keys}` },
+              { type: 'image_url', image_url: { url: image } },
+            ],
+          },
+        ],
+        { maxTokens: 900, temperature: 0.3, json: true },
+      )
+    : await chat(
+        'STAFF_MODEL',
+        [
+          { role: 'system', content: system },
+          { role: 'user', content: `Class level: ${level}\nSource material (a word list or a textbook page):\n"""\n${source}\n"""\n\n${keys}` },
+        ],
+        { maxTokens: 600, temperature: 0.4, json: true },
+      )
+  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + (image ? 1500 : 300), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
   let j: Record<string, unknown>
   try {
     j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
   } catch {
     throw new HttpsError('internal', 'The draft came back unreadable. Try again.')
   }
+  if (image) source = clip(j.sourceText, 2000) || '(from a photo)'
   const gp = (j.grammarPoint ?? {}) as Record<string, unknown>
   const unit = {
     title: clip(j.title, 60) || 'New unit',
@@ -66,7 +79,7 @@ Return JSON with exactly these keys:
   const week = Math.max(0, ...existing.docs.map((d) => Number(d.get('week')) || 0)) + 1
   const ref = db.collection('units').doc()
   await ref.set({
-    academyId, classId, week, ...unit, status: 'draft', source: 'ai-draft', sourceText: source.slice(0, 2000),
+    academyId, classId, week, ...unit, status: 'draft', source: image ? 'ai-photo' : 'ai-draft', sourceText: source.slice(0, 2000),
     createdBy: req.auth.uid, createdAt: Timestamp.now(),
   })
   return { unitId: ref.id, unit: { ...unit, week, status: 'draft' }, ms: Date.now() - t0 }

@@ -30,11 +30,17 @@ function apiKey(modelVar: ModelVar): string {
   return key
 }
 
-export type ModelVar = 'TEACHER_MODEL' | 'STAFF_MODEL' | 'MEMORY_MODEL' | 'REPORT_MODEL'
+export type ModelVar = 'TEACHER_MODEL' | 'STAFF_MODEL' | 'MEMORY_MODEL' | 'REPORT_MODEL' | 'VISION_MODEL'
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
   content: string
+}
+/** For VISION_MODEL: a user message with text plus images (data URLs). */
+export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
+export interface VisionMessage {
+  role: 'user'
+  content: ContentPart[]
 }
 
 export function modelFor(v: ModelVar): string {
@@ -56,7 +62,7 @@ export function reasoningFor(v: ModelVar): string {
   return process.env[v.replace('_MODEL', '_REASONING')]?.trim() || 'none'
 }
 
-export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
+export async function chat(modelVar: ModelVar, messages: (ChatMessage | VisionMessage)[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
   const model = modelFor(modelVar)
   const key = apiKey(modelVar)
 
