@@ -47,6 +47,9 @@ export function Landing() {
         </div>
         {error && <p className="mt-4 text-sm text-red-600">{t('signInFailed')}</p>}
       </div>
+      <div className="text-xs text-slate-500">
+        🤖 {t('aiEverywhere')} · <a href="/privacy" className="underline">{t('privacyPage')}</a>
+      </div>
       {signup ? (
         <Signup onCancel={() => setSignup(false)} />
       ) : (

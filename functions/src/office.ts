@@ -5,6 +5,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
 import { loadAcademy } from './teacher.js'
+import { checkCap, estimateTokens, meter } from './usage.js'
 import { KST, kstAt, kstDateId, kstDayStart, kstDow, kstLabel, kstMonthId } from './kst.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
@@ -61,6 +62,7 @@ export const frontDesk = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
   const db = getFirestore()
   const text = clip(req.data?.text, 500)
   if (!text) throw new HttpsError('invalid-argument', 'text is required')
+  await checkCap(who.academyId)
   const history = (Array.isArray(req.data?.history) ? (req.data.history as DeskMessage[]) : []).slice(-10)
 
   const now = Date.now()
@@ -122,6 +124,7 @@ Reply with JSON only:
   } catch {
     out = { reply: r.text.replace(/[{}"]/g, '').slice(0, 300), action: null }
   }
+  void meter(who.academyId, { kind: 'frontDesk', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(system), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
   let reply = clip(out.reply, 600) || 'Sorry, could you say that again?'
   const action = out.action && typeof out.action === 'object' ? out.action : null
 
@@ -195,6 +198,7 @@ export const billingRun = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, min
     db.collection('students').where('academyId', '==', who.academyId).get(),
     db.collection('invoices').where('academyId', '==', who.academyId).where('month', '==', thisMonth).get(),
   ])
+  await checkCap(who.academyId)
   const unpaid = invoices.docs.filter((d) => d.get('status') === 'unpaid')
   const names = new Map(students.docs.map((d) => [d.id, (d.get('firstName') as string) ?? d.get('name')]))
 
@@ -209,6 +213,7 @@ export const billingRun = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, min
       ],
       { maxTokens: 900, temperature: 0.3, json: true },
     )
+    void meter(who.academyId, { kind: 'billing', tokensIn: r.usage?.prompt_tokens ?? 300, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
     try {
       drafts = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
     } catch {

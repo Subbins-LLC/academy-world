@@ -1,0 +1,53 @@
+// AI usage metering and the monthly cap per academy (SPEC Phase 10; shown on the owner's board in Phase 17).
+// usage/{academyId}_{YYYY-MM}: calls, tokensIn, tokensOut, ttsChars, lessonMinutes, costUsd (estimate), byKind.<kind>.
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { HttpsError } from 'firebase-functions/v2/https'
+import { kstMonthId } from './kst.js'
+
+// Estimated prices in USD per 1M tokens / 1M characters. Overridable with env vars; labelled "estimate" in the UI.
+const price = (name: string, fallback: number) => Number(process.env[name]) || fallback
+export const PRICES = {
+  openscale: { in: price('PRICE_OPENSCALE_IN', 0.06), out: price('PRICE_OPENSCALE_OUT', 0.24) },
+  fireworks: { in: price('PRICE_FIREWORKS_IN', 0.15), out: price('PRICE_FIREWORKS_OUT', 0.6) },
+  ttsPerMChars: price('PRICE_TTS_PER_M_CHARS', 30),
+}
+export const DEFAULT_CAP_USD = 20
+
+export const usageDocId = (academyId: string, at = Date.now()) => `${academyId}_${kstMonthId(at)}`
+
+/** Throws a friendly error if this academy has used its monthly AI allowance. */
+export async function checkCap(academyId: string): Promise<void> {
+  const db = getFirestore()
+  const [u, a] = await Promise.all([db.doc(`usage/${usageDocId(academyId)}`).get(), db.doc(`academies/${academyId}`).get()])
+  const cap = Number(a.get('settings.aiMonthlyCapUsd')) || DEFAULT_CAP_USD
+  if ((Number(u.get('costUsd')) || 0) >= cap)
+    throw new HttpsError('resource-exhausted', "This academy has used this month's AI allowance. The owner can raise it in Setup > Settings.")
+}
+
+export interface Meter {
+  kind: 'lesson' | 'memory' | 'frontDesk' | 'reports' | 'unit' | 'billing'
+  provider?: 'openscale' | 'fireworks'
+  tokensIn?: number
+  tokensOut?: number
+  ttsChars?: number
+  lessonMinutes?: number
+  calls?: number
+}
+
+export async function meter(academyId: string, m: Meter): Promise<void> {
+  const p = PRICES[m.provider ?? 'openscale']
+  const cost = ((m.tokensIn ?? 0) * p.in + (m.tokensOut ?? 0) * p.out) / 1e6 + ((m.ttsChars ?? 0) * PRICES.ttsPerMChars) / 1e6
+  const inc = FieldValue.increment
+  await getFirestore().doc(`usage/${usageDocId(academyId)}`).set(
+    {
+      academyId, month: kstMonthId(Date.now()), updatedAt: Timestamp.now(),
+      calls: inc(m.calls ?? 1), tokensIn: inc(m.tokensIn ?? 0), tokensOut: inc(m.tokensOut ?? 0),
+      ttsChars: inc(m.ttsChars ?? 0), lessonMinutes: inc(m.lessonMinutes ?? 0), costUsd: inc(cost),
+      byKind: { [m.kind]: { calls: inc(m.calls ?? 1), costUsd: inc(cost) } },
+    },
+    { merge: true },
+  )
+}
+
+/** Rough token estimate when a provider doesn't report usage (about 4 characters per token). */
+export const estimateTokens = (text: string) => Math.ceil(text.length / 4)

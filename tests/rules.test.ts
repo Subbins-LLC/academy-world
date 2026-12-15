@@ -45,6 +45,8 @@ beforeAll(async () => {
     await setDoc(doc(db, 'staffLog', 'l2'), { academyId: A, who: 'teacher', what: 'x' })
     await setDoc(doc(db, 'invites', 'ABC123'), { academyId: A, role: 'student', name: 'x' })
     await setDoc(doc(db, 'users', 'ownerA'), { academyId: A, role: 'owner' })
+    await setDoc(doc(db, 'safetyLog', 'sf1'), { academyId: A, studentId: 's01', kind: 'personal-info', excerpt: 'x' })
+    await setDoc(doc(db, 'usage', 'sunshine_2026-12'), { academyId: A, costUsd: 1 })
     await setDoc(doc(db, 'teacherNotes', 'n1'), { academyId: A, studentId: 's01', text: 'Focus on past tense', active: true })
     await setDoc(doc(db, 'classes', 'eagles'), { academyId: A, name: 'Eagles', currentUnitId: 'eagles-u2' })
     await setDoc(doc(db, 'units', 'eagles-u2'), { academyId: A, classId: 'eagles', status: 'published', title: 'Last weekend' })
@@ -120,7 +122,7 @@ describe('one academy cannot see another academy\'s data (Phase 9)', () => {
   const everyKind = [
     'academies/sunshine', 'users/ownerA', 'students/s01', 'memory/s01', 'lessons/s01-l1', 'reports/s01_2026-W51',
     'schedule/c1', 'schedule/moved-s01', 'trialBookings/t1', 'invoices/s01-2026-12', 'staffLog/l2',
-    'classes/eagles', 'units/eagles-u2', 'teacherNotes/n1', 'invites/ABC123',
+    'classes/eagles', 'units/eagles-u2', 'teacherNotes/n1', 'invites/ABC123', 'safetyLog/sf1', 'usage/sunshine_2026-12',
   ]
   it("another academy's owner can read none of it", async () => {
     const db = as('otherOwner')
@@ -129,6 +131,13 @@ describe('one academy cannot see another academy\'s data (Phase 9)', () => {
   it("another academy's owner can write none of it", async () => {
     const db = as('otherOwner')
     for (const path of everyKind) await assertFails(setDoc(doc(db, path), { academyId: B, hacked: true }))
+  })
+  it('the safety log and AI usage are staff-only and server-written', async () => {
+    await assertSucceeds(getDoc(doc(as('owner'), 'safetyLog/sf1')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'usage/sunshine_2026-12')))
+    await assertFails(getDoc(doc(as('parent1'), 'safetyLog/sf1')))
+    await assertFails(getDoc(doc(as('student1'), 'usage/sunshine_2026-12')))
+    await assertFails(setDoc(doc(as('owner'), 'usage/sunshine_2026-12'), { academyId: A, costUsd: 0 }))
   })
   it('invites are visible to staff only and never writable from the browser', async () => {
     await assertSucceeds(getDoc(doc(as('owner'), 'invites/ABC123')))

@@ -7,6 +7,7 @@
 //   writeReports   one click: every student's weekly parent report in English and Korean
 //   draftUnit      paste a word list or textbook page; the AI drafts a weekly unit for the teacher to edit
 //   createAcademy / addPeople / inviteInfo / acceptInvite   sign-up from empty, people and invite links (Phase 9)
+//   exportStudent / deleteStudent   per-student data export and delete (Phase 10)
 
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
@@ -47,3 +48,4 @@ export { billingRun, frontDesk } from './office.js'
 export { writeReports } from './reports.js'
 export { draftUnit } from './units.js'
 export { acceptInvite, addPeople, createAcademy, inviteInfo } from './accounts.js'
+export { deleteStudent, exportStudent } from './privacy.js'

@@ -27,7 +27,8 @@ async function step(payload: object) {
     if (ev.type === 'say') { if (!first) first = Date.now() - t0; said.push(ev.text!); audioBytes += ev.audio ? Math.round(ev.audio.length * 0.75) : 0 }
     if (ev.type === 'fix') console.log(`   FIX  -> "${ev.better}"  (${ev.why})`)
   }
-  const r = (await data) as { end: boolean; turn: number }
+  const r = (await data) as { end: boolean; turn: number; ms?: { first: number; firstText?: number; total: number } }
+  if (process.env.TIMING && r.ms) console.log(`   [server: first text ${r.ms.firstText} ms, first text+voice ${r.ms.first} ms, total ${r.ms.total} ms]`)
   console.log(`   TEACHER [first sentence${process.env.VOICE ? ' + voice' : ''} ${first} ms, total ${Date.now() - t0} ms${process.env.VOICE ? `, ${Math.round(audioBytes / 1024)} KB audio` : ''}]: ${said.join(' ')}`)
   return { ...r, said: said.join(' ') }
 }

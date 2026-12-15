@@ -7,6 +7,7 @@ import { chat, LLM_SECRETS } from './llm.js'
 import { KST, kstWeekId, kstWeekStart } from './kst.js'
 import { logStaff } from './office.js'
 import { loadAcademy } from './teacher.js'
+import { checkCap, estimateTokens, meter } from './usage.js'
 
 const CONCURRENCY = 20
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -34,6 +35,7 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
   const db = getFirestore()
   const now = Date.now()
   const week = kstWeekId(now)
+  await checkCap(academyId)
   const since = Timestamp.fromMillis(kstWeekStart(now) - 7 * KST.DAY) // this week and last week
 
   const [students, memories, lessons, classes, units] = await Promise.all([
@@ -83,6 +85,7 @@ ${(() => {
           ],
           { maxTokens: attempt === 1 ? 800 : 1200, temperature: 0.4, json: true },
         )
+        void meter(academyId, { kind: 'reports', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(facts) + 200, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
         const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
         const en = clip(j.en ?? j.english ?? j.EN, 1200)
         const ko = clip(j.ko ?? j.korean ?? j.KO, 1200)

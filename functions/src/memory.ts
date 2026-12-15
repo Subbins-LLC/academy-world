@@ -3,7 +3,9 @@
 
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { chat, LLM_SECRETS } from './llm.js'
+import { chat, LLM_SECRETS, provider } from './llm.js'
+import { redactPII } from './safety.js'
+import { checkCap, estimateTokens, meter } from './usage.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
 
 export interface LessonNotes {
@@ -93,11 +95,13 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   const data = (req.data ?? {}) as FinishInput
   const turns = (Array.isArray(data.turns) ? data.turns : [])
     .slice(0, 40)
-    .map((t) => ({ who: t.who === 'student' ? 'student' : 'teacher', text: clip(t.text, 400), ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.flagged ? { flagged: true } : {}) }))
+    // Saved transcripts never keep personal details (phone numbers, addresses...).
+    .map((t) => ({ who: t.who === 'student' ? 'student' : 'teacher', text: redactPII(clip(t.text, 400)).clean, ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.flagged ? { flagged: true } : {}) }))
     .filter((t) => t.text)
   const studentTurns = turns.filter((t) => t.who === 'student')
   if (studentTurns.length === 0) throw new HttpsError('failed-precondition', 'Nothing to save yet')
 
+  await checkCap(who.academyId)
   const ctx = await loadStudent(who.studentId, true)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   const score = Math.max(0, Math.min(1000, Math.round(Number(data.score) || 0)))
@@ -149,5 +153,9 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
     })
   })
   forgetStudent(who.studentId)
+  void meter(who.academyId, {
+    kind: 'memory', provider: provider('MEMORY_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
+    tokensIn: estimateTokens(transcript) + 400, tokensOut: 250, lessonMinutes: minutes,
+  })
   return { lessonId: lessonRef.id, notes, minutes }
 })

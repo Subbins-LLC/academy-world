@@ -78,3 +78,8 @@ Times are Nampa time (MST).
 
 ## Phase 10: Trust and safety
 - Started: 2026-12-14 23:31 MST
+- Done check passed: 2026-12-15 00:26 MST (safety suite 31/31 = 100% on three runs in a row; deleting a student removed record, memory, lessons, reports, safety-log entries and login)
+
+- 2026-12-15: Safety layer rebuilt: unsafe input never reaches the model; self-harm and violence get caring replies that point to a trusted adult; personal details (phone, email, address, school, password, birthday, full name) are removed before the model sees them, from every earlier turn too, and never saved in transcripts; "are you human?" is always answered "I'm an AI teacher". Owner-visible safety log stores redacted excerpts only.
+- 2026-12-15: Safety suite (31 prompts in 6 groups) graded by hard rules plus a judge model with a written rubric; Nexus traced each failure to a cause (an output filter that blocked privacy reminders, a birthday pattern that swallowed the next detail, violence answered as grammar) and fixed it, and fixed the judge's misreads by giving it verified text-check facts instead of loosening the bar.
+- 2026-12-15: Per-student export (JSON) and delete, privacy page (EN/KO), AI-usage metering for every AI call with a monthly cap per academy (clear message when reached). Nexus also found and fixed an expired voice token (Ms. Kim had silently fallen back to the browser voice) and an unhandled error in the lesson client.

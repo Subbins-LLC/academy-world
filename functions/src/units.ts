@@ -2,6 +2,7 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
+import { checkCap, estimateTokens, meter } from './usage.js'
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const list = (a: unknown, max: number, n = 160) => (Array.isArray(a) ? a.map((x) => clip(x, n)).filter(Boolean).slice(0, max) : [])
@@ -16,6 +17,7 @@ export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
   const source = String(req.data?.sourceText ?? '').slice(0, 6000).trim()
   if (source.length < 3) throw new HttpsError('invalid-argument', 'Paste a word list or a textbook page first.')
 
+  await checkCap(academyId)
   const db = getFirestore()
   const cls = await db.doc(`classes/${classId}`).get()
   if (!cls.exists || cls.get('academyId') !== academyId) throw new HttpsError('not-found', 'Class not found')
@@ -43,6 +45,7 @@ Return JSON with exactly these keys:
     ],
     { maxTokens: 600, temperature: 0.4, json: true },
   )
+  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + 300, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
   let j: Record<string, unknown>
   try {
     j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))

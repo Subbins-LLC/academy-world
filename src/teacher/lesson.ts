@@ -133,6 +133,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
 
   try {
     const { stream, data } = await teacherTurn.stream({ ...payload, voice: true })
+    data.catch(() => undefined) // errors surface through the stream below; don't leave this promise unhandled
     for await (const ev of stream) {
       if (ev.type === 'say') {
         if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
@@ -159,7 +160,8 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     if (result.end && t.idle) finish()
   } catch (e) {
     console.error(e)
-    set({ error: 'teacherError', phase: 'listening' })
+    const capped = (e as { code?: string }).code === 'functions/resource-exhausted'
+    set({ error: capped ? 'capReached' : 'teacherError', phase: 'listening' })
     t.setMood('neutral')
   }
 }

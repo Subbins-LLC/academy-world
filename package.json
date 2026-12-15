@@ -10,7 +10,7 @@
     "emulators": "sh scripts/firebase.sh emulators:start --only auth,firestore,functions",
     "seed": "tsx scripts/seed.ts",
     "test:rules": "vitest run tests/rules.test.ts",
-    "test": "vitest run tests/layout.test.ts tests/teacherFormat.test.ts",
+    "test": "vitest run tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts",
     "ping": "tsx scripts/ping-fireworks.ts",
     "check": "tsx scripts/check-phase1.ts",
     "check:browser": "tsx scripts/browser-check.ts",
@@ -22,7 +22,9 @@
     "seed:live": "tsx scripts/seed.ts --live",
     "check:units": "tsx scripts/units-browser-check.ts",
     "check:teacher": "tsx scripts/teacher-browser-check.ts",
-    "check:setup": "tsx scripts/setup-browser-check.ts"
+    "check:setup": "tsx scripts/setup-browser-check.ts",
+    "safety": "tsx scripts/safety-suite.ts",
+    "check:privacy": "tsx scripts/privacy-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

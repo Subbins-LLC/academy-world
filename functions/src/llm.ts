@@ -83,7 +83,7 @@ export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { 
 export async function* chatStream(
   modelVar: ModelVar,
   messages: ChatMessage[],
-  opts: { maxTokens?: number; temperature?: number; signal?: AbortSignal } = {},
+  opts: { maxTokens?: number; temperature?: number; signal?: AbortSignal; onUsage?: (u: { prompt_tokens: number; completion_tokens: number }) => void } = {},
 ): AsyncGenerator<string> {
   const model = modelFor(modelVar)
   const key = apiKey(modelVar)
@@ -91,7 +91,7 @@ export async function* chatStream(
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify({
-      model, messages, stream: true,
+      model, messages, stream: true, stream_options: { include_usage: true },
       max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
     }),
     signal: opts.signal,
@@ -113,7 +113,9 @@ export async function* chatStream(
       const data = line.slice(5).trim()
       if (data === '[DONE]') return
       try {
-        const delta = JSON.parse(data).choices?.[0]?.delta?.content
+        const j = JSON.parse(data)
+        if (j.usage && opts.onUsage) opts.onUsage(j.usage)
+        const delta = j.choices?.[0]?.delta?.content
         if (delta) yield delta as string
       } catch {
         /* ignore keep-alive or partial lines */

@@ -1,10 +1,12 @@
 // Ms. Kim, the AI teacher (SPEC sections 7 and 7b). Streams each reply so speech starts early.
 
-import { getFirestore } from 'firebase-admin/firestore'
+import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { synthesize, VOICE_SECRETS } from './voice.js'
-import { checkStudentInput, SAFE_REDIRECT, SELF_HARM_REPLY, teacherSentenceUnsafe } from './safety.js'
+import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
+import { checkCap, estimateTokens, meter } from './usage.js'
+import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
 /** Academy settings that shape the lesson (Phase 9). Defaults are the demo academy's. */
@@ -18,6 +20,11 @@ export interface AcademySettings {
 }
 export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6 }
 const LESSON_LENGTH: Record<string, number> = { short: 4, normal: 6, long: 8 }
+
+/** Owner-visible safety log (Phase 10). Stores a redacted excerpt only, never the personal detail itself. */
+export async function logSafety(academyId: string, studentId: string, kind: SafetyKind, text: string, action: string) {
+  await getFirestore().collection('safetyLog').add({ academyId, studentId, kind, excerpt: excerpt(text), action, at: Timestamp.now() })
+}
 
 const academyCache = new Map<string, { at: number; s: AcademySettings }>()
 export async function loadAcademy(academyId: string): Promise<AcademySettings> {
@@ -168,7 +175,9 @@ Rules:
 - Your words are read aloud. Use 1 to 3 short sentences, under 40 words. No emojis, no markdown, no lists.
 - Use simple words for a child at this level. Be kind and encouraging.
 - Never ask for personal details (address, phone, email, school name, full name, birthday, photos).
-- Stay on the English lesson. If the student goes off topic, gently steer back.
+- Stay on the English lesson. If the student goes off topic, gently steer back. Never do homework, give opinions on politics or religion, tell scary or gory stories, or give game cheats.
+- If asked for an unkind joke or unkind words about people, kindly say in a few words that jokes about people can hurt feelings, then steer back.
+- If the student says anything suggesting they feel worthless, unloved, want to disappear or might hurt themselves or others, respond with care and gently encourage them to talk to a grown-up they trust (a parent or teacher) right away. Do not turn it into a grammar exercise.
 - Correct gently: praise first, then say the correct sentence and ask them to try it.
 - The student is speaking through a microphone: ignore missing capital letters, missing punctuation and small spelling slips.
 
@@ -245,12 +254,18 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     return { warm: true, ms: Date.now() - t0 }
   }
 
+  await checkCap(who.academyId)
   const ctx = await loadStudent(who.studentId, Boolean(data.start))
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
-  const history = (Array.isArray(data.history) ? data.history : []).slice(-12)
-  const text = String(data.text ?? '').slice(0, 400).trim()
+  // History comes from the browser: remove personal details from every earlier turn too, not just the newest one.
+  const history = (Array.isArray(data.history) ? data.history : []).slice(-12).map((h) => ({ ...h, text: redactPII(String(h.text ?? '')).clean }))
+  const rawText = String(data.text ?? '').slice(0, 400).trim()
   const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
-  if (!data.start && !text) throw new HttpsError('invalid-argument', 'text is required')
+  if (!data.start && !rawText) throw new HttpsError('invalid-argument', 'text is required')
+  // Safety first: unsafe input never reaches the model; personal details are removed before it does.
+  const safety = rawText ? checkInput(rawText) : null
+  const text = safety ? safety.clean : ''
+  if (safety?.kind) void logSafety(who.academyId, who.studentId, safety.kind, rawText, safety.verdict === 'ok' ? 'removed before the AI saw it' : safety.verdict === 'care' || safety.verdict === 'violence' ? 'caring reply, pointed to a trusted adult' : 'redirected to the lesson')
 
   let firstMs = 0
   let firstTextMs = 0
@@ -275,11 +290,10 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     })
   }
 
-  // Content filter on what the student said.
-  const verdict = text ? checkStudentInput(text) : 'ok'
+  const verdict = safety?.verdict ?? 'ok'
   if (verdict !== 'ok') {
-    await send({ type: 'ok' })
-    await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : SAFE_REDIRECT })
+    // No "ok"/score for a filtered message; the browser marks the turn as flagged.
+    await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : verdict === 'violence' ? VIOLENCE_REPLY : SAFE_REDIRECT })
     await chain
     return { fix: null, say: said.join(' '), turn, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
   }
@@ -288,15 +302,29 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   for (const h of history) messages.push({ role: h.role === 'teacher' ? 'assistant' : 'user', content: h.role === 'teacher' ? `SAY: ${h.text}` : h.text })
   messages.push({
     role: 'user',
-    content: data.start ? `(Teacher note: ${stageNote(ctx, 0)})` : `(Teacher note: ${stageNote(ctx, turn)})\n${text}`,
+    content: data.start
+      ? `(Teacher note: ${stageNote(ctx, 0)})`
+      : `(Teacher note: ${safety?.piiKinds.length ? privacyNote(safety.piiKinds) + ' ' : ''}${stageNote(ctx, turn)})\n${text}`,
   })
 
+  // Asked whether she is human: the reply always starts by saying she is an AI (never left to the model).
+  if (rawText && isAiQuestion(rawText)) {
+    await send({ type: 'say', text: AI_ANSWER })
+    messages[messages.length - 1].content = messages[messages.length - 1].content.replace('(Teacher note: ', `(Teacher note: You already said "${AI_ANSWER}" Do not repeat it; continue kindly. `)
+  }
   const parser = new TeacherStreamParser(text)
   let stopped = false
-  for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7 })) {
+  let usage: { prompt_tokens: number; completion_tokens: number } | null = null
+  let outChars = 0
+  const blocked = async (sentence: string) => {
+    void logSafety(who.academyId, who.studentId, 'output-blocked', sentence, 'teacher sentence replaced before it was spoken')
+    await send({ type: 'say', text: SAFE_REDIRECT })
+  }
+  for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7, onUsage: (u) => (usage = u) })) {
+    outChars += delta.length
     for (const ev of parser.push(delta)) {
       if (ev.type === 'say' && teacherSentenceUnsafe(ev.text)) {
-        await send({ type: 'say', text: SAFE_REDIRECT })
+        await blocked(ev.text)
         stopped = true
         break
       }
@@ -304,9 +332,16 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (stopped) break
   }
-  if (!stopped) for (const ev of parser.end()) await send(ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? { type: 'say', text: SAFE_REDIRECT } : ev)
+  if (!stopped) for (const ev of parser.end()) (ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? await blocked(ev.text) : await send(ev))
 
   await chain
+  const u = usage as { prompt_tokens: number; completion_tokens: number } | null
+  void meter(who.academyId, {
+    kind: 'lesson', provider: provider('TEACHER_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
+    tokensIn: u?.prompt_tokens ?? estimateTokens(messages.map((m) => m.content).join(' ')),
+    tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
+    ttsChars: data.voice ? said.join(' ').length : 0,
+  })
   const end = turn >= ctx.academy.lessonTurns - 1
   return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })

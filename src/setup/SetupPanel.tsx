@@ -5,6 +5,7 @@ import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
+import { PrivacySafety } from './PrivacySafety'
 
 type Doc = DocumentData & { id: string }
 interface PersonIn { role: 'student' | 'parent' | 'teacher'; name: string; classId?: string; children?: string[] }
@@ -36,7 +37,7 @@ export function parseCsv(text: string): PersonIn[] {
 /** Academy setup for the owner (SPEC Phase 9): settings, classes, people and invite links. */
 export function SetupPanel({ onClose }: { onClose: () => void }) {
   const { t } = useT()
-  const [tab, setTab] = useState<'settings' | 'classes' | 'people'>('settings')
+  const [tab, setTab] = useState<'settings' | 'classes' | 'people' | 'privacy'>('settings')
   return (
     <div data-testid="setup-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
       <div className="flex items-center justify-between border-b bg-white px-4 py-3">
@@ -44,7 +45,7 @@ export function SetupPanel({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
       </div>
       <div className="flex gap-2 border-b bg-white px-4 py-2">
-        {(['settings', 'classes', 'people'] as const).map((k) => (
+        {(['settings', 'classes', 'people', 'privacy'] as const).map((k) => (
           <button key={k} data-testid={`setup-tab-${k}`} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-sm font-semibold ${tab === k ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>
             {t(`setup.${k}`)}
           </button>
@@ -54,6 +55,7 @@ export function SetupPanel({ onClose }: { onClose: () => void }) {
         {tab === 'settings' && <Settings />}
         {tab === 'classes' && <Classes />}
         {tab === 'people' && <People />}
+        {tab === 'privacy' && <PrivacySafety />}
       </div>
     </div>
   )
@@ -67,12 +69,15 @@ function Settings() {
   useEffect(() => setF(a), [a])
   const save = async () => {
     if (!a.academyId) return
+    // Field-by-field, so settings this form doesn't show (e.g. the AI cap) are kept.
     await updateDoc(doc(db, 'academies', a.academyId), {
       name: f.name.trim() || a.name,
-      settings: {
-        teacherName: f.teacherName.trim() || 'Ms. Kim', teacherNameKo: f.teacherNameKo.trim() || f.teacherName.trim(),
-        teacherLook: f.teacherLook, teacherVoice: f.teacherVoice, lessonLength: f.lessonLength, color: f.color,
-      },
+      'settings.teacherName': f.teacherName.trim() || 'Ms. Kim',
+      'settings.teacherNameKo': f.teacherNameKo.trim() || f.teacherName.trim(),
+      'settings.teacherLook': f.teacherLook,
+      'settings.teacherVoice': f.teacherVoice,
+      'settings.lessonLength': f.lessonLength,
+      'settings.color': f.color,
     })
     setSaved(true)
   }

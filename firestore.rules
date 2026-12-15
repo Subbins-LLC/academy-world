@@ -70,6 +70,16 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Safety log and AI usage: the academy's staff can read them; only the server writes them.
+    match /safetyLog/{id} {
+      allow read: if isStaff(resource.data.academyId);
+      allow write: if false;
+    }
+    match /usage/{id} {
+      allow read: if isStaff(resource.data.academyId);
+      allow write: if false;
+    }
+
     // Invite links: the owner (and teachers) of the academy can see them; only the server writes them.
     match /invites/{code} {
       allow read: if isStaff(resource.data.academyId);

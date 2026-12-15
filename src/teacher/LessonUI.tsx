@@ -167,7 +167,7 @@ export function LessonUI() {
               </button>
             </form>
           </div>
-          {(talk.micError || s.error) && <div className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : t('teacherError')}</div>}
+          {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.error === 'capReached' ? t('capReached') : t('teacherError')}</div>}
         </div>
       )}
 
