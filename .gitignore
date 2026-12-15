@@ -15,3 +15,4 @@ ui-debug.log*
 screenshots/
 !functions/.env
 !.env.production
+voice-samples/

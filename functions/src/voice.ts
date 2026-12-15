@@ -1,40 +1,83 @@
-// Ms. Kim's voice: Amazon Polly (generative voice), chosen by Chris. Server-side only.
-// AWS keys come from Secret Manager (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) and are never logged.
+// Ms. Kim's voice. Server-side only.
+//   TTS_PROVIDER=google (default): Google Cloud Text-to-Speech, Chirp 3 HD voices (natural, ~0.35 s per sentence).
+//     Uses the function's own service account; no key needed. Locally (emulator) it falls back to the operator's gcloud login.
+//   TTS_PROVIDER=polly: Amazon Polly (AWS keys in Secret Manager: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).
+// Chosen 2026-12-14 after comparing samples (voice-samples/index.html): Chirp 3 HD "Sulafat" (warm).
+import { execSync } from 'node:child_process'
 import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly'
+import { GoogleAuth } from 'google-auth-library'
 import { defineSecret } from 'firebase-functions/params'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
 export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 
-let client: PollyClient | null = null
-function polly(): PollyClient {
-  client ??= new PollyClient({
+const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'google') as 'google' | 'polly'
+export const voiceName = () => process.env.TTS_VOICE?.trim() || (provider() === 'google' ? 'en-US-Chirp3-HD-Sulafat' : 'Ruth')
+
+// ---------- Google Cloud Text-to-Speech ----------
+const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] })
+let tokenCache: { token: string; until: number } | null = null
+async function googleToken(): Promise<string> {
+  if (tokenCache && tokenCache.until > Date.now()) return tokenCache.token
+  // Emulator: use the operator's gcloud login directly (probing for cloud credentials on a laptop takes seconds).
+  const token =
+    process.env.FUNCTIONS_EMULATOR === 'true'
+      ? execSync('gcloud auth print-access-token', { encoding: 'utf8' }).trim()
+      : ((await (await auth.getClient()).getAccessToken()).token ?? '')
+  tokenCache = { token, until: Date.now() + 30 * 60_000 }
+  return token
+}
+
+async function googleSynthesize(text: string): Promise<Buffer> {
+  const token = await googleToken()
+  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'academy-world-subbins'
+  const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      // Needed when calling with a user login (emulator); harmless with the service account.
+      'x-goog-user-project': project.startsWith('demo-') ? 'academy-world-subbins' : project,
+    },
+    body: JSON.stringify({
+      input: { text: text.slice(0, 1500) },
+      voice: { languageCode: 'en-US', name: voiceName() },
+      audioConfig: { audioEncoding: 'MP3', sampleRateHertz: 24000, speakingRate: Number(process.env.TTS_RATE) || 1.0 },
+    }),
+  })
+  const j = (await r.json()) as { audioContent?: string; error?: { message?: string } }
+  if (!j.audioContent) throw new Error(`Google TTS ${r.status}: ${j.error?.message?.slice(0, 120) ?? ''}`)
+  return Buffer.from(j.audioContent, 'base64')
+}
+
+// ---------- Amazon Polly (fallback) ----------
+let polly: PollyClient | null = null
+async function pollySynthesize(text: string): Promise<Buffer> {
+  polly ??= new PollyClient({
     region: process.env.AWS_REGION?.trim() || 'us-west-2',
     credentials: { accessKeyId: AWS_ACCESS_KEY_ID.value(), secretAccessKey: AWS_SECRET_ACCESS_KEY.value() },
   })
-  return client
+  const r = await polly.send(
+    new SynthesizeSpeechCommand({
+      Text: text.slice(0, 1500),
+      VoiceId: voiceName() as VoiceId,
+      Engine: (process.env.TTS_ENGINE?.trim() || 'generative') as Engine,
+      OutputFormat: 'mp3',
+      SampleRate: '24000',
+    }),
+  )
+  const chunks: Uint8Array[] = []
+  for await (const c of r.AudioStream as AsyncIterable<Uint8Array>) chunks.push(c)
+  return Buffer.concat(chunks)
 }
 
-export const voiceName = () => process.env.TTS_VOICE?.trim() || 'Ruth'
-
-/** One sentence to MP3 (24 kHz). Returns null if the voice service fails, so the lesson can fall back to the browser voice. */
+/** One sentence to MP3. Returns null if the voice service fails, so the lesson falls back to the browser voice. */
 export async function synthesize(text: string): Promise<Buffer | null> {
   try {
-    const r = await polly().send(
-      new SynthesizeSpeechCommand({
-        Text: text.slice(0, 1500),
-        VoiceId: voiceName() as VoiceId,
-        Engine: (process.env.TTS_ENGINE?.trim() || 'generative') as Engine,
-        OutputFormat: 'mp3',
-        SampleRate: '24000',
-      }),
-    )
-    const chunks: Uint8Array[] = []
-    for await (const c of r.AudioStream as AsyncIterable<Uint8Array>) chunks.push(c)
-    return Buffer.concat(chunks)
+    return provider() === 'google' ? await googleSynthesize(text) : await pollySynthesize(text)
   } catch (e) {
-    console.error(`Polly failed: ${(e as Error).name}`)
+    console.error(`TTS (${provider()}) failed: ${(e as Error).message}`)
     return null
   }
 }
