@@ -1,0 +1,95 @@
+rules_version = '2';
+
+// Academy World security rules (SPEC section 9).
+// Roles come from custom auth claims set by the server (seed / Cloud Functions): role, academyId, studentId.
+// Users see only their own academy; parents see only their own children.
+// Every per-student record carries academyId, studentId and parentIds so access is checked without extra reads.
+// Cloud Functions use the Admin SDK and bypass these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.role; }
+    function inAcademy(a) { return signedIn() && request.auth.token.academyId == a; }
+    function isStaff(a) { return inAcademy(a) && role() in ['owner', 'teacher-admin']; }
+    function isOwner(a) { return inAcademy(a) && role() == 'owner'; }
+
+    // A record about one student: academy staff, that student, or that student's own parents.
+    function canReadStudentRecord(d) {
+      return isStaff(d.academyId)
+        || (inAcademy(d.academyId) && role() == 'student' && request.auth.token.studentId == d.studentId)
+        || (inAcademy(d.academyId) && role() == 'parent' && request.auth.uid in d.parentIds);
+    }
+
+    // Staff may create/update/delete records of their own academy, and can't move them to another academy.
+    function staffCanWrite() {
+      return (resource == null || isStaff(resource.data.academyId))
+        && (request.resource == null || isStaff(request.resource.data.academyId));
+    }
+
+    match /academies/{academyId} {
+      allow read: if inAcademy(academyId);
+      allow write: if isOwner(academyId);
+    }
+
+    // Profiles are written only by the server, so nobody can give themselves a role.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff(resource.data.academyId));
+      allow write: if false;
+    }
+
+    match /students/{id} {
+      allow read: if canReadStudentRecord(resource.data);
+      allow write: if staffCanWrite();
+    }
+
+    match /memory/{studentId} {
+      allow read: if canReadStudentRecord(resource.data);
+      allow write: if staffCanWrite();
+    }
+
+    match /lessons/{id} {
+      allow read: if canReadStudentRecord(resource.data);
+      allow write: if staffCanWrite();
+    }
+
+    match /reports/{id} {
+      allow read: if canReadStudentRecord(resource.data);
+      allow write: if staffCanWrite();
+    }
+
+    match /schedule/{id} {
+      allow read: if inAcademy(resource.data.academyId);
+      allow write: if staffCanWrite();
+    }
+
+    match /trialBookings/{id} {
+      allow read: if isStaff(resource.data.academyId)
+        || (inAcademy(resource.data.academyId) && resource.data.parentUid == request.auth.uid);
+      allow write: if staffCanWrite();
+    }
+
+    match /invoices/{id} {
+      allow read: if isStaff(resource.data.academyId)
+        || (inAcademy(resource.data.academyId) && role() == 'parent' && request.auth.uid in resource.data.parentIds);
+      allow write: if staffCanWrite();
+    }
+
+    // Written by Cloud Functions only; the owner's board reads it.
+    match /staffLog/{id} {
+      allow read: if isStaff(resource.data.academyId);
+      allow write: if false;
+    }
+
+    // Friday multiplayer stretch: each user writes only their own presence entry.
+    match /presence/{roomId}/users/{uid} {
+      allow read: if inAcademy(resource.data.academyId);
+      allow write: if signedIn() && request.auth.uid == uid
+        && (request.resource == null || inAcademy(request.resource.data.academyId));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

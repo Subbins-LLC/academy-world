@@ -1,0 +1,217 @@
+// Made-up demo data for "Sunshine English Academy". No real people.
+// Deterministic (seeded random) so every seed run gives the same academy.
+
+export const ACADEMY_ID = 'sunshine'
+
+function rng(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const rand = rng(20261214)
+const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)]
+const pickN = <T,>(a: readonly T[], n: number) => [...a].sort(() => rand() - 0.5).slice(0, n)
+
+// Made-up English names, as many Korean academy students use, plus a made-up family name.
+const STUDENT_NAMES = [
+  ['Mina', 'Park'], ['Jun', 'Park'], ['Sora', 'Lee'], ['Daniel', 'Lee'], ['Yuna', 'Choi'],
+  ['Hoon', 'Jung'], ['Grace', 'Kang'], ['Leo', 'Yoon'], ['Ella', 'Han'], ['Ryan', 'Shin'],
+  ['Chloe', 'Oh'], ['Minho', 'Seo'], ['Ruby', 'Kwon'], ['Ethan', 'Hwang'], ['Hana', 'Song'],
+  ['Kevin', 'Lim'], ['Jiwoo', 'Baek'], ['Lucy', 'Moon'], ['Owen', 'Jang'], ['Nari', 'Yoo'],
+] as const
+
+const PARENT_FIRST = ['Jiyoung', 'Sunhee', 'Minjung', 'Hyejin', 'Eunji', 'Seojin', 'Youngmi', 'Kyungsoo', 'Dongwoo', 'Sangmin']
+
+const LEVELS = ['Beginner', 'Elementary', 'Pre-intermediate', 'Intermediate'] as const
+
+const MISTAKES = [
+  { key: 'since-for', text: "Mixes up 'since' and 'for'", said: 'I live here since three years.', better: 'I have lived here for three years.' },
+  { key: 'third-s', text: "Drops the -s in the third person ('he go')", said: 'My brother go to school by bus.', better: 'My brother goes to school by bus.' },
+  { key: 'irregular-past', text: "Regular past on irregular verbs ('buyed')", said: 'Yesterday I buyed a new pencil case.', better: 'Yesterday I bought a new pencil case.' },
+  { key: 'articles', text: "Leaves out 'a' and 'the'", said: 'I saw dog in park.', better: 'I saw a dog in the park.' },
+  { key: 'time-prep', text: "Mixes up 'in', 'on' and 'at' for times", said: 'I have piano class in Monday.', better: 'I have piano class on Monday.' },
+  { key: 'make-do', text: "Mixes up 'make' and 'do'", said: 'I make my homework after dinner.', better: 'I do my homework after dinner.' },
+  { key: 'much-many', text: "Uses 'much' with countable nouns", said: 'I have much friends.', better: 'I have many friends.' },
+  { key: 'question-order', text: 'Word order in questions', said: 'Where you are going?', better: 'Where are you going?' },
+  { key: 'plural', text: 'Forgets plural -s', said: 'I have two cat.', better: 'I have two cats.' },
+  { key: 'perfect-past', text: 'Present perfect with a finished time', said: 'I have seen that movie yesterday.', better: 'I saw that movie yesterday.' },
+] as const
+
+const INTERESTS = ['soccer', 'K-pop dance', 'drawing', 'Minecraft', 'cooking', 'dinosaurs', 'space', 'piano', 'basketball', 'cats', 'baking', 'taekwondo', 'comics', 'swimming']
+
+const PHRASES = ["I'm into…", 'How about…?', 'It depends on…', "I'm looking forward to…", 'To be honest…', 'As far as I know…', 'I used to…', 'Would you mind…?']
+
+const GOALS = [
+  'Speak for one minute about my weekend without stopping',
+  'Ask and answer questions about hobbies',
+  'Use the past tense correctly when telling a story',
+  'Order food and ask for help in English',
+  'Describe my school and friends',
+]
+
+// Classes and their lesson days (0 = Sunday)
+const CLASSES = [
+  { id: 'class-a', name: 'Dolphins', days: [1, 4], time: '16:00' },
+  { id: 'class-b', name: 'Eagles', days: [2, 5], time: '16:00' },
+  { id: 'class-c', name: 'Pandas', days: [1, 3], time: '17:30' },
+  { id: 'class-d', name: 'Tigers', days: [2, 4], time: '17:30' },
+]
+
+// Lessons are at 16:00 KST = 07:00 UTC, so UTC day-of-week matches the Korean calendar day.
+const HISTORY_START = new Date('2026-11-30T07:00:00Z') // Monday, two weeks before build week
+const HISTORY_END = new Date('2026-12-12T07:00:00Z')
+
+export interface AuthUser {
+  uid: string
+  email: string
+  displayName: string
+  claims: Record<string, string>
+}
+
+export function buildDemoData() {
+  const docs: [string, Record<string, unknown>][] = []
+  const authUsers: AuthUser[] = []
+  const a = ACADEMY_ID
+  const academyName = 'Sunshine English Academy'
+
+  docs.push([
+    `academies/${a}`,
+    {
+      name: academyName,
+      city: 'Made-up City',
+      timezone: 'Asia/Seoul',
+      teacher: { name: 'Ms. Kim', label: 'AI teacher', intro: "I'm Ms. Kim, an AI teacher." },
+      createdAt: new Date('2026-09-01T00:00:00+09:00'),
+    },
+  ])
+
+  // Staff accounts
+  const owner = { uid: 'owner-1', email: 'demo-owner@sunshine.demo', displayName: 'Director Han' }
+  const teacherAdmin = { uid: 'teacher-admin-1', email: 'teacher-admin@sunshine.demo', displayName: 'Head Teacher Jo' }
+  for (const [u, role] of [[owner, 'owner'], [teacherAdmin, 'teacher-admin']] as const) {
+    authUsers.push({ ...u, claims: { role, academyId: a } })
+    docs.push([`users/${u.uid}`, { displayName: u.displayName, email: u.email, role, academyId: a }])
+  }
+
+  // Families: students 1+2 and 3+4 are siblings; everyone else has their own parent.
+  const familyOf = (i: number) => (i < 2 ? 0 : i < 4 ? 1 : i - 2) // 18 families
+  const parentUid = (f: number) => `parent-${String(f + 1).padStart(2, '0')}`
+
+  for (let f = 0; f < 18; f++) {
+    const childIdx = STUDENT_NAMES.findIndex((_, i) => familyOf(i) === f)
+    const family = STUDENT_NAMES[childIdx][1]
+    const uid = parentUid(f)
+    const email = f === 0 ? 'demo-parent@sunshine.demo' : `${uid}@sunshine.demo`
+    const displayName = `${PARENT_FIRST[f % PARENT_FIRST.length]} ${family}`
+    authUsers.push({ uid, email, displayName, claims: { role: 'parent', academyId: a } })
+    docs.push([`users/${uid}`, { displayName, email, role: 'parent', academyId: a, language: f % 3 === 0 ? 'en' : 'ko' }])
+  }
+
+  let lessonCount = 0
+  STUDENT_NAMES.forEach(([first, family], i) => {
+    const id = `s${String(i + 1).padStart(2, '0')}`
+    const cls = CLASSES[i % CLASSES.length]
+    const parentIds = [parentUid(familyOf(i))]
+    const level = i === 0 ? 'Elementary' : pick(LEVELS)
+    const age = 8 + Math.floor(rand() * 6)
+    // The demo student's main weak point is 'since' vs 'for' (SPEC section 7 example).
+    const mistakes = i === 0 ? [MISTAKES[0], MISTAKES[2]] : pickN(MISTAKES, 2)
+    const interests = i === 0 ? ['soccer', 'drawing'] : pickN(INTERESTS, 2)
+    const base = { academyId: a, studentId: id, parentIds }
+
+    docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00') }])
+
+    if (i === 0) {
+      const uid = 'student-s01'
+      authUsers.push({ uid, email: 'demo-student@sunshine.demo', displayName: `${first} ${family}`, claims: { role: 'student', academyId: a, studentId: id } })
+      docs.push([`users/${uid}`, { displayName: `${first} ${family}`, email: 'demo-student@sunshine.demo', role: 'student', academyId: a, studentId: id }])
+    }
+
+    // Lesson history: every class day in the two weeks before build week.
+    const lessons: { date: Date; summary: string; score: number }[] = []
+    let score = 58 + Math.floor(rand() * 15)
+    for (let d = new Date(HISTORY_START); d < HISTORY_END; d = new Date(d.getTime() + 86400000)) {
+      if (!cls.days.includes(d.getUTCDay())) continue
+      // A few students have been skipping (the owner's "students slipping" list).
+      const slipping = i % 7 === 6
+      if (slipping && d.getTime() > HISTORY_START.getTime() + 5 * 86400000) continue
+      const date = new Date(d)
+      const m = mistakes[lessons.length % mistakes.length]
+      const topic = pick(interests)
+      const phrase = pick(PHRASES)
+      score = Math.min(96, score + Math.floor(rand() * 7) - 1)
+      const minutes = 2 + Math.floor(rand() * 3)
+      const summary = `Talked about ${topic}. Practised: ${m.text.toLowerCase()}. New phrase: "${phrase}"`
+      const lessonId = `${id}-${date.toISOString().slice(0, 10)}`
+      docs.push([
+        `lessons/${lessonId}`,
+        {
+          ...base,
+          date,
+          minutes,
+          turns: [
+            { who: 'teacher', text: `Hi ${first}! Tell me about ${topic}. What did you do this week?` },
+            { who: 'student', text: m.said },
+            { who: 'teacher', text: `Nice! Small fix: "${m.better}" Can you say it again?` },
+            { who: 'student', text: m.better },
+            { who: 'teacher', text: `Perfect. Here's a new phrase for you: "${phrase}"` },
+          ],
+          corrections: [{ said: m.said, better: m.better, note: m.text }],
+          newPhrase: phrase,
+          score,
+          summary,
+        },
+      ])
+      lessons.push({ date, summary, score })
+      lessonCount++
+    }
+
+    const last = lessons[lessons.length - 1]
+    docs.push([
+      `memory/${id}`,
+      {
+        ...base,
+        name: `${first} ${family}`,
+        level,
+        goals: [pick(GOALS)],
+        mistakes: mistakes.map((m) => `${m.text}: said "${m.said}"`),
+        interests,
+        lastLessons: lessons.slice(-3).reverse(),
+        nextGoal: i === 0 ? "Use 'for' with a length of time and 'since' with a starting point" : `Work on: ${mistakes[0].text.toLowerCase()}`,
+        practiceMinutesTotal: lessons.length * 3,
+        updatedAt: last?.date ?? HISTORY_START,
+      },
+    ])
+
+    // December tuition, test mode only. A few unpaid.
+    docs.push([
+      `invoices/${id}-2026-12`,
+      { ...base, month: '2026-12', amount: 280000, currency: 'KRW', status: i % 5 === 3 ? 'unpaid' : 'paid', testMode: true, createdAt: new Date('2026-12-01T09:00:00+09:00') },
+    ])
+  })
+
+  for (const c of CLASSES) {
+    for (const day of c.days) {
+      docs.push([`schedule/${c.id}-${day}`, { academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: 'Ms. Kim (AI teacher)' }])
+    }
+  }
+
+  docs.push([
+    'trialBookings/trial-001',
+    { academyId: a, parentUid: null, parentName: 'Made-up Visitor', childName: 'Sam', childAge: 9, slot: '2026-12-16T16:00:00+09:00', status: 'booked', bookedBy: 'front-desk', createdAt: new Date('2026-12-12T10:15:00+09:00') },
+  ])
+
+  const log = [
+    ['2026-12-11T18:20:00+09:00', 'teacher', 'Finished 9 lessons and updated student memory'],
+    ['2026-12-12T10:15:00+09:00', 'front-desk', 'Booked a trial class for Sam (age 9), Wed 16:00'],
+    ['2026-12-12T10:16:00+09:00', 'front-desk', 'Handed off to billing: trial-class welcome pack'],
+    ['2026-12-12T10:16:30+09:00', 'billing', 'Flagged 4 unpaid December invoices'],
+  ] as const
+  log.forEach(([at, who, what], k) => docs.push([`staffLog/log-${k + 1}`, { academyId: a, at: new Date(at), who, what }]))
+
+  return { academyName, docs, authUsers, lessonCount }
+}
