@@ -57,11 +57,11 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
 
   return (
     <div data-testid="parent-view" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 overflow-y-auto rounded-2xl bg-slate-50 p-4 text-slate-800 shadow-2xl md:inset-x-auto md:left-4 md:w-[620px]">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="text-xl font-extrabold">👪 {t('parentView')}</div>
-        <div className="flex gap-2">
-          <button onClick={onChat} className="rounded-lg bg-sky-600 px-3 py-1 text-sm font-semibold text-white">💬 {t('chatFrontDesk')}</button>
-          <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="min-w-0 text-xl font-extrabold">👪 {t('parentView')}</div>
+        <div className="flex shrink-0 gap-2">
+          <button onClick={onChat} className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white">💬 {t('chatFrontDesk')}</button>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
         </div>
       </div>
       <div className="mb-3 flex gap-2">
@@ -75,10 +75,10 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
         <div className="space-y-3">
           <div className="rounded-xl bg-white p-3 shadow-sm">
             <div className="mb-1 flex items-center justify-between">
-              <div className="font-bold">📨 {t('weeklyReport')} {report ? `· ${report.week}` : ''}</div>
-              <div className="flex gap-1 text-xs">
+              <div className="min-w-0 font-bold">📨 {t('weeklyReport')} {report ? `· ${report.week}` : ''}</div>
+              <div className="flex shrink-0 gap-1 text-xs">
                 {(['en', 'ko'] as const).map((l) => (
-                  <button key={l} onClick={() => setReportLang(l)} className={`rounded px-2 py-0.5 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>
+                  <button key={l} onClick={() => setReportLang(l)} className={`whitespace-nowrap rounded px-2 py-1 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>
                 ))}
               </div>
             </div>

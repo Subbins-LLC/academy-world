@@ -406,7 +406,7 @@ export function Game() {
       {panel === 'group' && <GroupClass onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
-      {!lessonActive && !panel && (
+      {!lessonActive && !panel && !chooser && (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center">
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t(touchScreen ? 'controlsTouch' : 'controls')}</span>
         </div>

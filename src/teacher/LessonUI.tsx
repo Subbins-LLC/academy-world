@@ -3,6 +3,7 @@ import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { getLesson, leaveLesson, retrySave, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
+import { usePhone } from '../lib/useMedia'
 import { Picture } from './pictures'
 
 const ptt = new PushToTalk()
@@ -32,6 +33,7 @@ function useTalk() {
 }
 
 export function LessonUI() {
+  const phone = usePhone()
   const { t } = useT()
   const { teacherName } = useAcademy()
   const s = useLesson((x) => x)
@@ -75,13 +77,13 @@ export function LessonUI() {
   return (
     <div className="pointer-events-none absolute inset-0">
       {/* AI label in the close-up */}
-      <div className="absolute left-4 top-24 rounded-xl bg-indigo-600 px-4 py-2 text-white shadow-lg">
-        <div data-testid="teacher-name" className="text-lg font-bold">{teacherName}</div>
+      <div className="absolute left-3 top-[88px] rounded-xl bg-indigo-600 px-3 py-1.5 text-white shadow-lg sm:left-4 sm:top-24 sm:px-4 sm:py-2">
+        <div data-testid="teacher-name" className="text-base font-bold sm:text-lg">{teacherName}</div>
         <div className="text-xs font-semibold uppercase tracking-wide opacity-90">🤖 {t('aiTeacherBadge')}</div>
       </div>
 
       {/* Status + speed */}
-      <div className="absolute left-4 top-48 flex flex-col gap-2">
+      <div className="absolute right-2 top-[88px] flex flex-col items-end gap-2 sm:left-4 sm:top-48 sm:items-start sm:portrait:left-[228px] sm:portrait:right-auto sm:portrait:top-24 sm:portrait:items-start">
         <span data-testid="lesson-phase" data-phase={s.phase} className="w-fit rounded-full bg-black/60 px-3 py-1 text-sm text-white">
           {t(`phase.${s.phase}`)}
         </span>
@@ -93,7 +95,7 @@ export function LessonUI() {
       </div>
 
       {/* The board: transcript, corrections, running score */}
-      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl">
+      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl max-sm:inset-x-2 max-sm:bottom-[196px] max-sm:top-auto max-sm:h-[32%] max-sm:w-auto max-sm:max-w-none max-sm:border-4 max-sm:p-3">
         <div className="mb-2 flex items-center justify-between">
           <div>
             <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
@@ -161,7 +163,7 @@ export function LessonUI() {
               onPointerDown={talk.begin}
               onPointerUp={talk.end}
               onPointerLeave={talk.end}
-              className={`shrink-0 select-none rounded-xl px-5 py-3 font-bold text-white shadow ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
+              className={`shrink-0 select-none rounded-xl px-3 py-3 font-bold text-white shadow sm:px-5 ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
             >
               🎤 {s.phase === 'recording' ? t('release') : t('talk')}
             </button>
@@ -170,10 +172,10 @@ export function LessonUI() {
                 data-testid="type-box"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
-                placeholder={voiceIn ? t('typeOrSpace') : t('typeHere')}
+                placeholder={phone || !voiceIn ? t('typeHere') : t('typeOrSpace')}
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-orange-400"
               />
-              <button disabled={busy || !typed.trim()} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white disabled:opacity-40">
+              <button disabled={busy || !typed.trim()} className="shrink-0 rounded-xl bg-slate-800 px-3 py-2 font-semibold text-white disabled:opacity-40 sm:px-4">
                 {t('send')}
               </button>
             </form>
@@ -184,7 +186,7 @@ export function LessonUI() {
 
       {/* Scorecard */}
       {s.phase === 'done' && (
-        <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 w-[min(560px,55%)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
+        <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 max-h-[calc(100%-5rem)] w-[min(560px,55%)] overflow-y-auto rounded-2xl bg-white p-5 text-slate-800 shadow-2xl max-sm:inset-x-2 max-sm:bottom-2 max-sm:max-h-[calc(100%-4.5rem)] max-sm:w-auto max-sm:p-4">
           <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
           {/* celebration confetti (pure CSS, Phase 14) */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">

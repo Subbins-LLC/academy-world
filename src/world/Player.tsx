@@ -28,7 +28,11 @@ const followOffset = (aspect: number) => {
 // Lesson close-up: like a video call with the student's own teacher (in their own classroom, see stage.ts).
 // The camera sits in front of her at head height, shifted right so the teacher is on the left and the board fits right.
 // It is aimed a little below her face, so her eyes sit near the top third of the frame, not mid-screen.
-const closeupLook = () => new THREE.Vector3(stage.pos[0] + 0.42, 1.38, stage.pos[1])
+/** On a tall portrait screen the lesson board covers the lower part of the picture, so aim lower: the teacher sits higher. */
+const closeupLook = (aspect: number) => {
+  const drop = THREE.MathUtils.clamp((1.3 - aspect) * 0.75, 0, 0.55)
+  return new THREE.Vector3(stage.pos[0] + 0.42, 1.38 - drop, stage.pos[1])
+}
 /** On a portrait screen (iPad held upright, phone) step back so the teacher and board both fit. */
 const closeupPos = (aspect: number) => {
   const back = THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1)
@@ -207,7 +211,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
       if (a >= 1) endIntro()
     } else if (closeup) {
       camera.position.lerp(closeupPos((camera as THREE.PerspectiveCamera).aspect ?? 1), k)
-      lookTarget.current.lerp(closeupLook(), k)
+      lookTarget.current.lerp(closeupLook((camera as THREE.PerspectiveCamera).aspect ?? 1), k)
     } else {
       const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(followOffset((camera as THREE.PerspectiveCamera).aspect ?? 1))
       camera.position.lerp(goal, k)
