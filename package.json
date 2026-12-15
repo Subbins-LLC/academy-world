@@ -9,9 +9,11 @@
     "preview": "vite preview",
     "emulators": "sh scripts/firebase.sh emulators:start --only auth,firestore,functions",
     "seed": "tsx scripts/seed.ts",
-    "test:rules": "sh scripts/firebase.sh emulators:exec --only firestore \"vitest run tests/rules.test.ts\"",
+    "test:rules": "vitest run tests/rules.test.ts",
     "test": "vitest run tests/layout.test.ts",
-    "ping": "tsx scripts/ping-fireworks.ts"
+    "ping": "tsx scripts/ping-fireworks.ts",
+    "check": "tsx scripts/check-phase1.ts",
+    "check:browser": "tsx scripts/browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -29,6 +31,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "firebase-admin": "^14.6.0",
+    "playwright-core": "^1.66.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",

@@ -1,0 +1,120 @@
+// Security rules tests (SPEC section 9). Run with: npm run test:rules
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, it } from 'vitest'
+
+let env: RulesTestEnvironment
+
+const A = 'sunshine'
+const B = 'other-academy'
+const claims = {
+  owner: { role: 'owner', academyId: A },
+  teacher: { role: 'teacher-admin', academyId: A },
+  parent1: { role: 'parent', academyId: A }, // parent of s01 and s02
+  parent2: { role: 'parent', academyId: A }, // parent of s03
+  student1: { role: 'student', academyId: A, studentId: 's01' },
+  otherOwner: { role: 'owner', academyId: B },
+}
+const as = (uid: keyof typeof claims) => env.authenticatedContext(uid, claims[uid]).firestore()
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-rules-test', // separate from the seeded demo data
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  })
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    const rec = (studentId: string, parentIds: string[]) => ({ academyId: A, studentId, parentIds })
+    await setDoc(doc(db, 'academies', A), { name: 'Sunshine English Academy' })
+    await setDoc(doc(db, 'academies', B), { name: 'Other Academy' })
+    await setDoc(doc(db, 'users/parent1'), { role: 'parent', academyId: A })
+    await setDoc(doc(db, 'users/parent2'), { role: 'parent', academyId: A })
+    for (const [id, p] of [['s01', 'parent1'], ['s02', 'parent1'], ['s03', 'parent2']] as const) {
+      await setDoc(doc(db, 'students', id), { ...rec(id, [p]), name: id })
+      await setDoc(doc(db, 'memory', id), { ...rec(id, [p]), mistakes: [] })
+      await setDoc(doc(db, 'lessons', `${id}-l1`), { ...rec(id, [p]), score: 70 })
+      await setDoc(doc(db, 'invoices', `${id}-2026-12`), { ...rec(id, [p]), status: 'paid' })
+    }
+    await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
+    await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
+    await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a' })
+  })
+})
+
+afterAll(async () => {
+  await env?.cleanup()
+})
+
+describe('parents see only their own children', () => {
+  it('parent can read their own child, memory and lessons', async () => {
+    const db = as('parent1')
+    await assertSucceeds(getDoc(doc(db, 'students/s01')))
+    await assertSucceeds(getDoc(doc(db, 'students/s02')))
+    await assertSucceeds(getDoc(doc(db, 'memory/s01')))
+    await assertSucceeds(getDoc(doc(db, 'lessons/s01-l1')))
+    await assertSucceeds(getDoc(doc(db, 'invoices/s01-2026-12')))
+  })
+  it("parent CANNOT read another family's child", async () => {
+    const db = as('parent1')
+    await assertFails(getDoc(doc(db, 'students/s03')))
+    await assertFails(getDoc(doc(db, 'memory/s03')))
+    await assertFails(getDoc(doc(db, 'lessons/s03-l1')))
+    await assertFails(getDoc(doc(db, 'invoices/s03-2026-12')))
+  })
+  it('parent can list only their children, not the whole class', async () => {
+    const db = as('parent1')
+    // The app's query shape: filter by academy and by the parent's own uid.
+    const mine = await assertSucceeds(
+      getDocs(query(collection(db, 'students'), where('academyId', '==', A), where('parentIds', 'array-contains', 'parent1'))),
+    )
+    if (mine.size !== 2) throw new Error(`expected 2 children, got ${mine.size}`)
+    await assertFails(getDocs(query(collection(db, 'students'), where('academyId', '==', A), where('parentIds', 'array-contains', 'parent2'))))
+    await assertFails(getDocs(collection(db, 'students')))
+    await assertFails(getDocs(query(collection(db, 'students'), where('academyId', '==', A))))
+  })
+  it("parent can't change memory or give themselves a role", async () => {
+    const db = as('parent1')
+    await assertFails(updateDoc(doc(db, 'memory/s01'), { mistakes: ['x'] }))
+    await assertFails(setDoc(doc(db, 'users/parent1'), { role: 'owner', academyId: A }))
+  })
+  it("parent can't read the staff log", async () => {
+    await assertFails(getDoc(doc(as('parent1'), 'staffLog/l1')))
+  })
+})
+
+describe('students', () => {
+  it('student reads only their own records', async () => {
+    const db = as('student1')
+    await assertSucceeds(getDoc(doc(db, 'memory/s01')))
+    await assertFails(getDoc(doc(db, 'memory/s02')))
+    await assertFails(getDoc(doc(db, 'students/s03')))
+    await assertFails(updateDoc(doc(db, 'memory/s01'), { mistakes: [] }))
+  })
+  it('student can read the class schedule', async () => {
+    await assertSucceeds(getDoc(doc(as('student1'), 'schedule/c1')))
+  })
+})
+
+describe('staff and academies', () => {
+  it('owner and teacher-admin read and write their academy', async () => {
+    await assertSucceeds(getDocs(query(collection(as('owner'), 'students'), where('academyId', '==', A))))
+    await assertSucceeds(getDoc(doc(as('owner'), 'staffLog/l1')))
+    await assertSucceeds(updateDoc(doc(as('teacher'), 'memory/s03'), { mistakes: ['articles'] }))
+  })
+  it('staff cannot move a record to another academy', async () => {
+    await assertFails(updateDoc(doc(as('owner'), 'students/s01'), { academyId: B }))
+  })
+  it("another academy's owner sees nothing here", async () => {
+    const db = as('otherOwner')
+    await assertFails(getDoc(doc(db, 'students/s01')))
+    await assertFails(getDoc(doc(db, 'academies', A)))
+    await assertSucceeds(getDoc(doc(db, 'students/x01')))
+  })
+  it('signed-out users see nothing', async () => {
+    const db = env.unauthenticatedContext().firestore()
+    await assertFails(getDoc(doc(db, 'students/s01')))
+    await assertFails(getDoc(doc(db, 'academies', A)))
+  })
+})

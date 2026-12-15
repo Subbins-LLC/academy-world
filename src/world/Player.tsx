@@ -103,6 +103,15 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
     if (target) path.current = planPath(pos.current, target)
   }, [target])
 
+  // Dev-only hook for the automated browser check (scripts/browser-check.ts). Not in production builds.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    ;(window as unknown as { __academy: unknown }).__academy = {
+      pos: () => [...pos.current],
+      room: () => roomAt(pos.current[0], pos.current[1]),
+    }
+  }, [])
+
   useEffect(() => {
     camera.position.set(SPAWN[0] + CAMERA_OFFSET.x, CAMERA_OFFSET.y, SPAWN[1] + CAMERA_OFFSET.z)
     camera.lookAt(SPAWN[0], 0, SPAWN[1])
