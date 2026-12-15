@@ -1,3 +1,4 @@
+import { weekLabel } from '../lib/weekLabel'
 import { collection, doc, onSnapshot, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { kstLabel } from '../../functions/src/kst'
@@ -75,7 +76,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
         <div className="space-y-3">
           <div className="rounded-xl bg-white p-3 shadow-sm">
             <div className="mb-1 flex items-center justify-between">
-              <div className="min-w-0 font-bold">📨 {t('weeklyReport')} {report ? `· ${report.week}` : ''}</div>
+              <div className="min-w-0 font-bold">📨 {t('weeklyReport')} {report ? `· ${weekLabel(report.week, lang)}` : ''}</div>
               <div className="flex shrink-0 gap-1 text-xs">
                 {(['en', 'ko'] as const).map((l) => (
                   <button key={l} data-testid={`report-lang-${l}`} onClick={() => setReportLang(l)} className={`whitespace-nowrap rounded px-2 py-1 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>

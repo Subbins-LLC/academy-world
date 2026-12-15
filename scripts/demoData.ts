@@ -196,6 +196,34 @@ export function buildDemoData() {
       lessonCount++
     }
 
+    // Skill map from the lessons above (SPEC Phase 12): earlier units' grammar and phrases, this week's unit,
+    // and the student's own recurring mistakes, each with lesson evidence. The live lessons keep updating it.
+    {
+      type Seeded = { key: string; label: string; kind: 'grammar' | 'phrase'; status: 'new' | 'practising' | 'mastered'; attempts: number; correct: number; history: { at: Date; correct: boolean }[]; lastSeenAt: Date | null; rate: number }
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim()
+      const at = lessons.map((l) => l.date)
+      const item = (key: string, label: string, kind: 'grammar' | 'phrase', status: Seeded['status']): Seeded => {
+        const pattern = status === 'mastered' ? [false, true, true] : status === 'practising' ? [false, true, false] : []
+        const hist = pattern.map((correct, k) => ({ at: at[Math.max(0, at.length - pattern.length + k)] ?? new Date(TODAY - (3 - k) * KST.DAY), correct }))
+        const correct = hist.filter((h) => h.correct).length
+        return { key, label, kind, status, attempts: hist.length, correct, history: hist, lastSeenAt: hist.at(-1)?.at ?? null, rate: hist.length ? Math.round((correct / hist.length) * 100) / 100 : 0 }
+      }
+      const items: Seeded[] = []
+      for (const u of cls.units.filter((u) => u.week < cls.currentWeek)) {
+        items.push(item(`grammar:${norm(u.grammarPoint.name)}`, u.grammarPoint.name, 'grammar', rand() < 0.7 ? 'mastered' : 'practising'))
+        for (const ph of u.targetPhrases.slice(0, 2)) items.push(item(`phrase:${norm(ph)}`, ph, 'phrase', rand() < 0.55 ? 'mastered' : 'practising'))
+      }
+      const cur = cls.units.find((u) => u.week === cls.currentWeek)
+      if (cur) items.push(item(`grammar:${norm(cur.grammarPoint.name)}`, cur.grammarPoint.name, 'grammar', 'practising'))
+      mistakes.forEach((m, k) => items.push(item(`mistake:${norm(m.text)}`, m.text, 'grammar', k === 0 ? 'practising' : rand() < 0.5 ? 'mastered' : 'practising')))
+      if (lessons.length) {
+        docs.push([`skills/${id}`, {
+          academyId: a, studentId: id, parentIds, level, updatedAt: lessons.at(-1)!.date, items, seeded: true,
+          counts: { mastered: items.filter((x) => x.status === 'mastered').length, practising: items.filter((x) => x.status === 'practising').length, new: 0 },
+        }])
+      }
+    }
+
     // Practice habits start empty (Phase 13): the student's own cosmetic choice lives here.
     docs.push([`streaks/${id}`, { academyId: a, studentId: id, parentIds, current: 0, longest: 0, lastDay: '', days: [], missions: 0, badges: [], cosmetic: 'none' }])
     const last = lessons[lessons.length - 1]

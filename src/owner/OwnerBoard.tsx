@@ -1,3 +1,4 @@
+import { weekLabel } from '../lib/weekLabel'
 import { collection, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
@@ -244,7 +245,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
             className="rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white shadow hover:bg-indigo-700 disabled:opacity-50">
             ✍️ {busy === 'reports' ? t('writingReports') : t('writeReports')}
           </button>
-          <span data-testid="reports-count" className="text-sm text-slate-600">{reports.length}/{students.length || 20} {t('reportsForWeek')} {week}</span>
+          <span data-testid="reports-count" className="text-sm text-slate-600">{reports.length}/{students.length || 20} {t('reportsForWeek')} {weekLabel(week, lang)}</span>
           {result && <span data-testid="board-result" className="text-sm font-semibold text-emerald-700">{result}</span>}
         </div>
         {reports.length > 0 && (

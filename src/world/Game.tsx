@@ -344,12 +344,12 @@ export function Game() {
             </>
           )}
           {profile && (
-            <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow sm:block short:!hidden">
+            <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow lg:block short:!hidden">
               <span className="font-semibold">{profile.displayName}</span>
               <span className="ml-2 text-slate-500">{t(`role.${profile.role}`)}</span>
             </div>
           )}
-          <div className="hidden items-center gap-2 sm:flex short:!hidden">
+          <div className="hidden items-center gap-2 lg:flex short:!hidden">
             <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {muted ? '🔇' : '🔊'}
             </button>
@@ -361,7 +361,7 @@ export function Game() {
             </button>
           </div>
           {/* Phones: sound, language and sign out live in one menu, so the role buttons fit on a single row. */}
-          <div data-hud-menu className="relative hidden max-sm:block short:!block">
+          <div data-hud-menu className="relative block lg:hidden short:!block">
             <button data-testid="hud-menu" onClick={() => setMenu(!menu)} aria-label={t('menu')} aria-expanded={menu} className="min-h-[40px] min-w-[40px] rounded-xl bg-white/90 px-3 py-2 text-sm font-bold shadow">
               {muted ? '🔇' : '⋯'}
             </button>

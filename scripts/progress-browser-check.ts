@@ -125,6 +125,9 @@ try {
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)
 } finally {
   await browser.close()
+  // Leave the demo academy as it was: the test class, student and their lessons go away again.
+  for (const path of ['classes/skillclass', 'units/skillclass-u1', `students/${SID}`, `memory/${SID}`, `skills/${SID}`, `streaks/${SID}`, `users/${PARENT}`, `users/student-${SID}`]) await db.doc(path).delete().catch(() => undefined)
+  for (const d of (await db.collection('lessons').where('studentId', '==', SID).get()).docs) await d.ref.delete()
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 12 checks passed')
 process.exit(failed ? 1 : 0)

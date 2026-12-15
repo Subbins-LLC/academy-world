@@ -38,19 +38,32 @@ export function SkillMap({ studentId }: { studentId: string }) {
   )
 }
 
-/** A simple bar chart of lesson scores (oldest left). */
+/** Lesson scores as bars, oldest left, each labelled with its score (green 70+, amber 40+, red below). */
 export function ScoreChart({ lessons }: { lessons: object[] }) {
+  const { t } = useT()
   const pts = lessons.map((l) => Number((l as { score?: unknown }).score) || 0).slice(-12)
   if (!pts.length) return null
   const w = 240
   const h = 60
+  const top = 12 // room for the score above each bar
   const bw = w / pts.length
+  const color = (v: number) => (v >= 70 ? '#10b981' : v >= 40 ? '#f59e0b' : '#ef4444')
   return (
-    <svg data-testid="score-chart" viewBox={`0 0 ${w} ${h + 6}`} className="h-16 w-full">
-      {pts.map((v, i) => (
-        <rect key={i} x={i * bw + 1} y={h - (Math.min(100, v) / 100) * h} width={Math.max(2, bw - 2)} height={(Math.min(100, v) / 100) * h} rx="2" fill={v >= 70 ? '#10b981' : v >= 40 ? '#f59e0b' : '#ef4444'} />
-      ))}
-    </svg>
+    <div>
+      <svg data-testid="score-chart" viewBox={`0 0 ${w} ${h + top + 2}`} className="h-24 w-full" role="img" aria-label={`Scores: ${pts.join(', ')}`}>
+        <line x1="0" x2={w} y1={top + h + 0.5} y2={top + h + 0.5} stroke="#e2e8f0" />
+        {pts.map((v, i) => {
+          const bh = Math.max(2, (Math.min(100, v) / 100) * h)
+          return (
+            <g key={i}>
+              <rect x={i * bw + 2} y={top + h - bh} width={Math.max(2, bw - 4)} height={bh} rx="2" fill={color(v)} />
+              <text x={i * bw + bw / 2} y={top + h - bh - 2} textAnchor="middle" fontSize="8" fontWeight="700" fill="#334155">{v}</text>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="flex justify-between text-[10px] text-slate-400"><span>{t('chartEarlier')}</span><span>{t('chartLatest')}</span></div>
+    </div>
   )
 }
 

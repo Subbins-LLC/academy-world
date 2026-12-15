@@ -6,6 +6,10 @@ Example: Held Space and said "I go school" - Ms. Kim didn't correct it - expecte
 ## Open
 
 ## Fixed
+- (Tablet pass, Dec 15) Upright iPad: owner's HUD wrapped under the open panel -> Fixed: ⋯ menu below 1024 px.
+- (Tablet pass, Dec 15) Demo skill maps were empty despite weeks of lessons -> Fixed: seeded from lesson history; old skill data cleared on seed.
+- (Tablet pass, Dec 15) Progress chart had no numbers; reports showed "2026-W50" -> Fixed: scores on bars, "Dec 7 – 13".
+- (Tablet pass, Dec 15) The progress check left a "Skillclass" class in the demo academy -> Fixed: it cleans up.
 - (Device audit, Dec 15) Phone held sideways: d-pad over the guide card, owner buttons in two rows, mission card covering half the screen -> Fixed: short screens use the phone layout.
 - (Device audit, Dec 15) Phones and upright tablets showed only a close-up of the courtyard floor -> Fixed: portrait screens step the camera back. The "Teacher's Room" label floated under the avatar like a name tag -> now sits on the door. Labels cut off at the screen edge or piled under the HUD -> clamped and hidden behind HUD cards.
 - (Device audit, Dec 15) Owner's HUD buttons wrapped onto a second row over the guide card on phones -> Fixed: sound, language and sign out fold into one ⋯ menu.
