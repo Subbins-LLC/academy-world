@@ -12,6 +12,8 @@ export const teacherBody = {
   gesture: null as null | { name: Gesture; startedAt: number },
   /** world x/z the teacher should turn toward, or null to face the room */
   lookAt: null as null | [number, number],
+  /** performance.now() of the last praise (sparkles), for the visual reaction */
+  praisedAt: 0,
 }
 
 export function playGesture(name: Gesture) {

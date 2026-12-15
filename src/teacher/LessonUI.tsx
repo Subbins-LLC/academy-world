@@ -186,6 +186,12 @@ export function LessonUI() {
       {s.phase === 'done' && (
         <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 w-[min(560px,55%)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
           <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
+          {/* celebration confetti (pure CSS, Phase 14) */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+            {Array.from({ length: 18 }, (_, i) => (
+              <span key={i} className="confetti" style={{ left: `${(i * 53) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ['#f97316', '#22c55e', '#3b82f6', '#eab308', '#ec4899'][i % 5] }} />
+            ))}
+          </div>
           {s.habit && (
             <div data-testid="habit-result" className="mt-2 rounded-xl bg-orange-50 p-2 text-sm">
               🔥 {s.habit.streak} {t('streakLabel')}

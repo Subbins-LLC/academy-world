@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { db } from '../lib/firebase'
@@ -18,11 +18,15 @@ import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
 import { MissionCard, setCosmetic } from '../habits/Habits'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
-import { Campus } from './Campus'
+import { Campus, doorState } from './Campus'
 import { FurnitureView } from './FurnitureView'
 import { LabelLayer, LabelProjector, type LabelSpec } from './labels'
 import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
 import { Player, playerState } from './Player'
+import { Sky } from './Sky'
+import { PraiseSparkles } from './Sparkles'
+import { teacherBody } from '../teacher/body'
+import { useMuted, setMuted } from '../sound/sound'
 
 type Spot = 'teacher' | 'desk' | 'ownerBoard' | 'teacherDesk' | null
 type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | null
@@ -61,6 +65,8 @@ export function Game() {
   const bubbles = useOffice((s) => s.bubbles)
   const canLesson = role === 'student'
   const [chooser, setChooser] = useState(false)
+  const praise = useRef(0)
+  const muted = useMuted()
   // Practice habits (Phase 13): the student's weakest point becomes today's mission focus; their cosmetic shows on the avatar.
   const [focus, setFocus] = useState<string>('')
   const [cosmetic, setCosmeticState] = useState<string>('none')
@@ -180,24 +186,27 @@ export function Game() {
 
   return (
     <div className="relative h-full w-full">
-      <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]}>
-        <color attach="background" args={['#bfe3f5']} />
-        <hemisphereLight args={['#ffffff', '#b8b0a0', 1.25]} />
-        <ambientLight intensity={0.25} />
+      <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.05 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
+        <SceneStats />
+        <Sky />
+        <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.15]} />
+        <ambientLight intensity={0.22} />
         {/* warm fill light on the AI teacher, so her face reads well in the close-up */}
         <pointLight position={[TEACHER_POS[0] + 0.6, 2.4, TEACHER_POS[2] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
-        <directionalLight position={[15, 25, 10]} intensity={1.4} castShadow shadow-mapSize={[2048, 2048]}>
+        <directionalLight position={[18, 26, 14]} intensity={2.1} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
         </directionalLight>
         <Campus onGroundClick={(x, z) => setTarget([x, z])} />
         <Suspense fallback={null}>
           <FurnitureView />
           <TeacherCharacter />
+          <PraiseSparkles at={[TEACHER_POS[0], 1.55, TEACHER_POS[2] + 0.2]} burstAt={praise} />
           <OfficeStaff />
           <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
         </Suspense>
         <Proximity onChange={setSpot} />
         <LabelProjector />
+        <FramePraise praise={praise} />
       </Canvas>
       <LabelLayer labels={labels} />
 
@@ -248,6 +257,9 @@ export function Game() {
               <span className="ml-2 text-slate-500">{t(`role.${profile.role}`)}</span>
             </div>
           )}
+          <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+            {muted ? '🔇' : '🔊'}
+          </button>
           <button onClick={toggle} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
             {t('language')}
           </button>
@@ -285,4 +297,26 @@ export function Game() {
       )}
     </div>
   )
+}
+
+/** Copies teacherBody.praisedAt into a ref each frame so the sparkles can animate without re-rendering. */
+function FramePraise({ praise }: { praise: React.RefObject<number> }) {
+  useFrame(() => {
+    praise.current = teacherBody.praisedAt
+  })
+  return null
+}
+
+/** Read-only stats for the automated look/performance check (draw calls, triangles, door openness, praise). */
+function SceneStats() {
+  const { gl } = useThree()
+  useEffect(() => {
+    if (!import.meta.env.DEV && !location.search.includes('e2e')) return
+    ;(window as unknown as { __scene: unknown }).__scene = {
+      info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+      doors: () => ({ ...doorState }),
+      praised: () => teacherBody.praisedAt,
+    }
+  }, [gl])
+  return null
 }

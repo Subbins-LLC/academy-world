@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 import { functions } from '../lib/firebase'
 import { createBrowserTeacher, type Teacher } from './teacher'
 import { unlockAudio } from './voice'
+import { play, startRoomTone, stopRoomTone, unlockSound } from '../sound/sound'
+import { teacherBody } from './body'
 
 export interface Turn {
   who: 'teacher' | 'student'
@@ -163,11 +165,14 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
         const said = state.turns[state.turns.length - 2]?.text ?? ''
         markStudent({ fix: { better: ev.better, why: ev.why } })
         set((s) => ({ corrections: [...s.corrections, { said, better: ev.better, why: ev.why }], score: s.score + 4 }))
+        void play('wrong', 0.22)
         t.setMood('neutral')
         t.gesture('point')
       } else if (ev.type === 'ok' && isStudentTurn) {
         markStudent({ ok: true })
         set((s) => ({ score: s.score + 10 }))
+        void play('correct', 0.45)
+        teacherBody.praisedAt = performance.now()
         t.setMood('happy')
         t.gesture('nod')
       } else if (ev.type === 'hints') {
@@ -191,6 +196,9 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
 export async function startLesson(lessonType = 'unit', pictureId: string | null = null, missionFocus: string | null = null) {
   if (state.active) return
   unlockAudio() // called from the click / key press that starts the lesson
+  unlockSound()
+  void play('bell', 0.4)
+  startRoomTone()
   const t = getTeacher()
   t.stop()
   set({ ...initial, active: true, phase: 'starting', startedAt: Date.now(), lessonType, pictureId, missionFocus })
@@ -263,6 +271,7 @@ export function retrySave() {
 }
 
 export function leaveLesson() {
+  stopRoomTone()
   getTeacher().stop()
   getTeacher().setMood('neutral')
   set({ ...initial })

@@ -5,6 +5,15 @@ import { teacherBody } from '../teacher/body'
 import { TEACHER_POS } from '../teacher/TeacherCharacter'
 import { WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
+import { footstep, play } from '../sound/sound'
+
+let lastDoor = 0
+function playDoor() {
+  if (Date.now() - lastDoor > 800) {
+    lastDoor = Date.now()
+    void play('door', 0.35)
+  }
+}
 
 const SPEED = 5
 const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
@@ -59,6 +68,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
   const held = useHeldKeys()
   const { camera } = useThree()
   const lookTarget = useRef(new THREE.Vector3(SPAWN[0], 0.8, SPAWN[1]))
+  const stepClock = useRef(0)
 
   useEffect(() => {
     if (target && !closeup) path.current = planPath(pos.current, target)
@@ -115,6 +125,14 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     const moved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1])
     if ((dx || dz) && moved < 1e-4) path.current = [] // blocked: give up on the click target
     walking.current = moved > 1e-4 ? 1 : 0
+    // Footsteps on grass outside and carpet indoors, paced by distance walked.
+    if (moved > 1e-4) {
+      stepClock.current += moved
+      if (stepClock.current > 0.75) {
+        stepClock.current = 0
+        footstep(roomAt(pos.current[0], pos.current[1]) === 'courtyard' ? 'grass' : 'carpet')
+      }
+    }
 
     const g = group.current
     if (g) {
@@ -146,6 +164,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     // The teacher turns to watch the student in the classroom, and looks at the camera during the lesson.
     teacherBody.lookAt = closeup ? LESSON_LOOK : r === 'classroom' ? pos.current : null
     if (r && r !== room.current) {
+      if (room.current !== null && (r === 'courtyard' || room.current === 'courtyard')) playDoor()
       room.current = r
       onRoomChange(r)
     }

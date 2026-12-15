@@ -98,3 +98,9 @@ Times are Nampa time (MST).
 - Done check passed: 2026-12-15 02:48 MST (finishing a mission updated the streak, the first badge and the parent view the same day; optional daily limit and the practice-board toggle work)
 
 - 2026-12-15: Daily 5-minute missions built from the student's weakest skill (a mission lesson type: 4 turns, one focus), streaks, six badges, cosmetic items for the avatar (caps, star), a class practice board the academy can turn off, and an optional daily practice limit (off by default). Nexus fixed three integration bugs: a server module leaking into the browser, a missing string that crashed the lesson, and parentIds dropped on streak writes.
+
+## Phase 14: Look and feel
+- Done check passed: 2026-12-15 02:56 MST (doors open as the student walks up, a correct sentence gives sparkles + a chime, the scorecard celebrates with confetti, every sound loads, mute works and is remembered; 292 draw calls, 185k triangles)
+
+- 2026-12-15: Gradient sky, warm key light with soft shadows and filmic tone mapping; opening doors with windows and handles; praise sparkles; scorecard confetti; footsteps on grass and carpet, a lesson bell, correct/correction tones, door whoosh, soft generated room tone, one mute button (remembered).
+- 2026-12-15: Performance: furniture meshes merged per material (329 -> 292 draw calls). Nexus fixed a door that swung into the camera (now swings into its room, worked out from the layout's own inside points).

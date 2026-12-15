@@ -27,7 +27,8 @@
     "check:privacy": "tsx scripts/privacy-browser-check.ts",
     "check:levels": "tsx scripts/levels-browser-check.ts",
     "check:progress": "tsx scripts/progress-browser-check.ts",
-    "check:habits": "tsx scripts/habits-browser-check.ts"
+    "check:habits": "tsx scripts/habits-browser-check.ts",
+    "check:look": "tsx scripts/look-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

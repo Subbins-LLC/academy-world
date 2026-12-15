@@ -7,3 +7,6 @@ html, body, #root { height: 100%; margin: 0; }
   .print-cert { position: fixed; left: 0; top: 0; border: 6px double #b45309; }
 }
 body { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background: #bfe3f5; }
+
+.confetti { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 1.8s ease-in forwards; }
+@keyframes confetti-fall { 0% { transform: translateY(-10px) rotate(0deg); opacity: 1; } 100% { transform: translateY(360px) rotate(540deg); opacity: 0; } }
