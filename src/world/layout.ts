@@ -121,8 +121,9 @@ export const FURNITURE: Furniture[] = [
   { model: 'trashcan', rect: at(-5.4, -7.0, 0.45, 0.45), scale: F, solid: true },
 
   // Front office: billing desk with a computer, plants, a coat rack
-  { model: 'desk', rect: at(18.6, 3.4, 0.56 * F, 0.73 * F), rotY: -Math.PI / 2, scale: F, solid: true },
-  { model: 'computerScreen', rect: at(18.75, 3.4, 0.1 * F, 0.39 * F), rotY: -Math.PI / 2, scale: F, y: 0.38 * F },
+  // Ben's desk sits well in front of him, with the screen at the far edge, so his head never meets it.
+  { model: 'desk', rect: at(17.9, 3.4, 0.56 * F, 0.73 * F), rotY: -Math.PI / 2, scale: F, solid: true },
+  { model: 'computerScreen', rect: at(17.65, 3.4, 0.1 * F, 0.39 * F), rotY: -Math.PI / 2, scale: F, y: 0.38 * F },
   { model: 'pottedPlant', rect: at(19.3, -3.3, 0.5, 0.5), scale: F, solid: true },
   { model: 'pottedPlant', rect: at(10.9, 5.3, 0.5, 0.5), scale: F, solid: true },
   { model: 'coatRackStanding', rect: at(10.9, -3.2, 0.5, 0.5), scale: F, solid: true },
@@ -140,7 +141,7 @@ export const FURNITURE: Furniture[] = [
 // AI office staff: where they stand and which way they face.
 export const STAFF = {
   frontDesk: { pos: [16, -3.2] as Vec2, rotY: 0 },
-  billing: { pos: [19.3, 3.4] as Vec2, rotY: -Math.PI / 2 },
+  billing: { pos: [19.25, 3.4] as Vec2, rotY: -Math.PI / 2 },
 }
 const staffSpot = ([x, z]: Vec2): Rect => ({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4 })
 

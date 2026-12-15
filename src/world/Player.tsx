@@ -11,8 +11,8 @@ const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
 
 // Lesson close-up: like a video call with the teacher. Camera sits in front of her at head height,
 // shifted right so the teacher is on the left and the board panel fits on the right.
-const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.85, 1.45, TEACHER_POS[2] + 3.0)
-const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.85, 1.1, TEACHER_POS[2])
+const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25)
+const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.48, TEACHER_POS[2])
 /** Where the teacher looks during a lesson: at the camera. */
 export const LESSON_LOOK: [number, number] = [CLOSEUP_POS.x, CLOSEUP_POS.z]
 
@@ -153,7 +153,7 @@ export function Player({ target, onRoomChange, closeup }: { target: Vec2 | null;
 
   return (
     <group ref={group}>
-      <WalkingCharacter name="male-a" height={1.5} walkRef={walking} />
+      <WalkingCharacter name="student" height={1.55} walkRef={walking} />
     </group>
   )
 }

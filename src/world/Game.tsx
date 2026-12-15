@@ -140,7 +140,10 @@ export function Game() {
     <div className="relative h-full w-full">
       <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]}>
         <color attach="background" args={['#bfe3f5']} />
-        <hemisphereLight args={['#ffffff', '#88aa77', 0.9]} />
+        <hemisphereLight args={['#ffffff', '#b8b0a0', 1.25]} />
+        <ambientLight intensity={0.25} />
+        {/* warm fill light on Ms. Kim, so her face reads well in the close-up */}
+        <pointLight position={[TEACHER_POS[0] + 0.6, 2.4, TEACHER_POS[2] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
         <directionalLight position={[15, 25, 10]} intensity={1.4} castShadow shadow-mapSize={[2048, 2048]}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
         </directionalLight>

@@ -5,18 +5,26 @@ import { WalkingCharacter } from '../world/Character'
 import { STAFF } from '../world/layout'
 import { getOffice } from './officeBus'
 
-export const STAFF_HEIGHT = 1.55
+export const STAFF_HEIGHT = 1.64
 const FLIGHT_MS = 1300
 
 /** The AI front desk (Sunny) and billing clerk (Ben): smaller low-poly characters, no close-up (SPEC 7b). */
 export function OfficeStaff() {
+  // Staff use their talking animation while their speech bubble is up.
+  const sunnyTalking = useRef(false)
+  const benTalking = useRef(false)
+  useFrame(() => {
+    const now = Date.now()
+    sunnyTalking.current = (getOffice().bubbles.frontDesk?.until ?? 0) > now
+    benTalking.current = (getOffice().bubbles.billing?.until ?? 0) > now
+  })
   return (
     <group>
       <group position={[STAFF.frontDesk.pos[0], 0, STAFF.frontDesk.pos[1]]} rotation-y={STAFF.frontDesk.rotY}>
-        <WalkingCharacter name="female-b" height={STAFF_HEIGHT} />
+        <WalkingCharacter name="sunny" height={STAFF_HEIGHT} talkingRef={sunnyTalking} />
       </group>
       <group position={[STAFF.billing.pos[0], 0, STAFF.billing.pos[1]]} rotation-y={STAFF.billing.rotY}>
-        <WalkingCharacter name="male-c" height={STAFF_HEIGHT} />
+        <WalkingCharacter name="ben" height={STAFF_HEIGHT + 0.08} talkingRef={benTalking} />
       </group>
       <HandoffPaper />
     </group>

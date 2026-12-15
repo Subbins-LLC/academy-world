@@ -1,0 +1,38 @@
+{
+ "wristMargin": 0.19,
+ "coverDistance": 0.08,
+ "animationsFile": "${SOURCES}/dl-ual/x/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+ "smile": false,
+ "body": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf",
+ "parts": [
+  "${SOURCES}/dl-outfits/x/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
+ ],
+ "recolor": [
+  {
+   "type": "hue",
+   "image": "T_Peasant_BaseColor",
+   "deg": 75,
+   "sat": 0.9,
+   "val": 1.05
+  },
+  {
+   "type": "tint",
+   "image": "T_Hair",
+   "rgb": [
+    0.1,
+    0.08,
+    0.06
+   ],
+   "strength": 1.0
+  }
+ ],
+ "animations": [
+  "Idle_Loop",
+  "Walk_Loop",
+  "Jog_Fwd_Loop"
+ ],
+ "jaw": false,
+ "out": "public/models/academy/student.glb"
+}

@@ -1,0 +1,37 @@
+{
+ "wristMargin": 0.19,
+ "coverDistance": 0.08,
+ "animationsFile": "${SOURCES}/dl-ual/x/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+ "smile": false,
+ "body": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
+ "parts": [
+  "${SOURCES}/dl-outfits/x/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+ ],
+ "recolor": [
+  {
+   "type": "hue",
+   "image": "T_Peasant_BaseColor",
+   "deg": 150,
+   "sat": 0.8,
+   "val": 1.0
+  },
+  {
+   "type": "tint",
+   "image": "T_Hair",
+   "rgb": [
+    0.3,
+    0.16,
+    0.08
+   ],
+   "strength": 1.0
+  }
+ ],
+ "animations": [
+  "Idle_Loop",
+  "Idle_Talking_Loop"
+ ],
+ "jaw": false,
+ "out": "public/models/academy/sunny.glb"
+}
