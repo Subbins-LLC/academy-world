@@ -104,6 +104,7 @@ try {
   await student.waitForTimeout(300)
   await student.keyboard.up('w')
   await student.locator('[data-testid=start-lesson]').click()
+  await student.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   check(await until(student, async () => ((await student.locator('[data-testid=lesson-error]').textContent()) ?? '').includes("this month's AI"), 20000), 'when the monthly AI cap is reached, the lesson shows a clear message')
   await db.doc(`usage/sunshine_${kstMonthId(Date.now())}`).set({ costUsd: 0 }, { merge: true })
 

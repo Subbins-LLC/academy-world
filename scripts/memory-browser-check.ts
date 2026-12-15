@@ -53,6 +53,7 @@ try {
 
   // ---- Lesson 1 ----
   await page.locator('[data-testid=start-lesson]').click()
+  await page.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   await until(page, async () => (await transcript(page)).length > 40)
   console.log(`      lesson 1 greeting: ${(await transcript(page)).replace(/\s+/g, ' ').slice(0, 200)}`)
   for (const line of LESSON1) await say(line)

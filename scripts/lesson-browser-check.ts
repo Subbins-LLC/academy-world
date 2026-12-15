@@ -50,6 +50,7 @@ try {
   // Start: camera moves in, teacher greets
   const tStart = Date.now()
   await page.locator('[data-testid=start-lesson]').click()
+  await page.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   check(await until(page, async () => (await page.locator('[data-testid=transcript] div').first().textContent())?.includes('Ms. Kim:') === true &&
     (await page.locator('[data-testid=transcript]').textContent())!.length > 30), 'teacher greets the student')
   const greetMs = Date.now() - tStart

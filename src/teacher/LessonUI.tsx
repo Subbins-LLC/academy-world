@@ -3,6 +3,7 @@ import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { getLesson, leaveLesson, retrySave, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
+import { Picture } from './pictures'
 
 const ptt = new PushToTalk()
 
@@ -94,11 +95,21 @@ export function LessonUI() {
       {/* The board: transcript, corrections, running score */}
       <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl">
         <div className="mb-2 flex items-center justify-between">
-          <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
+          <div>
+            <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
+            <div data-testid="lesson-meta" className="text-[11px] text-emerald-200/80">
+              {t(`lt.${s.lessonType}` as 'lt.unit')}{s.level ? ` · ${t('level')} ${s.level}` : ''}
+            </div>
+          </div>
           <div data-testid="score" className="rounded-lg bg-amber-300 px-3 py-1 font-extrabold text-slate-900">
             {t('score')} {s.score}
           </div>
         </div>
+        {s.lessonType === 'picture' && s.pictureId && (
+          <div data-testid="board-picture" className="mb-2 h-36 shrink-0 overflow-hidden rounded-lg border-4 border-amber-100 bg-white">
+            <Picture id={s.pictureId} />
+          </div>
+        )}
         <div data-testid="transcript" className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
           {s.turns.map((turn, i) => (
             <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
@@ -175,6 +186,13 @@ export function LessonUI() {
       {s.phase === 'done' && (
         <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 w-[min(560px,55%)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
           <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
+          {s.placement && (
+            <div data-testid="placement-result" className="mt-2 rounded-xl bg-indigo-600 p-3 text-white">
+              <div className="text-xs uppercase tracking-wide opacity-80">{t('yourLevel')}</div>
+              <div className="text-2xl font-extrabold">{s.placement.level}</div>
+              <div className="text-xs opacity-90">{s.placement.reason}</div>
+            </div>
+          )}
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <Stat label={t('score')} value={s.score} />
             <Stat label={t('goodSentences')} value={s.turns.filter((x) => x.ok).length} />
@@ -204,7 +222,7 @@ export function LessonUI() {
             )}
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <button data-testid="new-lesson" disabled={s.saving} onClick={() => { leaveLesson(); void startLesson() }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white disabled:opacity-50">{t('again')}</button>
+            <button data-testid="new-lesson" disabled={s.saving} onClick={() => { const lt = s.lessonType === 'placement' ? 'unit' : s.lessonType; const pic = s.pictureId; leaveLesson(); void startLesson(lt, pic) }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white disabled:opacity-50">{t('again')}</button>
             <button onClick={leaveLesson} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white">{t('close')}</button>
           </div>
         </div>

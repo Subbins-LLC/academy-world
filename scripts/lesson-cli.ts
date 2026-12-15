@@ -20,7 +20,7 @@ console.log('warm:', (await turn({ warm: true })).data)
 async function step(payload: object) {
   const t0 = Date.now()
   let first = 0
-  const { stream, data } = await turn.stream({ ...payload, voice: Boolean(process.env.VOICE) })
+  const { stream, data } = await turn.stream({ ...payload, voice: Boolean(process.env.VOICE), lessonType: process.env.TYPE ?? 'unit', pictureId: process.env.PICTURE })
   const said: string[] = []
   let audioBytes = 0
   for await (const ev of stream as AsyncIterable<{ type: string; text?: string; better?: string; why?: string; audio?: string | null }>) {

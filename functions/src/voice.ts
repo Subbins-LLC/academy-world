@@ -39,7 +39,7 @@ async function googleToken(fresh = false): Promise<string> {
 }
 let refreshing = false
 
-async function googleSynthesize(text: string, voice?: string | null, retry = true): Promise<Buffer> {
+async function googleSynthesize(text: string, voice?: string | null, rate?: number, retry = true): Promise<Buffer> {
   const token = await googleToken(!retry)
   const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'academy-world-subbins'
   const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
@@ -53,10 +53,10 @@ async function googleSynthesize(text: string, voice?: string | null, retry = tru
     body: JSON.stringify({
       input: { text: text.slice(0, 1500) },
       voice: { languageCode: 'en-US', name: voice || voiceName() },
-      audioConfig: { audioEncoding: 'MP3', sampleRateHertz: 24000, speakingRate: Number(process.env.TTS_RATE) || 1.0 },
+      audioConfig: { audioEncoding: 'MP3', sampleRateHertz: 24000, speakingRate: rate ?? (Number(process.env.TTS_RATE) || 1.0) },
     }),
   })
-  if (r.status === 401 && retry) return googleSynthesize(text, voice, false) // expired token: fetch a fresh one once
+  if (r.status === 401 && retry) return googleSynthesize(text, voice, rate, false) // expired token: fetch a fresh one once
   const j = (await r.json()) as { audioContent?: string; error?: { message?: string } }
   if (!j.audioContent) throw new Error(`Google TTS ${r.status}: ${j.error?.message?.slice(0, 120) ?? ''}`)
   return Buffer.from(j.audioContent, 'base64')
@@ -84,9 +84,9 @@ async function pollySynthesize(text: string): Promise<Buffer> {
 }
 
 /** One sentence to MP3. Returns null if the voice service fails, so the lesson falls back to the browser voice. */
-export async function synthesize(text: string, voice?: string | null): Promise<Buffer | null> {
+export async function synthesize(text: string, voice?: string | null, rate?: number): Promise<Buffer | null> {
   try {
-    return provider() === 'google' ? await googleSynthesize(text, voice) : await pollySynthesize(text)
+    return provider() === 'google' ? await googleSynthesize(text, voice, rate) : await pollySynthesize(text)
   } catch (e) {
     console.error(`TTS (${provider()}) failed: ${(e as Error).message}`)
     return null

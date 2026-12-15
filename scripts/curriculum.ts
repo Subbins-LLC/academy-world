@@ -23,7 +23,7 @@ export const CURRICULUM: ClassSeed[] = [
   {
     id: 'eagles',
     name: 'Eagles',
-    level: 'Elementary',
+    level: 'A2',
     days: [2, 5],
     time: '16:00',
     currentWeek: 2,
@@ -65,7 +65,7 @@ export const CURRICULUM: ClassSeed[] = [
   {
     id: 'dolphins',
     name: 'Dolphins',
-    level: 'Beginner',
+    level: 'A1',
     days: [1, 4],
     time: '16:00',
     currentWeek: 2,
@@ -107,7 +107,7 @@ export const CURRICULUM: ClassSeed[] = [
   {
     id: 'pandas',
     name: 'Pandas',
-    level: 'Pre-intermediate',
+    level: 'B1',
     days: [1, 3],
     time: '17:30',
     currentWeek: 2,

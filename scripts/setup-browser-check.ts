@@ -51,7 +51,7 @@ try {
   // A class
   await owner.locator('[data-testid=setup-tab-classes]').click()
   await owner.locator('[data-testid=cls-name]').fill('Starfish')
-  await owner.locator('[data-testid=cls-level]').selectOption('Beginner')
+  await owner.locator('[data-testid=cls-level]').selectOption('A1')
   await owner.locator('[data-testid=cls-add]').click()
   check(await until(owner, async () => (await owner.locator('[data-testid=cls-row]').count()) === 1), 'class "Starfish" added')
 
@@ -77,6 +77,7 @@ try {
   await student.waitForTimeout(400)
   await student.keyboard.up('w')
   await student.locator('[data-testid=start-lesson]').click()
+  await student.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   const greeted = await until(student, async () => ((await student.locator('[data-testid=transcript]').textContent()) ?? '').length > 60, 30000)
   await student.waitForTimeout(2000)
   const greeting = ((await student.locator('[data-testid=transcript]').textContent()) ?? '').replace(/\s+/g, ' ')

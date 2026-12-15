@@ -118,14 +118,16 @@ export function buildDemoData() {
     const id = `s${String(i + 1).padStart(2, '0')}`
     const cls = CLASSES[i % CLASSES.length]
     const parentIds = [parentUid(familyOf(i))]
-    const level = cls.level
+    // Levels vary within a class (Phase 11): in Eagles (A2), Ruby is Pre-A1 and Kevin is B1.
+    const LEVEL_OVERRIDES: Record<string, string> = { s07: 'A1', s13: 'Pre-A1', s16: 'B1', s02: 'Pre-A1', s11: 'B2' }
+    const level = LEVEL_OVERRIDES[`s${String(i + 1).padStart(2, '0')}`] ?? cls.level
     const age = 8 + Math.floor(rand() * 6)
     // The demo student's main weak point is 'since' vs 'for' (SPEC section 7 example).
     const mistakes = i === 0 ? [MISTAKES[0], MISTAKES[2]] : pickN(MISTAKES, 2)
     const interests = i === 0 ? ['soccer', 'drawing'] : pickN(INTERESTS, 2)
     const base = { academyId: a, studentId: id, parentIds }
 
-    docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00') }])
+    docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00'), placedAt: new Date('2026-09-01T00:00:00+09:00') }])
 
     // Every student has a login (the demo student uses the one-click button; others are used by tests and the group class).
     {

@@ -18,7 +18,7 @@ export const TEACHER_LOOKS = [
   { id: 'teacher-b', label: 'Hair in buns, burgundy outfit' },
 ]
 export const TEACHER_VOICES = ['Sulafat', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'Callirrhoe', 'Despina', 'Achernar'].map((v) => `en-US-Chirp3-HD-${v}`)
-const LEVELS = ['Pre-A1', 'Beginner', 'Elementary', 'Pre-intermediate', 'Intermediate', 'Upper-intermediate']
+const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const inviteLink = (code: string) => `${location.origin}/join/${code}`
 
@@ -118,7 +118,7 @@ function Classes() {
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
-  const [f, setF] = useState({ name: '', level: 'Beginner', days: [1, 3] as number[], time: '16:00' })
+  const [f, setF] = useState({ name: '', level: 'A1', days: [1, 3] as number[], time: '16:00' })
   useEffect(() => {
     if (!a) return
     return onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))))

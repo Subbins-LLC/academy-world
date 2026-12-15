@@ -6,7 +6,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
-const LEVELS = ['Pre-A1', 'Beginner', 'Elementary', 'Pre-intermediate', 'Intermediate', 'Upper-intermediate']
+const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
 const code = () => randomBytes(8).toString('base64url').replace(/[-_]/g, '').slice(0, 10).toUpperCase()
 
 function requireOwner(req: CallableRequest) {
@@ -69,7 +69,7 @@ export const addPeople = onCall({ timeoutSeconds: 60 }, async (req) => {
       const classId = classBy.has(String(p.classId)) ? String(p.classId) : classByName.get(String(p.classId ?? '').toLowerCase())
       const cls = classId ? classBy.get(classId) : undefined
       const ref = db.collection('students').doc()
-      const level = LEVELS.includes(String(cls?.level)) ? String(cls?.level) : String(cls?.level ?? 'Beginner')
+      const level = LEVELS.includes(String(cls?.level)) ? String(cls?.level) : String(cls?.level ?? 'A1')
       batch.set(ref, { academyId: who.academyId, studentId: ref.id, name, firstName: name.split(' ')[0], level, classId: classId ?? null, parentIds: [], joinedAt: now })
       studentByName.set(name.toLowerCase(), ref.id)
       invite.studentId = ref.id

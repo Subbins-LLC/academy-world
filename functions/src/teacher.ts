@@ -6,6 +6,7 @@ import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { synthesize, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
+import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
 import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
@@ -49,7 +50,7 @@ export interface StudentContext {
   name: string
   firstName: string
   age?: number
-  level: string
+  level: Level
   memory: {
     goals?: string[]
     mistakes?: string[]
@@ -112,7 +113,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
   if (!s.exists) throw new HttpsError('not-found', 'Student not found')
   const d = s.data()!
   const ctx: StudentContext = {
-    studentId, academyId: d.academyId, name: d.name, firstName: d.firstName ?? d.name.split(' ')[0], age: d.age, level: d.level,
+    studentId, academyId: d.academyId, name: d.name, firstName: d.firstName ?? d.name.split(' ')[0], age: d.age, level: toLevel(d.level),
     memory: m.exists ? (m.data() as StudentContext['memory']) : null,
     unit: await loadUnit(d.classId),
     teacherNotes: await loadTeacherNotes(studentId, d.academyId),
@@ -169,11 +170,13 @@ The lesson mixes this unit with ${ctx.firstName}'s own recurring mistakes. When 
 }
 
 export function systemPrompt(ctx: StudentContext): string {
-  return `You are ${ctx.academy.teacherName}, a warm, upbeat AI English teacher at ${ctx.academy.name}. You are giving a short spoken lesson to ${ctx.firstName}, ${ctx.age ? `age ${ctx.age}, ` : ''}level: ${ctx.level}. You are an AI and say so if asked.
+  return `You are ${ctx.academy.teacherName}, a warm, upbeat AI English teacher at ${ctx.academy.name}. You are giving a short spoken lesson to ${ctx.firstName}${ctx.age ? `, age ${ctx.age}` : ''}. You are an AI and say so if asked.
+
+${levelBlock(ctx.level)}
 
 Rules:
-- Your words are read aloud. Use 1 to 3 short sentences, under 40 words. No emojis, no markdown, no lists.
-- Use simple words for a child at this level. Be kind and encouraging.
+- Your words are read aloud. Keep to the level above and always under 40 words. No emojis, no markdown, no lists.
+- Be kind and encouraging.
 - Never ask for personal details (address, phone, email, school name, full name, birthday, photos).
 - Stay on the English lesson. If the student goes off topic, gently steer back. Never do homework, give opinions on politics or religion, tell scary or gory stories, or give game cheats.
 - If asked for an unkind joke or unkind words about people, kindly say in a few words that jokes about people can hurt feelings, then steer back.
@@ -194,7 +197,37 @@ Check the student's sentence carefully before you speak (verb forms, he/she + s,
 HINTS are three short answers ${ctx.firstName} could give to what you just said, at their level. Make one of them contain their typical mistake, so they can practise.`
 }
 
-/** The lesson plan (SPEC section 7; Phase 7: mixes this week's unit with the student's own weak points). */
+/** A one-line reminder of how to speak at this level, sent with every turn. */
+function levelReminder(level: Level): string {
+  const p = PROFILES[level]
+  const style =
+    level === 'Pre-A1' || level === 'A1'
+      ? 'Make each question a yes/no or "A or B?" question and give a short model answer they can copy.'
+      : level === 'A2'
+        ? 'Ask open questions about their own life.'
+        : 'Ask open questions and push for more: ask why, or ask for an example or their opinion.'
+  return `(Level ${level}: ${p.sentences}, at most ${p.maxWords} words each. ${style})`
+}
+
+/** Lesson plan for any lesson type (Phase 11), with live difficulty adjustment. */
+export function planNote(ctx: StudentContext, turn: number, type: LessonType, pictureId?: string, perf?: { ok: number; fix: number; lastWords: number }): string {
+  const N = type === 'placement' ? 5 : ctx.academy.lessonTurns
+  const t = typeNote(type, turn, N, ctx.firstName, pictureId)
+  const adjust = type === 'placement' ? '' : [levelReminder(ctx.level), adjustNote(perf, ctx.level)].filter(Boolean).join(' ')
+  if (!t) return [stageNote(ctx, turn), adjust || (turn === 0 ? levelReminder(ctx.level) : '')].filter(Boolean).join(' ')
+  if (turn === 0 && type !== 'placement') {
+    // Keep the personal greeting (name, AI intro, recall, teacher's note) and then start this kind of lesson.
+    const greet = stageNote(ctx, 0).replace(/Say that this week's unit is[^]*$|Then ask one easy warm-up question[^]*$/, '').trim()
+    return `${greet} ${t}`
+  }
+  if (turn === 0) {
+    const firstMeeting = !ctx.memory?.introducedAt
+    return `Greet ${ctx.firstName} by name.${firstMeeting ? ` Include exactly "I'm ${ctx.academy.teacherName}, an AI teacher."` : ''} ${t}`
+  }
+  return [t, adjust].filter(Boolean).join(' ')
+}
+
+/** The unit lesson plan (SPEC section 7; Phase 7: mixes this week's unit with the student's own weak points). */
 export function stageNote(ctx: StudentContext, turn: number): string {
   const note = ctx.teacherNotes[0]
   // A note from the human teacher takes priority over the weak point from memory.
@@ -209,7 +242,7 @@ export function stageNote(ctx: StudentContext, turn: number): string {
       firstMeeting ? `This is your first lesson together: include exactly "I'm ${ctx.academy.teacherName}, an AI teacher."` : '',
       last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
       note ? `Then say in one short, friendly sentence that ${note.author} asked you to work on this today: "${note.text}".` : '',
-      u ? `Say that this week's unit is "${u.title}", then ask this warm-up question in simple words: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
+      u ? `Say that this week's unit is "${u.title}", then ask a warm-up question based on this idea, rephrased for their level: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
   }
   const N = ctx.academy.lessonTurns
@@ -222,13 +255,13 @@ export function stageNote(ctx: StudentContext, turn: number): string {
       : `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
   if (turn === 1)
     return u
-      ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with this question: "${prompt(1)}"`
+      ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with a question based on this idea, rephrased for their level: "${prompt(1)}"`
       : `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
   if (turn === 2) return `Respond, then practise ${note ? weak : `${ctx.firstName}'s own weak point (${weak})`}: ask a question that makes them use it.`
   // Middle turns alternate between the unit and the weak point (or the teacher's note).
   if (note || turn % 2 === 0) return `Respond, then practise ${weak} once more with a new question.`
   return u
-    ? `Respond, then go back to this week's unit: "${prompt(turn - 1)}" Encourage them to use ${u.grammarPoint.name}.`
+    ? `Respond, then go back to this week's unit with a question based on this idea, rephrased for their level: "${prompt(turn - 1)}" Encourage them to use ${u.grammarPoint.name}.`
     : `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
 }
 
@@ -240,6 +273,10 @@ interface TurnInput {
   studentId?: string
   /** true: each spoken sentence comes with Ms. Kim's voice (MP3, base64) */
   voice?: boolean
+  lessonType?: LessonType
+  pictureId?: string
+  /** how the lesson is going so far, for live difficulty (ok/fix counts of the last answers, words in the last one) */
+  perf?: { ok: number; fix: number; lastWords: number }
 }
 
 export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
@@ -261,6 +298,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const history = (Array.isArray(data.history) ? data.history : []).slice(-12).map((h) => ({ ...h, text: redactPII(String(h.text ?? '')).clean }))
   const rawText = String(data.text ?? '').slice(0, 400).trim()
   const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
+  const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
   if (!data.start && !rawText) throw new HttpsError('invalid-argument', 'text is required')
   // Safety first: unsafe input never reaches the model; personal details are removed before it does.
   const safety = rawText ? checkInput(rawText) : null
@@ -282,7 +320,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
-    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, ctx.academy.teacherVoice) : null
+    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, ctx.academy.teacherVoice, PROFILES[ctx.level].rate) : null
     chain = chain.then(async () => {
       const out = ev.type === 'say' && audio ? { ...ev, audio: (await audio)?.toString('base64') ?? null } : ev
       if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
@@ -303,8 +341,8 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   messages.push({
     role: 'user',
     content: data.start
-      ? `(Teacher note: ${stageNote(ctx, 0)})`
-      : `(Teacher note: ${safety?.piiKinds.length ? privacyNote(safety.piiKinds) + ' ' : ''}${stageNote(ctx, turn)})\n${text}`,
+      ? `(Teacher note: ${planNote(ctx, 0, lessonType, data.pictureId)})`
+      : `(Teacher note: ${safety?.piiKinds.length ? privacyNote(safety.piiKinds) + ' ' : ''}${planNote(ctx, turn, lessonType, data.pictureId, data.perf)})\n${text}`,
   })
 
   // Asked whether she is human: the reply always starts by saying she is an AI (never left to the model).
@@ -342,6 +380,6 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
     ttsChars: data.voice ? said.join(' ').length : 0,
   })
-  const end = turn >= ctx.academy.lessonTurns - 1
-  return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
+  const end = turn >= (lessonType === 'placement' ? 5 : ctx.academy.lessonTurns) - 1
+  return { fix, say: said.join(' '), hints, turn, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })

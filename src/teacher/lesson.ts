@@ -42,6 +42,11 @@ export interface LessonState {
   notes: LessonNotes | null
   saving: boolean
   saveError: boolean
+  /** Phase 11: what kind of lesson, which picture, the student's level, and a placement result */
+  lessonType: string
+  pictureId: string | null
+  level: string | null
+  placement: { level: string; reason: string } | null
 }
 
 export interface LessonNotes {
@@ -56,6 +61,7 @@ const initial: LessonState = {
   active: false, phase: 'idle', turns: [], corrections: [], score: 0, hints: [], interim: '',
   lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null,
   startedAt: 0, notes: null, saving: false, saveError: false,
+  lessonType: 'unit', pictureId: null, level: null, placement: null,
 }
 
 let state: LessonState = initial
@@ -73,10 +79,17 @@ export function useLesson<T>(select: (s: LessonState) => T): T {
 }
 
 type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string; audio?: string | null } | { type: 'hints'; items: string[] }
-interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean }
+interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
-const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes }>(functions, 'finishLesson')
+const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes; placement: { level: string; reason: string } | null }>(functions, 'finishLesson')
+
+/** How the last answers went, for live difficulty (Phase 11). */
+function perf() {
+  const st = state.turns.filter((t) => t.who === 'student').slice(-3)
+  const last = st[st.length - 1]
+  return { ok: st.filter((t) => t.ok).length, fix: st.filter((t) => t.fix).length, lastWords: last ? last.text.split(/\s+/).filter(Boolean).length : 0 }
+}
 
 let teacher: Teacher | null = null
 export function getTeacher(): Teacher {
@@ -132,7 +145,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     })
 
   try {
-    const { stream, data } = await teacherTurn.stream({ ...payload, voice: true })
+    const { stream, data } = await teacherTurn.stream({ ...payload, voice: true, lessonType: state.lessonType, pictureId: state.pictureId, perf: perf() })
     data.catch(() => undefined) // errors surface through the stream below; don't leave this promise unhandled
     for await (const ev of stream) {
       if (ev.type === 'say') {
@@ -156,7 +169,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     }
     const result = await data
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
-    set({ end: result.end })
+    set({ end: result.end, level: result.level ?? state.level })
     if (result.end && t.idle) finish()
   } catch (e) {
     console.error(e)
@@ -166,12 +179,12 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
   }
 }
 
-export async function startLesson() {
+export async function startLesson(lessonType = 'unit', pictureId: string | null = null) {
   if (state.active) return
   unlockAudio() // called from the click / key press that starts the lesson
   const t = getTeacher()
   t.stop()
-  set({ ...initial, active: true, phase: 'starting', startedAt: Date.now() })
+  set({ ...initial, active: true, phase: 'starting', startedAt: Date.now(), lessonType, pictureId })
   t.setMood('neutral')
   t.gesture('wave')
   await runTurn({ start: true }, false)
@@ -217,9 +230,10 @@ async function saveLesson() {
       turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.flagged ? { flagged: true } : {}) })),
       score: state.score,
       startedAt: state.startedAt,
+      lessonType: state.lessonType,
       latencies: state.latencies,
     })
-    set({ notes: r.data.notes, saving: false })
+    set({ notes: r.data.notes, placement: r.data.placement ?? null, level: r.data.placement?.level ?? state.level, saving: false })
   } catch (e) {
     console.error(e)
     set({ saving: false, saveError: true })

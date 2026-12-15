@@ -24,7 +24,8 @@
     "check:teacher": "tsx scripts/teacher-browser-check.ts",
     "check:setup": "tsx scripts/setup-browser-check.ts",
     "safety": "tsx scripts/safety-suite.ts",
-    "check:privacy": "tsx scripts/privacy-browser-check.ts"
+    "check:privacy": "tsx scripts/privacy-browser-check.ts",
+    "check:levels": "tsx scripts/levels-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

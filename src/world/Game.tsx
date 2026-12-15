@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
+import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { db } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
@@ -15,6 +15,7 @@ import { TeacherRoom } from '../teacher-room/TeacherRoom'
 import { SetupPanel } from '../setup/SetupPanel'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
+import { LessonChooser } from '../teacher/LessonChooser'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus } from './Campus'
 import { FurnitureView } from './FurnitureView'
@@ -58,6 +59,17 @@ export function Game() {
   const lessonDone = useLesson((s) => s.phase === 'done')
   const bubbles = useOffice((s) => s.bubbles)
   const canLesson = role === 'student'
+  const [chooser, setChooser] = useState(false)
+  // A student who hasn't had a placement chat yet does that first (Phase 11).
+  const [needsPlacement, setNeedsPlacement] = useState(false)
+  useEffect(() => {
+    if (!canLesson || !profile?.studentId) return
+    return onSnapshot(doc(db, 'students', profile.studentId), (d) => setNeedsPlacement(d.exists() && !d.get('placedAt')))
+  }, [canLesson, profile?.studentId])
+  const begin = (type: string, pictureId: string | null) => {
+    setChooser(false)
+    void startLesson(type, pictureId)
+  }
 
   // Wake the teacher's server as soon as the student walks into the classroom.
   useEffect(() => {
@@ -70,12 +82,12 @@ export function Game() {
     const kd = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !(e.target as HTMLElement)?.closest?.('input, textarea')) {
         e.preventDefault()
-        void startLesson()
+        void startLesson(needsPlacement ? 'placement' : 'unit')
       }
     }
     window.addEventListener('keydown', kd)
     return () => window.removeEventListener('keydown', kd)
-  }, [spot, lessonActive, canLesson])
+  }, [spot, lessonActive, canLesson, needsPlacement])
 
   // The owner watches hand-offs happen in the office as they are logged.
   useEffect(() => {
@@ -146,7 +158,8 @@ export function Game() {
 
   const prompt =
     lessonActive || panel ? null
-    : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: t('pressToStart'), go: () => void startLesson(), color: 'bg-indigo-600 hover:bg-indigo-700' }
+    : chooser ? null
+    : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: t('pressToStart'), go: () => setChooser(true), color: 'bg-indigo-600 hover:bg-indigo-700' }
     : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
     : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
@@ -240,6 +253,7 @@ export function Game() {
         </div>
       )}
 
+      {chooser && !lessonActive && <LessonChooser needsPlacement={needsPlacement} onPick={begin} onClose={() => setChooser(false)} />}
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}

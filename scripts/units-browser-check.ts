@@ -38,6 +38,7 @@ async function lesson(page: Page, lines: string[]) {
   await page.waitForTimeout(400)
   await page.keyboard.up('w')
   await page.locator('[data-testid=start-lesson]').click()
+  await page.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   await until(page, async () => (await transcript(page)).length > 40 && (await phase(page)) !== 'starting')
   for (const line of lines) {
     await until(page, async () => (await phase(page)) === 'listening', 30000)
@@ -109,6 +110,7 @@ try {
   await mina.waitForTimeout(400)
   await mina.keyboard.up('w')
   await mina.locator('[data-testid=start-lesson]').click()
+  await mina.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   await until(mina, async () => (await transcript(mina)).length > 60)
   await mina.waitForTimeout(2500)
   const greet = (await teacherLines(mina))[0] ?? ''

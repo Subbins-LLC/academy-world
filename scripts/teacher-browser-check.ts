@@ -66,6 +66,7 @@ try {
   await mina.waitForTimeout(400)
   await mina.keyboard.up('w')
   await mina.locator('[data-testid=start-lesson]').click()
+  await mina.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click() // lesson chooser (Phase 11)
   await until(mina, async () => ((await teacherLines(mina))[0] ?? '').length > 60 && (await phase(mina)) !== 'starting')
   await mina.waitForTimeout(2500)
   const lines = ['last weekend i go to the zoo', 'i saw a big lion', 'yes it was fun']

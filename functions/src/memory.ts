@@ -5,6 +5,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, provider } from './llm.js'
 import { redactPII } from './safety.js'
+import { LEVELS, toLevel, type Level } from './levels.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
 
@@ -18,12 +19,39 @@ export interface LessonNotes {
   interests: string[]
 }
 
+/** Placement (Phase 11): the memory model reads a short placement chat and picks a CEFR level. */
+export async function assessLevel(firstName: string, transcript: string): Promise<{ level: Level; reason: string }> {
+  const r = await chat(
+    'MEMORY_MODEL',
+    [
+      { role: 'system', content: 'You are an experienced English teacher placing a child (age 7 to 14) into a CEFR level from a short placement chat. Judge only the child\'s English: range of words, grammar accuracy, sentence length and whether they can give reasons. Reply with JSON only.' },
+      {
+        role: 'user',
+        content: `Levels: Pre-A1 (single words or a few memorised phrases), A1 (short simple sentences, present tense), A2 (simple past, short connected sentences about daily life), B1 (connected sentences, opinions with reasons, several tenses), B2 (fluent, varied, complex sentences and arguments).
+Placement chat with ${firstName}:
+${transcript}
+
+Return {"level": "Pre-A1" | "A1" | "A2" | "B1" | "B2", "reason": "one short sentence"}`,
+      },
+    ],
+    { maxTokens: 150, temperature: 0, json: true },
+  )
+  try {
+    const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
+    const level = (LEVELS as string[]).includes(j.level) ? (j.level as Level) : toLevel(j.level)
+    return { level, reason: clip(j.reason, 200) }
+  } catch {
+    return { level: 'A1', reason: 'Could not read the placement result; starting at A1.' }
+  }
+}
+
 interface FinishInput {
   turns?: { who: 'teacher' | 'student'; text: string; fix?: { better: string; why: string }; flagged?: boolean }[]
   score?: number
   startedAt?: number
   latencies?: number[]
   studentId?: string
+  lessonType?: string
 }
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -109,6 +137,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   const transcript = turns.map((t) => `${t.who === 'teacher' ? 'Teacher' : ctx.firstName}: ${t.text}`).join('\n')
 
   const unitLine = ctx.unit ? `This week's unit: "${ctx.unit.title}" (grammar: ${ctx.unit.grammarPoint.name}).` : ''
+  const placement = data.lessonType === 'placement' ? await assessLevel(ctx.firstName, transcript) : null
   const notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, `${unitLine}\n${transcript}`, corrections, score)
 
   const db = getFirestore()
@@ -126,6 +155,8 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
       academyId: who.academyId, studentId: who.studentId, parentIds, date: now, minutes, source: 'live',
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
       unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
+      lessonType: clip(data.lessonType ?? 'unit', 30), level: placement?.level ?? ctx.level,
+      ...(placement ? { placement } : {}),
       teacherNoteIds: ctx.teacherNotes.map((n) => n.id),
       // Flagged moments for the teacher's room: the safety filter stepped in, or the lesson went badly.
       ...(turns.some((t) => (t as { flagged?: boolean }).flagged)
@@ -146,6 +177,10 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
       },
       { merge: true },
     )
+    if (placement) {
+      tx.set(db.doc(`students/${who.studentId}`), { level: placement.level, placedAt: now }, { merge: true })
+      tx.set(db.doc(`memory/${who.studentId}`), { level: placement.level, placement: { ...placement, at: now } }, { merge: true })
+    }
     for (const n of ctx.teacherNotes) tx.set(db.doc(`teacherNotes/${n.id}`), { lastUsedAt: now, lastLessonId: lessonRef.id }, { merge: true })
     tx.set(db.collection('staffLog').doc(), {
       academyId: who.academyId, at: now, who: 'teacher',
@@ -157,5 +192,5 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
     kind: 'memory', provider: provider('MEMORY_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
     tokensIn: estimateTokens(transcript) + 400, tokensOut: 250, lessonMinutes: minutes,
   })
-  return { lessonId: lessonRef.id, notes, minutes }
+  return { lessonId: lessonRef.id, notes, minutes, placement }
 })
