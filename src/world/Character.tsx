@@ -7,7 +7,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 // Characters built from Quaternius CC0 parts (Universal Base Characters + Modular Character Outfits + Universal
 // Animation Library) with tools/blender/build_character.py. Humanoid rig: root, pelvis, spine_01-03, neck_01, Head,
 // clavicle/upperarm/lowerarm/hand _l/_r, fingers, thigh/calf/foot. Animations: Idle_Loop, Idle_Talking_Loop, Walk_Loop...
-export type CharacterName = 'ms-kim' | 'teacher-b' | 'sunny' | 'ben' | 'student'
+export type CharacterName = 'ms-kim' | 'teacher-b' | 'luna' | 'max' | 'sunny' | 'ben' | 'student'
 export const CHARACTER_URL = (name: CharacterName) => `/models/academy/${name}.glb`
 
 const FINGER = /(index|middle|ring|pinky|thumb)_/
@@ -162,4 +162,4 @@ export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic }
   return <primitive object={rig.root} scale={scale} />
 }
 
-for (const n of ['ms-kim', 'sunny', 'ben', 'student'] as const) useGLTF.preload(CHARACTER_URL(n))
+for (const n of ['ms-kim', 'luna', 'max', 'sunny', 'ben', 'student'] as const) useGLTF.preload(CHARACTER_URL(n))

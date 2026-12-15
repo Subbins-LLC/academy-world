@@ -8,6 +8,7 @@
 //   draftUnit      paste a word list or textbook page; the AI drafts a weekly unit for the teacher to edit
 //   createAcademy / addPeople / inviteInfo / acceptInvite   sign-up from empty, people and invite links (Phase 9)
 //   exportStudent / deleteStudent   per-student data export and delete (Phase 10)
+//   groupJoin / groupLeave / groupTurn / groupEnd   the live group class (Phase 15)
 
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
@@ -49,3 +50,4 @@ export { writeReports } from './reports.js'
 export { draftUnit } from './units.js'
 export { acceptInvite, addPeople, createAcademy, inviteInfo } from './accounts.js'
 export { deleteStudent, exportStudent } from './privacy.js'
+export { groupEnd, groupJoin, groupLeave, groupTurn } from './group.js'

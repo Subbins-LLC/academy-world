@@ -1,4 +1,5 @@
 import { doc, onSnapshot } from 'firebase/firestore'
+import { TEACHERS, isTeacherId } from '../../functions/src/teachers'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { db } from './firebase'
 import { useSession } from './session'
@@ -30,6 +31,24 @@ export const AcademyContext = createContext<AcademyInfo>(DEFAULT_ACADEMY)
 export function AcademyProvider({ children }: { children: ReactNode }) {
   const { profile } = useSession()
   const [info, setInfo] = useState<AcademyInfo>(DEFAULT_ACADEMY)
+  // The AI teacher can differ per class (Phase 16): a student's class picks their teacher.
+  const [classTeacher, setClassTeacher] = useState<{ id: string; name: string; nameKo: string; look: string; voice: string } | null>(null)
+  useEffect(() => {
+    if (profile?.role !== 'student' || !profile.studentId) return setClassTeacher(null)
+    let unsubClass: (() => void) | undefined
+    const unsubStudent = onSnapshot(doc(db, 'students', profile.studentId), (s) => {
+      unsubClass?.()
+      const classId = s.get('classId')
+      if (!classId) return
+      unsubClass = onSnapshot(doc(db, 'classes', classId), (c) => {
+        const id = c.get('aiTeacherId')
+        if (isTeacherId(id)) setClassTeacher(TEACHERS[id])
+        else setClassTeacher(null)
+      })
+    })
+    return () => (unsubStudent(), unsubClass?.())
+  }, [profile?.role, profile?.studentId])
+
   useEffect(() => {
     if (!profile?.academyId) {
       setInfo(DEFAULT_ACADEMY)
@@ -48,7 +67,13 @@ export function AcademyProvider({ children }: { children: ReactNode }) {
       })
     })
   }, [profile?.academyId])
-  return <AcademyContext.Provider value={info}>{children}</AcademyContext.Provider>
+  // A class teacher (Luna, Max) overrides the academy's default teacher for that student. The default teacher
+  // (ms-kim) keeps the academy's own name, look and voice, which the owner can change in Setup.
+  const isDefault = !classTeacher || classTeacher.id === 'ms-kim'
+  const shown = isDefault
+    ? info
+    : { ...info, teacherName: classTeacher!.name, teacherNameKo: classTeacher!.nameKo, teacherLook: classTeacher!.look, teacherVoice: classTeacher!.voice }
+  return <AcademyContext.Provider value={shown}>{children}</AcademyContext.Provider>
 }
 
 export const useAcademy = () => useContext(AcademyContext)

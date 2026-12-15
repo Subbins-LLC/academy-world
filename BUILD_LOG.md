@@ -104,3 +104,19 @@ Times are Nampa time (MST).
 
 - 2026-12-15: Gradient sky, warm key light with soft shadows and filmic tone mapping; opening doors with windows and handles; praise sparkles; scorecard confetti; footsteps on grass and carpet, a lesson bell, correct/correction tones, door whoosh, soft generated room tone, one mute button (remembered).
 - 2026-12-15: Performance: furniture meshes merged per material (329 -> 292 draw calls). Nexus fixed a door that swung into the camera (now swings into its room, worked out from the layout's own inside points).
+
+## Phase 15: Group class
+- Done check passed: 2026-12-15 04:42 MST (three browser sessions took one group lesson; only the student whose turn it is can speak; each student's own turns saved as their lesson and fed their skill map)
+
+- 2026-12-15: Live group class: join (up to 6), Ms. Kim greets the class by name, runs turn-taking and says whose turn is next, a shared transcript, a group score, the speaker hears the reply in the teacher's voice; ending the class saves each student's own turns as their lesson.
+
+## Phase 16: More teachers and tablets
+- Done check passed: 2026-12-15 04:42 MST (a full lesson on an iPad-sized touch screen with the on-screen d-pad; Ms. Luna and Mr. Max keep the same name, look and voice across two lessons each)
+
+- 2026-12-15: Ms. Luna (young kids: phonics, slow and playful) and Mr. Max (teens: debate and opinions), each with a fixed name, look, voice and style; each class picks its teacher in Setup. On-screen d-pad and a portrait-aware lesson close-up.
+
+## Phase 17: Ready to sell
+- Done check passed: 2026-12-15 04:42 MST (landing and pricing pages in English and Korean; the owner's board shows this month's lesson minutes matching the lessons actually run, plus an AI cost estimate)
+
+- 2026-12-15: Pricing page in English and Korean; this month's lesson minutes and AI cost estimate on the owner's board.
+- Paused here at Chris's request. Open items are in BUGS.md. Not deployed since Phase 6; Phases 15 to 17 are local and committed.

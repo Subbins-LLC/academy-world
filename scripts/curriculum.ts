@@ -16,6 +16,7 @@ export interface ClassSeed {
   days: number[] // 0 = Sunday
   time: string
   currentWeek: number
+  aiTeacherId?: string
   units: UnitSeed[]
 }
 
@@ -66,6 +67,7 @@ export const CURRICULUM: ClassSeed[] = [
     id: 'dolphins',
     name: 'Dolphins',
     level: 'A1',
+    aiTeacherId: 'luna',
     days: [1, 4],
     time: '16:00',
     currentWeek: 2,
@@ -108,6 +110,7 @@ export const CURRICULUM: ClassSeed[] = [
     id: 'pandas',
     name: 'Pandas',
     level: 'B1',
+    aiTeacherId: 'max',
     days: [1, 3],
     time: '17:30',
     currentWeek: 2,

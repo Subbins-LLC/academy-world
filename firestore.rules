@@ -90,6 +90,16 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Group class sessions (Phase 15): the academy's students read the session and its shared turns; the server writes.
+    match /groupSessions/{id} {
+      allow read: if inAcademy(resource.data.academyId) && role() in ['student', 'owner', 'teacher-admin'];
+      allow write: if false;
+      match /turns/{turnId} {
+        allow read: if inAcademy(get(/databases/$(database)/documents/groupSessions/$(id)).data.academyId) && role() in ['student', 'owner', 'teacher-admin'];
+        allow write: if false;
+      }
+    }
+
     // Safety log and AI usage: the academy's staff can read them; only the server writes them.
     match /safetyLog/{id} {
       allow read: if isStaff(resource.data.academyId);

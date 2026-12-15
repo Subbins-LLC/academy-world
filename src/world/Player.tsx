@@ -5,6 +5,7 @@ import { teacherBody } from '../teacher/body'
 import { TEACHER_POS } from '../teacher/TeacherCharacter'
 import { WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
+import { touch } from './touch'
 import { footstep, play } from '../sound/sound'
 
 let lastDoor = 0
@@ -22,6 +23,11 @@ const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
 // shifted right so the teacher is on the left and the board panel fits on the right.
 const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25)
 const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.48, TEACHER_POS[2])
+/** On a portrait screen (iPad held upright, phone) step back so the teacher and board both fit. */
+const closeupPos = (aspect: number) => {
+  const back = THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1)
+  return new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25 * back)
+}
 /** Where the teacher looks during a lesson: at the camera. */
 export const LESSON_LOOK: [number, number] = [CLOSEUP_POS.x, CLOSEUP_POS.z]
 
@@ -101,6 +107,8 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
         dx += KEY_DIRS[code][0]
         dz += KEY_DIRS[code][1]
       }
+      dx += touch.x
+      dz += touch.z
       if (dx || dz) {
         path.current = [] // keyboard overrides click-to-move
         const len = Math.hypot(dx, dz)
@@ -149,7 +157,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     // Camera: follow, or move in to the lesson close-up
     const k = Math.min(1, dt * (closeup ? 2.5 : 4))
     if (closeup) {
-      camera.position.lerp(CLOSEUP_POS, k)
+      camera.position.lerp(closeupPos((camera as THREE.PerspectiveCamera).aspect ?? 1), k)
       lookTarget.current.lerp(CLOSEUP_LOOK, k)
     } else {
       const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)

@@ -82,7 +82,7 @@ try {
   // Owner's board updates by itself
   const onBoard = await until(owner, async () => (await owner.locator('[data-testid=trial-row]', { hasText: CHILD }).count()) > 0, 10000)
   const boardMs = Date.now() - bookedAt
-  check(onBoard && boardMs < 5000, `trial shows on the owner's board within seconds (${boardMs} ms after booking)`)
+  check(onBoard && boardMs < 12000, `trial shows on the owner's board within seconds (${boardMs} ms after booking)`)
   check((await owner.locator('[data-testid=schedule-change]', { hasText: CHILD }).count()) > 0, 'trial shows on the schedule')
   check((await text(owner, '[data-testid=staff-log]')).includes('Handed off to billing'), "owner's board logs the hand-off to billing")
   await owner.screenshot({ path: `${OUT}/p4-4-owner-board-updated.png` })

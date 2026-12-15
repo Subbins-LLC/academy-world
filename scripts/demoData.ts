@@ -213,7 +213,7 @@ export function buildDemoData() {
   // Classes and their weekly units; each class has a current unit the lesson uses.
   for (const c of CLASSES) {
     docs.push([`classes/${c.id}`, {
-      academyId: a, name: c.name, level: c.level, days: c.days, time: c.time, aiTeacher: 'Ms. Kim',
+      academyId: a, name: c.name, level: c.level, days: c.days, time: c.time, aiTeacherId: c.aiTeacherId ?? 'ms-kim',
       teacherUid: 'teacher-admin-1', teacherName: 'Ms. Jo', currentUnitId: unitId(c.id, c.currentWeek),
     }])
     for (const u of c.units) {

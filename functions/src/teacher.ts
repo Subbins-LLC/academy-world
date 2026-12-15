@@ -7,6 +7,7 @@ import { synthesize, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
+import { teacherFor, teacherNameFor, type TeacherPreset } from './teachers.js'
 import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
@@ -64,6 +65,8 @@ export interface StudentContext {
   /** Active notes from the human teacher to Ms. Kim (Phase 8), newest first */
   teacherNotes: { id: string; text: string; author: string }[]
   academy: AcademySettings
+  /** the class's AI teacher (Phase 16) */
+  teacher: TeacherPreset
 }
 
 export interface Unit {
@@ -118,6 +121,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
     unit: await loadUnit(d.classId),
     teacherNotes: await loadTeacherNotes(studentId, d.academyId),
     academy: await loadAcademy(d.academyId),
+    teacher: teacherFor(d.classId ? (await getFirestore().doc(`classes/${d.classId}`).get()).get('aiTeacherId') : null),
   }
   cache.set(studentId, { at: Date.now(), ctx })
   return ctx
@@ -170,7 +174,11 @@ The lesson mixes this unit with ${ctx.firstName}'s own recurring mistakes. When 
 }
 
 export function systemPrompt(ctx: StudentContext): string {
-  return `You are ${ctx.academy.teacherName}, a warm, upbeat AI English teacher at ${ctx.academy.name}. You are giving a short spoken lesson to ${ctx.firstName}${ctx.age ? `, age ${ctx.age}` : ''}. You are an AI and say so if asked.
+  const tn = teacherNameFor(ctx.teacher, ctx.academy.teacherName)
+  return `You are ${tn}, an AI English teacher at ${ctx.academy.name}. You are giving a short spoken lesson to ${ctx.firstName}${ctx.age ? `, age ${ctx.age}` : ''}. You are an AI and say so if asked.
+
+Your style:
+${ctx.teacher.style}
 
 ${levelBlock(ctx.level)}
 
@@ -239,7 +247,7 @@ export function stageNote(ctx: StudentContext, turn: number): string {
     const last = ctx.memory?.lastLessons?.[0]?.summary
     return [
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
-      firstMeeting ? `This is your first lesson together: include exactly "I'm ${ctx.academy.teacherName}, an AI teacher."` : '',
+      firstMeeting ? `This is your first lesson together: include exactly "I'm ${teacherNameFor(ctx.teacher, ctx.academy.teacherName)}, an AI teacher."` : '',
       last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
       note ? `Then say in one short, friendly sentence that ${note.author} asked you to work on this today: "${note.text}".` : '',
       u ? `Say that this week's unit is "${u.title}", then ask a warm-up question based on this idea, rephrased for their level: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
@@ -322,7 +330,9 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
-    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, ctx.academy.teacherVoice, PROFILES[ctx.level].rate) : null
+    // Each teacher keeps their own voice (Phase 16); the default teacher may use the academy's chosen voice.
+    const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
+    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, voice, PROFILES[ctx.level].rate * ctx.teacher.rate) : null
     chain = chain.then(async () => {
       const out = ev.type === 'say' && audio ? { ...ev, audio: (await audio)?.toString('base64') ?? null } : ev
       if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0

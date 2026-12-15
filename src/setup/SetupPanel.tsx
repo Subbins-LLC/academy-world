@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { TEACHERS } from '../../functions/src/teachers'
 import { useSession } from '../lib/session'
 import { PrivacySafety } from './PrivacySafety'
 
@@ -125,14 +126,14 @@ function Classes() {
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
-  const [f, setF] = useState({ name: '', level: 'A1', days: [1, 3] as number[], time: '16:00' })
+  const [f, setF] = useState({ name: '', level: 'A1', days: [1, 3] as number[], time: '16:00', aiTeacherId: 'ms-kim' })
   useEffect(() => {
     if (!a) return
     return onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
   }, [a])
   const add = async () => {
     if (!f.name.trim()) return
-    const ref = await addDoc(collection(db, 'classes'), { academyId: a, name: f.name.trim(), level: f.level, days: f.days, time: f.time, currentUnitId: null, createdAt: serverTimestamp() })
+    const ref = await addDoc(collection(db, 'classes'), { academyId: a, name: f.name.trim(), level: f.level, days: f.days, time: f.time, aiTeacherId: f.aiTeacherId, currentUnitId: null, createdAt: serverTimestamp() })
     for (const day of f.days) await addDoc(collection(db, 'schedule'), { type: 'class', academyId: a, classId: ref.id, className: f.name.trim(), day, time: f.time, minutes: 50 })
     setF({ ...f, name: '' })
   }
@@ -147,6 +148,11 @@ function Classes() {
             className={`rounded px-1.5 py-1 text-xs ${f.days.includes(i) ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{d}</button>
         ))}</div></div>
         <label className="font-semibold">{t('time')}<input type="time" className={`${field} block`} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
+        <label className="font-semibold">{t('aiTeacher')}
+          <select data-testid="cls-teacher" className={`${field} block`} value={f.aiTeacherId} onChange={(e) => setF({ ...f, aiTeacherId: e.target.value })}>
+            {Object.values(TEACHERS).map((tch) => <option key={tch.id} value={tch.id}>{tch.name} — {tch.audience}</option>)}
+          </select>
+        </label>
         <button data-testid="cls-add" onClick={() => void add()} disabled={!f.name.trim()} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-40">{t('addClass')}</button>
       </div>
       <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
@@ -154,7 +160,7 @@ function Classes() {
         {classes.map((c) => (
           <div key={c.id} data-testid="cls-row" className="flex justify-between border-b border-slate-100 py-1.5 last:border-0">
             <span className="font-semibold">{c.name}</span>
-            <span className="text-slate-500">{c.level} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time}</span>
+            <span className="text-slate-500">{c.level} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} · {TEACHERS[(c.aiTeacherId ?? 'ms-kim') as keyof typeof TEACHERS]?.name ?? 'Ms. Kim'}</span>
           </div>
         ))}
         <div className="mt-2 text-xs text-slate-500">{t('unitsHint')}</div>

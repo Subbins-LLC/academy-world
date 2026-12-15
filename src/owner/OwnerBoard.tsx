@@ -7,6 +7,7 @@ import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { PracticeBoard } from '../habits/Habits'
+import { doc as fsDoc } from 'firebase/firestore'
 
 type Doc = DocumentData & { id: string }
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
@@ -186,6 +187,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           </div>
         </Card>
 
+        <Card title={`📈 ${t('thisMonthUsage')}`}>
+          <UsageCard academyId={a} />
+        </Card>
+
         <Card title={`🏃 ${t('practiceBoard')}`}>
           {academy.showPracticeBoard === false ? (
             <Empty>{t('practiceBoardOff')}</Empty>
@@ -270,3 +275,25 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 const Empty = ({ children }: { children: React.ReactNode }) => <div className="text-sm text-slate-400">{children}</div>
+
+/** This month's lesson minutes and AI cost estimate, from lessons actually run and metered AI usage (Phase 17). */
+function UsageCard({ academyId }: { academyId: string }) {
+  const { t } = useT()
+  const now = Date.now()
+  // First day of this month in Korean time.
+  const monthStart = Timestamp.fromMillis(kstDayStart(now) - (new Date(now + 9 * 3600_000).getUTCDate() - 1) * KST.DAY)
+  const [usage, setUsage] = useState<{ minutes: number; cost: number } | null>(null)
+  useEffect(() => {
+    if (!academyId) return
+    const u1 = onSnapshot(query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', monthStart)),
+      (s) => setUsage((cur) => ({ minutes: s.docs.reduce((n, d) => n + (Number(d.get('minutes')) || 0), 0), cost: cur?.cost ?? 0 })))
+    const u2 = onSnapshot(fsDoc(db, 'usage', `${academyId}_${kstMonthId(now)}`), (d) => setUsage((cur) => ({ minutes: cur?.minutes ?? 0, cost: Number(d.get('costUsd') ?? 0) })))
+    return () => (u1(), u2())
+  }, [academyId, monthStart])
+  return (
+    <div data-testid="usage-card" className="text-sm">
+      <div className="text-2xl font-extrabold">{usage?.minutes ?? 0} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
+      <div className="text-xs text-slate-500">{t('aiCostEstimate')}: ${(usage?.cost ?? 0).toFixed(3)}</div>
+    </div>
+  )
+}

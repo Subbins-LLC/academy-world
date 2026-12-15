@@ -76,7 +76,7 @@ export function LessonUI() {
     <div className="pointer-events-none absolute inset-0">
       {/* AI label in the close-up */}
       <div className="absolute left-4 top-24 rounded-xl bg-indigo-600 px-4 py-2 text-white shadow-lg">
-        <div className="text-lg font-bold">{teacherName}</div>
+        <div data-testid="teacher-name" className="text-lg font-bold">{teacherName}</div>
         <div className="text-xs font-semibold uppercase tracking-wide opacity-90">🤖 {t('aiTeacherBadge')}</div>
       </div>
 

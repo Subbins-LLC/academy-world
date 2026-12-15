@@ -7,6 +7,7 @@ import { chat, LLM_SECRETS } from './llm.js'
 import { KST, kstWeekId, kstWeekStart } from './kst.js'
 import { logStaff } from './office.js'
 import { loadAcademy } from './teacher.js'
+import { teacherFor, teacherNameFor } from './teachers.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 
 const CONCURRENCY = 20
@@ -47,8 +48,8 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
   ])
   const unitById = new Map(units.docs.map((u) => [u.id, u.data()]))
   const settings = await loadAcademy(academyId)
-  const tn = settings.teacherName
   const unitOfClass = new Map(classes.docs.map((c) => [c.id, unitById.get(c.get('currentUnitId') as string)]))
+  const teacherOfClass = new Map(classes.docs.map((c) => [c.id, teacherFor(c.get('aiTeacherId'))]))
   const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))
   const lessonsBy = new Map<string, FirebaseFirestore.DocumentData[]>()
   for (const l of lessons.docs) {
@@ -63,6 +64,8 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
     const ls = (lessonsBy.get(s.id) ?? []).sort((a, b) => a.date.toMillis() - b.date.toMillis())
     const minutes = ls.reduce((a, l) => a + (Number(l.minutes) || 0), 0)
     const scores = ls.map((l) => l.score).filter((x) => typeof x === 'number')
+    const preset = teacherOfClass.get(st.classId) ?? teacherFor(null)
+    const tn = teacherNameFor(preset, settings.teacherName)
     const facts = `Child: ${st.firstName ?? st.name}, level ${st.level}.
 Lessons in the last two weeks: ${ls.length} (${minutes} minutes of speaking practice). Scores in order: ${scores.join(', ') || 'none'}.
 Lesson summaries: ${ls.slice(-4).map((l) => clip(l.summary, 200)).join(' | ') || 'none'}

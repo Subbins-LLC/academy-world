@@ -34,6 +34,12 @@ await db.doc('units/skillclass-u1').set({
   grammarPoint: { name: 'Past simple, irregular verbs', explanation: 'go-went, see-saw, buy-bought', examples: ['I went to the park.'] },
   targetPhrases: ['What did you do?'], vocabulary: ['went', 'saw'], practicePrompts: ['What did you do last Saturday?'],
 })
+// Fresh evidence each run (skill history persists otherwise).
+await db.doc(`skills/${SID}`).delete().catch(() => undefined)
+for (const c of ['lessons']) {
+  const old = await db.collection(c).where('studentId', '==', SID).get()
+  const w = db.bulkWriter(); old.docs.forEach((d) => void w.delete(d.ref)); await w.close()
+}
 await db.doc(`students/${SID}`).set({ academyId: 'sunshine', studentId: SID, name: 'Skylar Skill', firstName: 'Skylar', level: 'A2', classId: 'skillclass', parentIds: [PARENT], placedAt: new Date() })
 await db.doc(`memory/${SID}`).set({ academyId: 'sunshine', studentId: SID, parentIds: [PARENT], name: 'Skylar Skill', level: 'A2', mistakes: [], interests: ['chess'], lastLessons: [], nextGoal: 'past tense' })
 await db.doc(`users/${PARENT}`).set({ displayName: 'Skylar Parent', role: 'parent', academyId: 'sunshine' })

@@ -17,6 +17,8 @@ import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../
 import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
 import { MissionCard, setCosmetic } from '../habits/Habits'
+import { GroupClass } from '../group/GroupClass'
+import { TouchControls } from './TouchControls'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus, doorState } from './Campus'
 import { FurnitureView } from './FurnitureView'
@@ -29,7 +31,7 @@ import { teacherBody } from '../teacher/body'
 import { useMuted, setMuted } from '../sound/sound'
 
 type Spot = 'teacher' | 'desk' | 'ownerBoard' | 'teacherDesk' | null
-type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | null
+type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | 'group' | null
 
 /** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
 function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
@@ -274,6 +276,11 @@ export function Game() {
           <button data-testid={prompt.id} onClick={prompt.go} className={`rounded-2xl px-6 py-3 text-lg font-bold text-white shadow-xl ${prompt.color}`}>
             {prompt.text}
           </button>
+          {prompt.id === 'start-lesson' && (
+            <button data-testid="group-class-open" onClick={() => setPanel('group')} className="rounded-xl bg-white/95 px-4 py-2 text-sm font-semibold text-indigo-700 shadow hover:bg-white">
+              👥 {t('groupClass')}
+            </button>
+          )}
           {prompt.hint && <span className="rounded-full bg-black/50 px-3 py-1 text-sm text-white">{prompt.hint}</span>}
         </div>
       )}
@@ -282,12 +289,14 @@ export function Game() {
         <MissionCard studentId={profile.studentId} focus={focus || t('lt.unit')} onStart={() => begin('mission', null)} onCosmetic={(id) => void setCosmetic(profile.studentId!, id)} />
       )}
       {chooser && !lessonActive && <LessonChooser needsPlacement={needsPlacement} onPick={begin} onClose={() => setChooser(false)} />}
+      {!lessonActive && !panel && !chooser && <TouchControls />}
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
       {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
       {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
       {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} />}
+      {panel === 'group' && <GroupClass onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && (

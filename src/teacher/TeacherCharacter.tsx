@@ -18,7 +18,7 @@ const UP = new THREE.Vector3(0, 1, 0)
 export function TeacherCharacter() {
   const { teacherLook } = useAcademy()
   // Each academy picks its AI teacher's look (Phase 9); the demo academy's is Ms. Kim's.
-  const rig = useCharacter((['ms-kim', 'teacher-b'].includes(teacherLook) ? teacherLook : 'ms-kim') as CharacterName)
+  const rig = useCharacter((['ms-kim', 'teacher-b', 'luna', 'max'].includes(teacherLook) ? teacherLook : 'ms-kim') as CharacterName)
   const group = useRef<THREE.Group>(null)
   const state = useRef('')
   const right = useRef(new THREE.Vector3())
