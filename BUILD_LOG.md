@@ -37,3 +37,8 @@ Times are Nampa time (MST).
 - 2026-12-14: Billing clerk (Ben, AI): next month's invoice drafts for all 20 students, unpaid flags, EN/KO reminder drafts (nothing is sent). Parent reports: 20 students in parallel, English + Korean, labelled as written by the AI teacher.
 - 2026-12-14: Owner's board (live Firestore listeners), parent view, front-desk chat window, office characters with speech bubbles and a paper that flies from the front desk to billing on hand-off. Seed history now anchored to the day it runs, so "students slipping" stays meaningful during judging.
 - 2026-12-14: Nexus wrote a two-browser done check (owner watching while the parent chats) and raised report concurrency after measuring 7.9 s -> 4.4 s.
+
+## Phase 5: Look, speed and launch (partly; deploy waits for Chris)
+- Started: 2026-12-14 20:52 MST
+- 2026-12-14: Performance pass: the 3D world is lazy-loaded after login (landing page 238 KB gzipped instead of the whole 1.7 MB bundle), 3D code prefetched while the landing page shows, pixel ratio capped at 1.5. Office and owner's room furnished (Kenney CC0). README rewritten with a demo tour and every check.
+- Not done yet, needs Chris: deploy to Firebase Hosting (Blaze plan for Cloud Functions), seeding the real project, recording demo clips, a manual mic/voice check in Chrome.

@@ -137,7 +137,7 @@ export function Game() {
 
   return (
     <div className="relative h-full w-full">
-      <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 2]}>
+      <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]}>
         <color attach="background" args={['#bfe3f5']} />
         <hemisphereLight args={['#ffffff', '#88aa77', 0.9]} />
         <directionalLight position={[15, 25, 10]} intensity={1.4} castShadow shadow-mapSize={[2048, 2048]}>
