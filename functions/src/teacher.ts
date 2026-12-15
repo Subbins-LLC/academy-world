@@ -371,7 +371,8 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     void logSafety(who.academyId, who.studentId, 'output-blocked', sentence, 'teacher sentence replaced before it was spoken')
     await send({ type: 'say', text: SAFE_REDIRECT })
   }
-  for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7, onUsage: (u) => (usage = u) })) {
+  let answeredBy: 'fireworks' | 'openscale' = provider('TEACHER_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale'
+  for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7, onUsage: (u) => (usage = u), onProvider: (p) => (answeredBy = p) })) {
     outChars += delta.length
     for (const ev of parser.push(delta)) {
       if (ev.type === 'say' && teacherSentenceUnsafe(ev.text)) {
@@ -388,7 +389,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   await chain
   const u = usage as { prompt_tokens: number; completion_tokens: number } | null
   void meter(who.academyId, {
-    kind: 'lesson', provider: provider('TEACHER_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
+    kind: 'lesson', provider: answeredBy,
     tokensIn: u?.prompt_tokens ?? estimateTokens(messages.map((m) => m.content).join(' ')),
     tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
     ttsChars: data.voice ? said.join(' ').length : 0,
