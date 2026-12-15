@@ -3,10 +3,10 @@
 // the transcript and board keep the original text. Pure, shared by the Cloud Functions and the browser fallback voice.
 
 const TITLES: [RegExp, string][] = [
-  [/\bMs\.?(?=\s+[A-Z])/g, 'Miz'],
-  [/\bMrs\.?(?=\s+[A-Z])/g, 'Missus'],
-  [/\bMr\.?(?=\s+[A-Z])/g, 'Mister'],
-  [/\bDr\.?(?=\s+[A-Z])/g, 'Doctor'],
+  [/\bMs\.?(?=\s+[A-Z]|\s*$)/g, 'Miz'],
+  [/\bMrs\.?(?=\s+[A-Z]|\s*$)/g, 'Missus'],
+  [/\bMr\.?(?=\s+[A-Z]|\s*$)/g, 'Mister'],
+  [/\bDr\.?(?=\s+[A-Z]|\s*$)/g, 'Doctor'],
 ]
 
 const OTHER: [RegExp, string][] = [

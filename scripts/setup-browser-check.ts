@@ -41,6 +41,8 @@ try {
   await owner.locator('[data-testid=su-password]').fill('test-password-1')
   await owner.locator('[data-testid=su-submit]').click()
   check(await until(owner, async () => (await owner.locator('[data-testid=setup-panel]').count()) > 0, 40000), 'new academy created; the owner lands in setup')
+  check(await until(owner, async () => ((await owner.locator('[data-testid=launch-progress]').textContent()) ?? '').replace(/\s/g, '') === '0/5', 10000),
+    'the launch checklist starts at 0 / 5')
 
   // Settings: name the AI teacher
   await owner.locator('[data-testid=set-teacher-name]').fill('Ms. Rivera')
@@ -98,6 +100,15 @@ try {
   await student.screenshot({ path: `${OUT}/p9-new-student-lesson.png` })
   const totalS = (Date.now() - t0) / 1000
   check(totalS < 300, `from empty academy to a student's lesson in ${totalS.toFixed(0)} s (< 5 minutes)`)
+
+  // The owner's launch checklist ticks off each step as it happens (the unit step is left for the units check).
+  const doneIds = async () => {
+    const out: string[] = []
+    for (const id of ['teacher', 'class', 'students', 'unit', 'joined']) if ((await owner.getAttribute(`[data-testid=launch-${id}]`, 'data-done', { timeout: 1000 }).catch(() => null)) === 'true') out.push(id)
+    return out
+  }
+  check(await until(owner, async () => (await doneIds()).join() === 'teacher,class,students,joined', 15000),
+    `the launch checklist shows teacher, class, students and "a student joined" done (${(await doneIds()).join(', ')}; ${((await owner.locator('[data-testid=launch-progress]').textContent()) ?? '').trim()})`)
 
   // ---- The parent joins and sees their child ----
   // One person, one tab: close the owner's and student's campus pages first (several 3D pages at once starve

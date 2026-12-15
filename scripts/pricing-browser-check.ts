@@ -9,6 +9,7 @@ import { KST, kstDayStart } from '../functions/src/kst'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
+const LIVE = !BASE.includes('localhost') // live run: expected minutes come from the local database, so only check a figure is shown
 const OUT = process.argv[2] ?? 'screenshots'
 mkdirSync(OUT, { recursive: true })
 let failed = 0
@@ -50,7 +51,8 @@ try {
   owner.on('pageerror', (e) => errors.push(e.message))
   await owner.goto(`${BASE}/?e2e=1&as=demo-owner@sunshine.demo`)
   await owner.locator('[data-testid=hud-owner-board]').click({ timeout: 40000 })
-  check(await until(owner, async () => ((await owner.locator('[data-testid=usage-card]').textContent()) ?? '').includes(String(expectedMinutes))), `the board shows this month's lesson minutes (${expectedMinutes} expected)`)
+  if (LIVE) check(await until(owner, async () => (await owner.locator('[data-testid=usage-card] [data-loaded=true]').count()) > 0 && /\d+ /.test((await owner.locator('[data-testid=usage-card]').textContent()) ?? '')), `the board shows this month's lesson minutes (${((await owner.locator('[data-testid=usage-card]').textContent()) ?? '').slice(0, 40)})`)
+  else check(await until(owner, async () => ((await owner.locator('[data-testid=usage-card]').textContent()) ?? '').includes(String(expectedMinutes))), `the board shows this month's lesson minutes (${expectedMinutes} expected)`)
   check(await until(owner, async () => /AI cost estimate: \$\d+\.\d{2,3}/.test((await owner.locator('[data-testid=usage-card]').textContent()) ?? '')), 'the board shows an AI cost estimate')
   await owner.screenshot({ path: `${OUT}/p17-usage.png` })
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)

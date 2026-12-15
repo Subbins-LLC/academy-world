@@ -72,3 +72,21 @@ describe('teacher stream format (robustness)', () => {
     expect(says(ev)).toEqual(['Good job, Mina!', 'Tell me more.'])
   })
 })
+
+describe('titles are not sentence ends (the voice said "M S Kim")', () => {
+  it('keeps "Ms. Kim" in one spoken sentence at any chunk size', () => {
+    for (const size of [1, 3, 7, 1000]) {
+      const ev = run("FIX: none\nSAY: Hi Mina! I'm Ms. Kim, an AI teacher. Mr. Lee and Dr. Park say hi. What did you do?", '', size)
+      expect(says(ev)).toEqual(['Hi Mina!', "I'm Ms. Kim, an AI teacher.", 'Mr. Lee and Dr. Park say hi.', 'What did you do?'])
+    }
+  })
+  it('still ends a sentence after an ordinary word', () => {
+    expect(says(run('SAY: I like cats. Do you?'))).toEqual(['I like cats.', 'Do you?'])
+  })
+  it('every spoken piece is voiced as "Miz", never with a bare "Ms."', async () => {
+    const { speakable } = await import('../functions/src/speakable')
+    const ev = run("SAY: I'm Ms. Kim. Ms. Jo asked me to help.", '', 2)
+    for (const s of says(ev)) expect(speakable(s)).not.toMatch(/\bMs\b/)
+    expect(speakable("I'm Ms.")).toBe("I'm Miz")
+  })
+})

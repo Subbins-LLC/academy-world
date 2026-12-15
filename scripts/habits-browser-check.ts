@@ -73,7 +73,8 @@ try {
   // Card now says done.
   check(await until(student, async () => ((await student.locator('[data-testid=start-mission]').textContent()) ?? '').includes('✅'), 10000), "the mission card says it's done today")
 
-  // Parent sees the streak and badge the same day.
+  // Parent sees the streak and badge the same day. One 3D page at a time: several at once starve headless software rendering.
+  await student.close()
   const parent = await ctx.newPage()
   parent.on('pageerror', (e) => errors.push(e.message))
   await parent.goto(`${BASE}/?e2e=1&as=demo-parent@sunshine.demo`)
@@ -81,6 +82,7 @@ try {
   check(await until(parent, async () => ((await parent.locator('[data-testid=parent-habits]').textContent()) ?? '').includes('1 day streak'), 15000), 'the parent sees the streak and badge the same day')
   await parent.screenshot({ path: `${OUT}/p13-parent-habits.png` })
 
+  await parent.close()
   // Daily limit (off by default; turned on here): the card is disabled, and the server refuses a second mission today.
   await db.doc('academies/sunshine').update({ 'settings.dailyPracticeLimit': 1 })
   const again = await ctx.newPage()
@@ -104,7 +106,7 @@ try {
   const owner = await ctx.newPage()
   await owner.goto(`${BASE}/?e2e=1&as=demo-owner@sunshine.demo`)
   await owner.locator('[data-testid=hud-owner-board]').click({ timeout: 40000, noWaitAfter: true })
-  check(await until(owner, async () => ((await owner.locator('[data-testid=owner-board]').textContent()) ?? '').includes('turned this off'), 15000), 'the academy can turn the class practice board off')
+  check(await until(owner, async () => ((await owner.locator('[data-testid=owner-board]').textContent()) ?? '').includes('turned this off'), 30000), 'the academy can turn the class practice board off')
   await db.doc('academies/sunshine').update({ 'settings.showPracticeBoard': true })
 
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)

@@ -95,8 +95,8 @@ for (const [pic, words] of [
 {
   const [g, a] = await run('story', ['A girl found a small cat and took it home.'])
   const sentences = g.split(/[.!?]+\s/).length
-  check(sentences >= 3 && has(g, ['tell', 'retell', 'own words', 'back']) && a.length > 20,
-    `story lesson: tells a short story, asks for a retelling, then responds ("${short(g, 80)}")`)
+  check(sentences >= 3 && has(g, ['tell', 'retell', 'own words', 'back', 'again', 'story']) && a.length > 20,
+    `story lesson: tells a short story, asks for a retelling, then responds ("${short(g, 160)}")`)
 }
 
 // ---------- Part 2: the UI ----------

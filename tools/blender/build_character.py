@@ -7,6 +7,9 @@
 #
 # Run (Blender 4.x):
 #   SOURCES=/path/to/unzipped/packs blender -b --python tools/blender/build_character.py -- tools/blender/configs/ms-kim.json
+#   then the two post-steps on the output GLB (order matters):
+#     blender -b --python tools/blender/clean_scraps.py -- out.glb out.glb   (loose skin slivers)
+#     blender -b --python tools/blender/fill_cuffs.py -- out.glb out.glb     (skin up inside the sleeves)
 import bpy, bmesh, json, math, sys, colorsys
 import numpy as np
 from mathutils import Vector, Matrix

@@ -16,6 +16,8 @@ export type TeacherEvent =
 
 type Section = 'none' | 'say' | 'fix' | 'hints'
 
+// Words that end in a period without ending the sentence (checked on the text just before the period).
+const NOT_AN_END = /(?:^|[\s("'])(?:Mr|Ms|Mrs|Dr|St|Prof|Jr|Sr|vs|etc|e\.g|i\.e|a\.m|p\.m)$/i
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]/g, '').replace(/\s+/g, ' ').trim()
 const MARKER = /(SAY|FIX|HINTS)\s*:/i
 const MAYBE_MARKER = /^(S|SA|SAY|F|FI|FIX|H|HI|HIN|HINT|HINTS)\s*$/i
@@ -120,6 +122,9 @@ export class TeacherStreamParser {
     let last = 0
     let m: RegExpExecArray | null
     while ((m = re.exec(this.buf))) {
+      // "I'm Ms. Kim": a period after a title or abbreviation is not the end of a sentence. Splitting there
+      // sent "I'm Ms." to the voice on its own, and it spelled out "M S".
+      if (m[0].startsWith('.') && NOT_AN_END.test(this.buf.slice(last, m.index))) continue
       const s = this.buf.slice(last, m.index + m[0].length).trim()
       if (s) out.push({ type: 'say', text: s })
       last = m.index + m[0].length

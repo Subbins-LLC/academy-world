@@ -285,8 +285,8 @@ function UsageCard({ academyId }: { academyId: string }) {
   // This month in Korean time. Keyed by the month id, so the listeners below are set up once, not on every render
   // (a new Timestamp each render used to re-subscribe in a loop).
   const month = kstMonthId(Date.now())
-  const [minutes, setMinutes] = useState(0)
-  const [cost, setCost] = useState(0)
+  const [minutes, setMinutes] = useState<number | null>(null) // null until loaded: never flash "0 minutes, $0"
+  const [cost, setCost] = useState<number | null>(null)
   useEffect(() => {
     if (!academyId) return
     const now = Date.now()
@@ -298,8 +298,8 @@ function UsageCard({ academyId }: { academyId: string }) {
   }, [academyId, month])
   return (
     <div data-testid="usage-card" className="text-sm">
-      <div className="text-2xl font-extrabold">{minutes} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
-      <div className="text-xs text-slate-500">{t('aiCostEstimate')}: ${cost < 1 ? cost.toFixed(3) : cost.toFixed(2)}</div>
+      <div data-loaded={minutes !== null && cost !== null} className="text-2xl font-extrabold">{minutes ?? '…'} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
+      <div className="text-xs text-slate-500">{t('aiCostEstimate')}: {cost === null ? '…' : `$${cost < 1 ? cost.toFixed(3) : cost.toFixed(2)}`}</div>
     </div>
   )
 }
