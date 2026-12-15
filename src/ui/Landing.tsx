@@ -109,7 +109,7 @@ export function Landing() {
       </section>
 
       <footer className="mx-auto max-w-6xl px-5 pb-8 text-center text-xs text-slate-500">
-        {t('footerNote')} · <a href="/privacy" className="underline">{t('privacyPage')}</a>
+        {t('footerNote')} · <a href="/built" className="underline">{t('howBuilt')}</a> · <a href="/privacy" className="underline">{t('privacyPage')}</a>
       </footer>
     </div>
   )

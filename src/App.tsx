@@ -5,6 +5,7 @@ import { Landing } from './ui/Landing'
 import { Join } from './setup/Join'
 import { PrivacyPage } from './ui/PrivacyPage'
 import { PricingPage } from './ui/PricingPage'
+import { BuiltPage } from './ui/BuiltPage'
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
@@ -15,6 +16,7 @@ export default function App() {
   const loading = <div className="flex h-full items-center justify-center text-slate-600">{t('loading')}</div>
   if (location.pathname === '/privacy') return <PrivacyPage />
   if (location.pathname === '/pricing') return <PricingPage />
+  if (location.pathname === '/built') return <BuiltPage />
   if (!ready) return loading
   const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
   if (join) return <Join code={join[1]} />
