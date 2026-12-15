@@ -1,1 +1,1 @@
-{ "projects": { "default": "demo-academy-world" } }
+{ "projects": { "default": "demo-academy-world", "live": "academy-world-subbins" } }

@@ -24,8 +24,8 @@ One-line pitch: "A whole academy run by AI staff who remember every student, and
 - One campus, four rooms: courtyard, classroom, front office, owner's room.
 - Low-poly only. Ready-made free models with a CC0 license (for example Kenney or Quaternius packs). Check each license and list it in CREDITS.md. Download only from kenney.nl or quaternius.com and record each file's source page. If a model isn't working in the scene within 30 minutes, stop and ask Chris to pick and download one. No custom modeling. Animation: idle and walk for everyone, plus the teacher's talking animations (section 7b).
 - Simple movement: click to move (or WASD), third-person follow camera, no physics beyond walls.
-- AI characters: three AI teachers (Ms. Kim first, two more in Phase 15), one front desk, one billing clerk.
-- Group class: up to 6 students sharing a classroom live (Phase 14).
+- AI characters: three AI teachers (Ms. Kim first, two more in Phase 16), one front desk, one billing clerk.
+- Group class: up to 6 students sharing a classroom live (Phase 15).
 - Real SMS, real payments and real student data are all out for the buildathon.
 
 ## 5. Stack (suggested; the build agent may propose changes, ask Chris first)
@@ -75,7 +75,7 @@ Approach: the teacher is an animated 3D character standing in the classroom, a l
 - `schedule/{id}`, `trialBookings/{id}`, `invoices/{id}` (test mode), `staffLog/{id}` (who did what, for the owner's board)
 - `reports/{studentId_week}`: en, ko, sentAt
 - `presence/{roomId}` for the group class
-- Added in Phases 7 to 16: `classes/{id}` (level, teacher, current unit), `units/{id}` (target phrases, grammar point, practice prompts), `skills/{studentId}` (each grammar point or phrase: new, practising, mastered), `teacherNotes/{id}`, `missions/{id}`, `safetyLog/{id}`, `usage/{academyId_month}`
+- Added in Phases 7 to 17: `classes/{id}` (level, teacher, current unit), `units/{id}` (target phrases, grammar point, practice prompts), `skills/{studentId}` (each grammar point or phrase: new, practising, mastered), `teacherNotes/{id}`, `missions/{id}`, `safetyLog/{id}`, `usage/{academyId_month}`
 - Security rules: users see only their academy; parents see only their own children.
 
 ## 10. Demo data
@@ -83,6 +83,8 @@ Seed one academy ("Sunshine English Academy") with 20 made-up students, made-up 
 
 ## 11. Build phases
 Build in this order. Each phase ends with a done check. **Don't start the next phase until its done check passes.** Before committing a phase, re-run every earlier done check: nothing that worked may break. At the end of each phase, show Chris the result, commit and stop. If a phase runs more than half a day late, stop and ask Chris what to cut. A feature that needs a new AI model waits for Chris to pick it.
+
+**Testing and bugs:** each done check is automated in a real browser, and all earlier checks re-run before every commit. Chris tests the judge path in section 13 for about 15 minutes each day and writes bugs in BUGS.md; open bugs are fixed before the next phase starts. **Feature freeze: Fri Dec 18 at 6 PM Nampa time.** After it, only bug fixes, the video and submitting; any unfinished phase is hidden, not shipped half-working.
 
 **Done (Mon Dec 14):** the first plan's Phases 1 to 5: foundation, the teacher talks, the teacher remembers, office and owner, performance pass. Still open: deploy, seeding the real project, and Chris's own voice check in Chrome.
 
@@ -120,28 +122,35 @@ Build in this order. Each phase ends with a done check. **Don't start the next p
 - *Done check:* after three lessons with improving accuracy on one grammar point, it moves to mastered and the parent chart shows it.
 
 **Phase 13: Practice habits (Thu)**
-- Daily 5-minute missions built from each student's weak points, streaks, badges, and cosmetic items for the avatar on campus. A class board of practice minutes that the academy can turn off.
+- Daily 5-minute missions built from each student's weak points, streaks, badges, and cosmetic items for the avatar on campus. A class board of practice minutes that the academy can turn off. An optional daily practice limit in academy settings, off by default.
 - *Done check:* finishing a mission updates the streak, badge and parent view the same day.
 
-**Phase 14: Group class (Thu)**
+**Phase 14: Look and feel (Thu)**
+- Lighting: soft shadows, warm light, a sky, and light post-processing that stays fast on a laptop and an iPad.
+- Small reactions: a sparkle when Ms. Kim praises a sentence, a bounce on the avatar, doors that open, a celebration on the scorecard.
+- Sound: footsteps, a classroom bell, a chime for a correct answer, soft room sounds; one mute button. Free CC0 sounds only, listed in CREDITS.md.
+- Smooth camera moves into and out of the lesson.
+- *Done check:* the whole judge path (section 13) has sound and reactions and still runs smoothly in a normal laptop browser.
+
+**Phase 15: Group class (Thu)**
 - Up to 6 students share the classroom live. Ms. Kim runs turn-taking, pair practice and a group score; memory stays per student.
 - *Done check:* three browser sessions take one group lesson, and each student's memory is updated with their own turns.
 
-**Phase 15: More teachers and tablets (Fri)**
+**Phase 16: More teachers and tablets (Fri)**
 - Two more AI teachers, each with their own name, look, voice and style: one for young kids (phonics, slow and playful) and one for teens (debate and opinions). Each class picks its teacher.
 - Touch controls, so the campus and lessons work in an iPad or phone browser.
 - *Done check:* a full lesson works on an iPad-sized touch screen; each teacher keeps the same name, look and voice every lesson.
 
-**Phase 16: Ready to sell (Fri)**
+**Phase 17: Ready to sell (Fri)**
 - Landing page in English and Korean, pricing page (per student per month), usage metering per academy (lesson minutes and an AI cost estimate) on the owner's board.
 - *Done check:* the owner's board shows this month's lesson minutes and cost estimate, matching the lessons actually run.
 
-**Phase 17: Demo video and submit (Sat to Sun)**
+**Phase 18: Demo video and submit (Sat to Sun)**
 - Sat: record clips and edit the demo video (section 12). Sun: buffer, final fixes, final deploy; submit before 12:59 AM Mon Nampa time.
 
-**Stretch, only if Phases 6 to 16 are done:** pronunciation feedback (needs a speech model Chris picks), textbook photo import (needs a vision model Chris picks), weekly lesson-plan suggestions for the human teacher.
+**Stretch, only if Phases 6 to 17 are done:** pronunciation feedback (needs a speech model Chris picks), textbook photo import (needs a vision model Chris picks), weekly lesson-plan suggestions for the human teacher.
 
-**If time runs short, cut in this order:** 1. Phase 15, 2. Phase 14, 3. Phase 13, 4. Phase 16 except the pricing page, 5. Phase 12 charts (keep the skill map). Never cut Phases 6 to 11.
+**If time runs short, cut in this order:** 1. Phase 16, 2. Phase 15, 3. Phase 13, 4. Phase 17 except the pricing page, 5. Phase 12 charts (keep the skill map). Never cut Phases 6 to 11.
 
 Event dates (Nampa time): showcase and submissions open Fri Dec 18 at 10 AM. Daily Ultra-fast challenges (Dec 15 to 19) post at 10 AM; the public post is Chris's to make.
 

@@ -42,3 +42,11 @@ Times are Nampa time (MST).
 - Started: 2026-12-14 20:52 MST
 - 2026-12-14: Performance pass: the 3D world is lazy-loaded after login (landing page 238 KB gzipped instead of the whole 1.7 MB bundle), 3D code prefetched while the landing page shows, pixel ratio capped at 1.5. Office and owner's room furnished (Kenney CC0). README rewritten with a demo tour and every check.
 - Not done yet, needs Chris: deploy to Firebase Hosting (Blaze plan for Cloud Functions), seeding the real project, recording demo clips, a manual mic/voice check in Chrome.
+
+## Phase 6: Go live early
+- Started: 2026-12-14 21:34 MST
+- 2026-12-14: Created Firebase project academy-world-subbins, linked billing (Blaze) after Chris chose four projects to unlink (billing account was at its 15-project limit), enabled APIs.
+- 2026-12-14: Ms. Kim fixes from Chris's first look: her head spun because nod offsets piled up on a bone the idle clip doesn't animate; Nexus now resets every bone to its rest pose each frame. New clearly female look (Kenney female-f) with dark hair, made by repainting her own copy of the palette texture after reading which texels the hair uses.
+- 2026-12-14: Voice: Amazon Polly (generative voice "Ruth", Chris's choice). The teacher function sends each sentence to Polly as soon as it's parsed and streams the audio back in order; the mouth follows the audio's loudness. Inference: OpenScale for front desk, memory and reports; Ms. Kim on Fireworks after Nexus measured first spoken word 0.87-1.45 s on Fireworks vs 1.46-2.41 s on OpenScale (Chris chose).
+- 2026-12-14: Live: https://academy-world-subbins.web.app. Keys moved into Secret Manager straight from the local secret file (never printed), $25/month budget alert, guarded live seed using Chris's gcloud login. Live run found one empty report (19/20); Nexus added a retry and it passed 20/20.
+- Phase 6 automated part passed 21:58 MST on the live link: section 13 judge path (one-click login, lesson with voice ~1.35 s and recall, front desk, billing, owner's board, 20 reports EN+KO). Waiting on Chris's own voice lesson in Chrome to close the done check.

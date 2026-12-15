@@ -7,7 +7,8 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
-const URL = process.env.APP_URL ?? 'http://localhost:5173'
+const URL = (process.env.APP_URL ?? 'http://localhost:5173') + '/?e2e=1'
+const LIVE = !URL.includes('localhost')
 const OUT = process.argv[2] ?? 'screenshots'
 mkdirSync(OUT, { recursive: true })
 const CHILD = 'Leo'
@@ -92,14 +93,22 @@ try {
   const done = await until(owner, async () => (await text(owner, '[data-testid=board-result]')).includes('20/20'), 90000)
   const reportMs = Date.now() - t0
   check(done, `one click writes all 20 reports (${(reportMs / 1000).toFixed(1)} s): ${(await text(owner, '[data-testid=board-result]')).trim()}`)
-  if (!getApps().length) initializeApp({ projectId: 'demo-academy-world' })
-  const reps = await getFirestore().collection('reports').where('academyId', '==', 'sunshine').get()
-  const latestWeek = reps.docs.map((d) => d.get('week') as string).sort().pop()
-  const thisWeek = reps.docs.filter((d) => d.get('week') === latestWeek)
-  const bothLangs = thisWeek.filter((d) => (d.get('en') as string)?.length > 40 && /[가-힣]/.test(d.get('ko') as string))
-  check(thisWeek.length === 20 && bothLangs.length === 20, `database: ${bothLangs.length}/20 reports have English and Korean (${latestWeek})`)
+  if (!LIVE) {
+    // Local run: check every report in the emulator database.
+    if (!getApps().length) initializeApp({ projectId: 'demo-academy-world' })
+    const reps = await getFirestore().collection('reports').where('academyId', '==', 'sunshine').get()
+    const latestWeek = reps.docs.map((d) => d.get('week') as string).sort().pop()
+    const thisWeek = reps.docs.filter((d) => d.get('week') === latestWeek)
+    const bothLangs = thisWeek.filter((d) => (d.get('en') as string)?.length > 40 && /[가-힣]/.test(d.get('ko') as string))
+    check(thisWeek.length === 20 && bothLangs.length === 20, `database: ${bothLangs.length}/20 reports have English and Korean (${latestWeek})`)
+  } else {
+    // Live run: the owner's board counts this week's reports from the live database.
+    check((await text(owner, '[data-testid=reports-count]')).startsWith('20/20'), `owner's board: ${(await text(owner, '[data-testid=reports-count]')).trim()}`)
+  }
   await owner.locator('[data-testid=owner-board] button', { hasText: 'Mina Park' }).first().click()
   await owner.waitForTimeout(500)
+  const shownReport = await text(owner, '[data-testid=owner-board]')
+  check((shownReport.match(/[가-힣]/g)?.length ?? 0) >= 20 && /Ms\. Kim \(AI teacher\)/i.test(shownReport), 'a report shows in English and Korean, signed by the AI teacher')
   await owner.screenshot({ path: `${OUT}/p4-5-reports.png` })
 
   // The parent sees their child's report

@@ -68,9 +68,9 @@ export function Player({ target, onRoomChange, closeup }: { target: Vec2 | null;
     if (closeup) path.current = []
   }, [closeup])
 
-  // Dev-only hook for the automated browser checks. Not in production builds.
+  // Read-only hook for the automated browser checks: always in dev, and in production only with ?e2e in the URL.
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!import.meta.env.DEV && !location.search.includes('e2e')) return
     ;(window as unknown as { __academy: unknown }).__academy = {
       pos: () => [...pos.current],
       room: () => roomAt(pos.current[0], pos.current[1]),

@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs'
 import { chromium, type Page } from 'playwright-core'
 
-const URL = process.env.APP_URL ?? 'http://localhost:5173'
+const URL = (process.env.APP_URL ?? 'http://localhost:5173') + '/?e2e=1'
 const OUT = process.argv[2] ?? 'screenshots'
 mkdirSync(OUT, { recursive: true })
 // Lesson 1 is about things that are NOT in the seeded memory, so a recall can only come from lesson 1.

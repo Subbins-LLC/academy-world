@@ -60,30 +60,35 @@ Lesson summaries: ${ls.slice(-4).map((l) => clip(l.summary, 200)).join(' | ') ||
 Recurring mistakes: ${(m.mistakes ?? []).slice(0, 3).join('; ')}
 Interests: ${(m.interests ?? []).join(', ')}
 Next goal: ${m.nextGoal ?? ''}`
-    try {
-      const r = await chat(
-        'REPORT_MODEL',
-        [
-          { role: 'system', content: "You are Ms. Kim, the AI teacher at Sunshine English Academy, writing a short weekly progress note to a child's parent. Warm, specific, honest, no jargon. 3 to 4 sentences: one thing that went well (with a concrete example), one thing to keep practising, and one tip for home. If the child had few or no lessons, gently say so and encourage them. Sign as \"Ms. Kim (AI teacher)\". Reply with JSON only." },
-          { role: 'user', content: `${facts}\n\nReturn {"en": "the note in English", "ko": "the same note in natural, polite Korean (존댓말), signed \\"김 선생님 (AI 선생님)\\""}` },
-        ],
-        { maxTokens: 700, temperature: 0.4, json: true },
-      )
-      const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
-      const en = clip(j.en, 1200)
-      const ko = clip(j.ko, 1200)
-      if (!en || !ko) throw new Error('empty report')
-      await db.doc(`reports/${s.id}_${week}`).set({
-        academyId, studentId: s.id, parentIds: st.parentIds ?? [], studentName: st.name, week,
-        en, ko, lessons: ls.length, minutes, writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true,
-        createdAt: Timestamp.now(), sentAt: null,
-      })
-      return true
-    } catch (e) {
-      failed++
-      console.error(`report failed for ${s.id}: ${(e as Error).message}`)
-      return false
+    // Up to two tries: one flaky model reply (cut off, or JSON under other keys) shouldn't leave a family without a report.
+    let lastError = ''
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const r = await chat(
+          'REPORT_MODEL',
+          [
+            { role: 'system', content: "You are Ms. Kim, the AI teacher at Sunshine English Academy, writing a short weekly progress note to a child's parent. Warm, specific, honest, no jargon. 3 to 4 sentences: one thing that went well (with a concrete example), one thing to keep practising, and one tip for home. If the child had few or no lessons, gently say so and encourage them. Sign as \"Ms. Kim (AI teacher)\". Reply with JSON only." },
+            { role: 'user', content: `${facts}\n\nReturn {"en": "the note in English", "ko": "the same note in natural, polite Korean (존댓말), signed \\"김 선생님 (AI 선생님)\\""}` },
+          ],
+          { maxTokens: attempt === 1 ? 800 : 1200, temperature: 0.4, json: true },
+        )
+        const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
+        const en = clip(j.en ?? j.english ?? j.EN, 1200)
+        const ko = clip(j.ko ?? j.korean ?? j.KO, 1200)
+        if (!en || !/[\uac00-\ud7a3]/.test(ko)) throw new Error('empty report')
+        await db.doc(`reports/${s.id}_${week}`).set({
+          academyId, studentId: s.id, parentIds: st.parentIds ?? [], studentName: st.name, week,
+          en, ko, lessons: ls.length, minutes, writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true,
+          createdAt: Timestamp.now(), sentAt: null,
+        })
+        return true
+      } catch (e) {
+        lastError = (e as Error).message
+      }
     }
+    failed++
+    console.error(`report failed for ${s.id} after 2 tries: ${lastError}`)
+    return false
   })
   const written = results.filter(Boolean).length
   await logStaff(academyId, 'teacher', `Wrote ${written} parent reports for ${week} in English and Korean${failed ? ` (${failed} failed)` : ''}`)
