@@ -35,11 +35,12 @@ try {
   await page.goto(URL)
   await page.getByRole('button', { name: 'Demo Student' }).click()
   await page.locator('[data-testid=room]').waitFor({ timeout: 15000 })
-  await page.waitForTimeout(1500)
+  await page.waitForFunction(() => (window as unknown as { __academy?: unknown }).__academy, null, { timeout: 40000 })
+  await page.waitForTimeout(500)
 
   // Walk north into the classroom and up to the teacher's desk
   await page.keyboard.down('w')
-  await until(page, async () => (await page.locator('[data-testid=start-lesson]').count()) > 0, 10000)
+  await until(page, async () => (await page.locator('[data-testid=start-lesson]').count()) > 0, 40000)
   await page.waitForTimeout(500)
   await page.keyboard.up('w')
   await page.waitForTimeout(1200)

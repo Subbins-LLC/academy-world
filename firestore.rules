@@ -58,6 +58,18 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Classes and their weekly units: everyone in the academy can read them (the lesson uses them);
+    // staff create, edit and publish them. Draft units are staff-only.
+    match /classes/{id} {
+      allow read: if inAcademy(resource.data.academyId);
+      allow write: if staffCanWrite();
+    }
+    match /units/{id} {
+      allow read: if isStaff(resource.data.academyId)
+        || (inAcademy(resource.data.academyId) && resource.data.status == 'published');
+      allow write: if staffCanWrite();
+    }
+
     // Class times are for everyone in the academy; a child's moved/cancelled/make-up entries only for their family and staff;
     // trial entries only for staff and the parent who booked.
     match /schedule/{id} {

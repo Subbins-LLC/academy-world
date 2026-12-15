@@ -46,6 +46,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  // Test-only: ?e2e=1&as=<demo email> signs in as that seeded demo account (all demo accounts share the public demo password).
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    const as = q.get('as')
+    if (q.has('e2e') && as && as.endsWith('@sunshine.demo')) void signInWithEmailAndPassword(auth, as, DEMO_PASSWORD)
+  }, [])
+
   const enterAsDemo = async (r: DemoRole) => {
     await signInWithEmailAndPassword(auth, DEMO_ACCOUNTS[r].email, DEMO_PASSWORD)
   }

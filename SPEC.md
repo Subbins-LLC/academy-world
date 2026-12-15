@@ -22,7 +22,7 @@ One-line pitch: "A whole academy run by AI staff who remember every student, and
 
 ## 4. Scope
 - One campus, four rooms: courtyard, classroom, front office, owner's room.
-- Low-poly only. Ready-made free models with a CC0 license (for example Kenney or Quaternius packs). Check each license and list it in CREDITS.md. Download only from kenney.nl or quaternius.com and record each file's source page. If a model isn't working in the scene within 30 minutes, stop and ask Chris to pick and download one. No custom modeling. Animation: idle and walk for everyone, plus the teacher's talking animations (section 7b).
+- Stylized 3D, higher detail allowed (changed Dec 14 by Chris: no longer low-poly only). Use free CC0 models (for example Kenney or Quaternius packs) and/or custom models made for this project (for example in Blender, by hand or by script). Check each downloaded model's license and list it in CREDITS.md; downloads only from kenney.nl or quaternius.com, with each file's source page recorded. Custom models are listed in CREDITS.md as made for this project, with the tool used. If a model isn't working in the scene within 30 minutes, stop and ask Chris. Keep it fast on a normal laptop and an iPad. Animation: idle and walk for everyone, plus the teacher's talking animations (section 7b).
 - Simple movement: click to move (or WASD), third-person follow camera, no physics beyond walls.
 - AI characters: three AI teachers (Ms. Kim first, two more in Phase 16), one front desk, one billing clerk.
 - Group class: up to 6 students sharing a classroom live (Phase 15).
@@ -53,7 +53,7 @@ The build agent runs on Nexus Auto. The app's own models are env vars, and the a
 Approach: the teacher is an animated 3D character standing in the classroom, a little more detailed than the rest of the low-poly world but in the same style. When a lesson starts, the camera moves in to a close-up of the teacher, like a video call in the room. It all runs in the browser: no video or avatar service, no per-minute cost, no account to sign up for.
 - **Close-up:** the teacher faces the student, with the transcript and corrections board beside them. The teacher answers within about a second or two.
 - **Animation:** idle breathing, blinking, a mouth that moves with the teacher's speech, nods while the student talks, a smile when the student gets it right, and a few simple gestures (wave hello, point at the board). Use the model's own animations or simple ones made in code; no other custom animation work.
-- **Model:** a free CC0 character model (for example Kenney or Quaternius), listed in CREDITS.md. If it has no mouth shapes, move the jaw or a simple mouth in time with the speech.
+- **Model:** a free CC0 character model (for example Kenney or Quaternius) or a custom model made for this project (for example in Blender), listed in CREDITS.md. Friendly and natural-looking, never scary. If it has no mouth shapes, add them (custom modeling is allowed) or move the jaw in time with the speech.
 - Build the teacher against one small interface (`speak(text|audio)`, `setMood()`), so a better model or voice can plug in later.
 - **Look and voice:** each teacher gets a name, a look and a voice that stay the same every lesson. Never base the look on a real person.
 - **Always labeled as AI:** an "AI teacher" badge on the character and in the close-up, a one-line spoken intro on the first lesson ("I'm Ms. Kim, an AI teacher"), and the same label in parent reports and on the pricing page.

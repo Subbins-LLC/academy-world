@@ -35,11 +35,15 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
   const week = kstWeekId(now)
   const since = Timestamp.fromMillis(kstWeekStart(now) - 7 * KST.DAY) // this week and last week
 
-  const [students, memories, lessons] = await Promise.all([
+  const [students, memories, lessons, classes, units] = await Promise.all([
     db.collection('students').where('academyId', '==', academyId).get(),
     db.collection('memory').where('academyId', '==', academyId).get(),
     db.collection('lessons').where('academyId', '==', academyId).where('date', '>=', since).get(),
+    db.collection('classes').where('academyId', '==', academyId).get(),
+    db.collection('units').where('academyId', '==', academyId).get(),
   ])
+  const unitById = new Map(units.docs.map((u) => [u.id, u.data()]))
+  const unitOfClass = new Map(classes.docs.map((c) => [c.id, unitById.get(c.get('currentUnitId') as string)]))
   const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))
   const lessonsBy = new Map<string, FirebaseFirestore.DocumentData[]>()
   for (const l of lessons.docs) {
@@ -59,7 +63,11 @@ Lessons in the last two weeks: ${ls.length} (${minutes} minutes of speaking prac
 Lesson summaries: ${ls.slice(-4).map((l) => clip(l.summary, 200)).join(' | ') || 'none'}
 Recurring mistakes: ${(m.mistakes ?? []).slice(0, 3).join('; ')}
 Interests: ${(m.interests ?? []).join(', ')}
-Next goal: ${m.nextGoal ?? ''}`
+Next goal: ${m.nextGoal ?? ''}
+${(() => {
+  const u = unitOfClass.get(st.classId)
+  return u ? `This week's class unit: "${u.title}" (grammar: ${u.grammarPoint?.name}; phrases: ${(u.targetPhrases ?? []).join(', ')}). Mention the unit in the note.` : ''
+})()}`
     // Up to two tries: one flaky model reply (cut off, or JSON under other keys) shouldn't leave a family without a report.
     let lastError = ''
     for (let attempt = 1; attempt <= 2; attempt++) {

@@ -10,7 +10,7 @@ const auth = getAuth(app)
 connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
 const fns = getFunctions(app, 'us-central1')
 connectFunctionsEmulator(fns, '127.0.0.1', 5001)
-await signInWithEmailAndPassword(auth, DEMO_ACCOUNTS.student.email, DEMO_PASSWORD)
+await signInWithEmailAndPassword(auth, process.env.STUDENT ?? DEMO_ACCOUNTS.student.email, DEMO_PASSWORD)
 
 const turn = httpsCallable(fns, 'teacherTurn')
 const replies = process.argv.slice(2)

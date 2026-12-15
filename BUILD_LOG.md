@@ -52,3 +52,11 @@ Times are Nampa time (MST).
 - Phase 6 automated part passed 21:58 MST on the live link: section 13 judge path (one-click login, lesson with voice ~1.35 s and recall, front desk, billing, owner's board, 20 reports EN+KO). Waiting on Chris's own voice lesson in Chrome to close the done check.
 - 2026-12-14: Voice upgrade: Nexus generated the same Ms. Kim lines in 20 voices (Polly generative and long-form, Google Chirp 3 HD, Gemini TTS) with timings; chose Google Chirp 3 HD "Sulafat" (warm, ~0.35 s). Gemini TTS was most expressive but 1.8-2.5 s per line, too slow live. Comparison page: voice-samples/index.html. Fireworks has no text-to-speech model.
 - Phase 6 done check passed 22:10 MST: section 13 judge path on the live link, and Chris had a voice lesson in Chrome ("It seems to work").
+
+## Phase 7: This week's unit
+- Started: 2026-12-14 22:10 MST
+- Done check passed: 2026-12-14 22:30 MST (two Eagles students practised "Last weekend" with their own weak points: Mina since/for, Grace make/do; a pasted word list became a unit in 1.9 s; Mina's next lesson used it; reports mention the unit)
+
+- 2026-12-14: Seed now has three classes at different levels (Eagles/Elementary, Dolphins/Beginner, Pandas/Pre-intermediate) with four made-up weekly units each, a made-up human teacher (Ms. Jo), and a login for every student. Rules: classes and published units readable in the academy, drafts staff-only, writes staff-only (15 rules tests).
+- 2026-12-14: Ms. Kim's lesson plan now mixes the class unit (warm-up from the unit's prompts, grammar practice, one target phrase) with the student's own weak point; lessons record the unit; memory notes and parent reports mention it. Units panel for owner/teacher: pick this week's unit, edit, and "Draft with AI" from a pasted word list or textbook page.
+- 2026-12-14: SPEC section 4 changed at Chris's request: custom modeling (e.g. Blender) and higher-detail models allowed.

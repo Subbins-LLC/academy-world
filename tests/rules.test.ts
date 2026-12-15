@@ -40,6 +40,10 @@ beforeAll(async () => {
     await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
     await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
     await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a', type: 'class' })
+    await setDoc(doc(db, 'classes', 'eagles'), { academyId: A, name: 'Eagles', currentUnitId: 'eagles-u2' })
+    await setDoc(doc(db, 'units', 'eagles-u2'), { academyId: A, classId: 'eagles', status: 'published', title: 'Last weekend' })
+    await setDoc(doc(db, 'units', 'eagles-draft'), { academyId: A, classId: 'eagles', status: 'draft', title: 'Draft' })
+    await setDoc(doc(db, 'units', 'other-u1'), { academyId: B, classId: 'x', status: 'published', title: 'Other' })
     await setDoc(doc(db, 'schedule', 'moved-s03'), { academyId: A, type: 'moved', studentId: 's03', parentIds: ['parent2'] })
     await setDoc(doc(db, 'schedule', 'moved-s01'), { academyId: A, type: 'moved', studentId: 's01', parentIds: ['parent1'] })
     await setDoc(doc(db, 'schedule', 'trial-x'), { academyId: A, type: 'trial', parentUid: 'parent2' })
@@ -103,6 +107,23 @@ describe('schedule changes, trials and reports stay within the family', () => {
     await assertSucceeds(getDoc(doc(as('parent2'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'reports/s03_2026-W51')))
+  })
+})
+
+describe('classes and weekly units', () => {
+  it('students and parents read classes and published units; drafts are staff-only', async () => {
+    await assertSucceeds(getDoc(doc(as('student1'), 'classes/eagles')))
+    await assertSucceeds(getDoc(doc(as('student1'), 'units/eagles-u2')))
+    await assertFails(getDoc(doc(as('student1'), 'units/eagles-draft')))
+    await assertSucceeds(getDoc(doc(as('teacher'), 'units/eagles-draft')))
+    await assertFails(getDoc(doc(as('parent1'), 'units/other-u1')))
+  })
+  it('only staff can pick the current unit or edit units', async () => {
+    await assertSucceeds(updateDoc(doc(as('teacher'), 'classes/eagles'), { currentUnitId: 'eagles-draft' }))
+    await assertSucceeds(updateDoc(doc(as('owner'), 'units/eagles-u2'), { title: 'Last weekend!' }))
+    await assertFails(updateDoc(doc(as('student1'), 'classes/eagles'), { currentUnitId: 'x' }))
+    await assertFails(updateDoc(doc(as('parent1'), 'units/eagles-u2'), { title: 'x' }))
+    await assertFails(updateDoc(doc(as('otherOwner'), 'units/eagles-u2'), { title: 'x' }))
   })
 })
 

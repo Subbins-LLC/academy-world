@@ -1,0 +1,177 @@
+import { collection, doc, onSnapshot, query, updateDoc, where, type DocumentData } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+import { useEffect, useMemo, useState } from 'react'
+import { db, functions } from '../lib/firebase'
+import { useT } from '../lib/i18n'
+import { useSession } from '../lib/session'
+
+type Doc = DocumentData & { id: string }
+interface UnitForm { title: string; grammarName: string; explanation: string; examples: string; phrases: string; vocabulary: string; prompts: string }
+
+const draftUnitFn = httpsCallable<{ classId: string; sourceText: string }, { unitId: string; ms: number }>(functions, 'draftUnit', { timeout: 90000 })
+
+const toForm = (u: Doc): UnitForm => ({
+  title: u.title ?? '',
+  grammarName: u.grammarPoint?.name ?? '',
+  explanation: u.grammarPoint?.explanation ?? '',
+  examples: (u.grammarPoint?.examples ?? []).join('\n'),
+  phrases: (u.targetPhrases ?? []).join('\n'),
+  vocabulary: (u.vocabulary ?? []).join(', '),
+  prompts: (u.practicePrompts ?? []).join('\n'),
+})
+const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
+
+/** Weekly units (SPEC Phase 7): pick this week's unit per class, edit units, draft one from pasted text with AI. */
+export function UnitsPanel({ onClose }: { onClose: () => void }) {
+  const { t } = useT()
+  const { profile } = useSession()
+  const a = profile?.academyId ?? ''
+  const [classes, setClasses] = useState<Doc[]>([])
+  const [units, setUnits] = useState<Doc[]>([])
+  const [classId, setClassId] = useState<string | null>(null)
+  const [unitId, setUnitId] = useState<string | null>(null)
+  const [form, setForm] = useState<UnitForm | null>(null)
+  const [source, setSource] = useState('')
+  const [busy, setBusy] = useState<'draft' | 'save' | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!a) return
+    const u1 = onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => {
+      const list: Doc[] = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Doc).sort((x, y) => String(x.name).localeCompare(String(y.name)))
+      setClasses(list)
+      setClassId((cur) => cur ?? list[0]?.id ?? null)
+    })
+    const u2 = onSnapshot(query(collection(db, 'units'), where('academyId', '==', a)), (s) => setUnits(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
+    return () => (u1(), u2())
+  }, [a])
+
+  const cls = classes.find((c) => c.id === classId)
+  const classUnits = useMemo(() => units.filter((u) => u.classId === classId).sort((x, y) => (x.week ?? 0) - (y.week ?? 0)), [units, classId])
+  const unit = units.find((u) => u.id === unitId)
+
+  const open = (u: Doc) => {
+    setUnitId(u.id)
+    setForm(toForm(u))
+    setMsg(null)
+  }
+
+  const save = async (patch: Record<string, unknown> = {}) => {
+    if (!unit || !form) return
+    setBusy('save')
+    try {
+      await updateDoc(doc(db, 'units', unit.id), {
+        title: form.title.trim(),
+        grammarPoint: { name: form.grammarName.trim(), explanation: form.explanation.trim(), examples: lines(form.examples) },
+        targetPhrases: lines(form.phrases),
+        vocabulary: form.vocabulary.split(',').map((x) => x.trim()).filter(Boolean),
+        practicePrompts: lines(form.prompts),
+        ...patch,
+      })
+      setMsg(t('saved'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const makeCurrent = async () => {
+    if (!unit || !cls) return
+    if (unit.status !== 'published') await save({ status: 'published' })
+    await updateDoc(doc(db, 'classes', cls.id), { currentUnitId: unit.id })
+    setMsg(t('nowCurrent'))
+  }
+
+  const draft = async () => {
+    if (!classId || !source.trim()) return
+    setBusy('draft')
+    setMsg(null)
+    const t0 = performance.now()
+    try {
+      const r = (await draftUnitFn({ classId, sourceText: source })).data
+      setSource('')
+      setUnitId(r.unitId)
+      setForm(null)
+      setMsg(`${t('drafted')} ${((performance.now() - t0) / 1000).toFixed(1)}s. ${t('reviewThenPublish')}`)
+    } catch (e) {
+      console.error(e)
+      setMsg((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // When a new draft arrives through the listener, open it in the editor.
+  useEffect(() => {
+    if (unitId && !form && unit) setForm(toForm(unit))
+  }, [unitId, form, unit])
+
+  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-indigo-400'
+  return (
+    <div data-testid="units-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
+      <div className="flex items-center justify-between border-b bg-white px-4 py-3">
+        <div className="text-xl font-extrabold">📚 {t('weeklyUnits')}</div>
+        <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+      </div>
+      <div className="flex gap-2 border-b bg-white px-4 py-2">
+        {classes.map((c) => (
+          <button key={c.id} data-testid={`class-tab-${c.id}`} onClick={() => (setClassId(c.id), setUnitId(null), setForm(null))}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${c.id === classId ? 'bg-indigo-600 text-white' : 'bg-slate-100'}`}>
+            {c.name} <span className="font-normal opacity-75">· {c.level}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-4 md:grid-cols-[280px_1fr]">
+        <div className="space-y-3">
+          <div className="rounded-xl bg-white p-3 shadow-sm">
+            <div className="mb-2 text-sm font-bold">{t('units')}</div>
+            {classUnits.map((u) => (
+              <button key={u.id} data-testid="unit-row" onClick={() => open(u)}
+                className={`mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm ${u.id === unitId ? 'bg-indigo-50 ring-1 ring-indigo-300' : 'hover:bg-slate-50'}`}>
+                <span><span className="text-slate-400">W{u.week}</span> {u.title}</span>
+                <span className="flex gap-1">
+                  {cls?.currentUnitId === u.id && <span className="rounded bg-emerald-500 px-1.5 text-[10px] font-bold text-white">{t('thisWeek')}</span>}
+                  {u.status === 'draft' && <span className="rounded bg-amber-400 px-1.5 text-[10px] font-bold text-white">{t('draft')}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="rounded-xl bg-white p-3 shadow-sm">
+            <div className="mb-1 text-sm font-bold">✨ {t('draftFromText')}</div>
+            <div className="mb-2 text-xs text-slate-500">{t('draftHelp')}</div>
+            <textarea data-testid="unit-source" value={source} onChange={(e) => setSource(e.target.value)} rows={6} placeholder={t('draftPlaceholder')} className={field} />
+            <button data-testid="draft-unit" disabled={busy !== null || !source.trim()} onClick={draft}
+              className="mt-2 w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+              {busy === 'draft' ? t('drafting') : t('draftWithAi')}
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white p-4 shadow-sm">
+          {msg && <div data-testid="units-msg" className="mb-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{msg}</div>}
+          {!unit || !form ? (
+            <div className="text-sm text-slate-400">{t('pickUnit')}</div>
+          ) : (
+            <div data-testid="unit-editor" className="grid gap-2 text-sm">
+              <label className="font-semibold">{t('unitTitle')}<input className={field} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+              <label className="font-semibold">{t('grammarPoint')}<input data-testid="unit-grammar" className={field} value={form.grammarName} onChange={(e) => setForm({ ...form, grammarName: e.target.value })} /></label>
+              <label className="font-semibold">{t('explanation')}<input className={field} value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} /></label>
+              <label className="font-semibold">{t('examples')}<textarea rows={2} className={field} value={form.examples} onChange={(e) => setForm({ ...form, examples: e.target.value })} /></label>
+              <label className="font-semibold">{t('targetPhrases')}<textarea rows={3} className={field} value={form.phrases} onChange={(e) => setForm({ ...form, phrases: e.target.value })} /></label>
+              <label className="font-semibold">{t('vocabulary')}<input data-testid="unit-vocab" className={field} value={form.vocabulary} onChange={(e) => setForm({ ...form, vocabulary: e.target.value })} /></label>
+              <label className="font-semibold">{t('practicePrompts')}<textarea data-testid="unit-prompts" rows={3} className={field} value={form.prompts} onChange={(e) => setForm({ ...form, prompts: e.target.value })} /></label>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <button disabled={busy !== null} onClick={() => void save()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('save')}</button>
+                {unit.status === 'draft' && (
+                  <button data-testid="publish-unit" disabled={busy !== null} onClick={() => void save({ status: 'published' })} className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('publish')}</button>
+                )}
+                {cls?.currentUnitId !== unit.id && (
+                  <button data-testid="make-current" disabled={busy !== null} onClick={() => void makeCurrent()} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('makeThisWeek')}</button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

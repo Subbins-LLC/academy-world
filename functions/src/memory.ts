@@ -104,7 +104,8 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   const corrections = turns.filter((t) => t.fix).map((t) => `"${t.text}" -> "${t.fix!.better}"`)
   const transcript = turns.map((t) => `${t.who === 'teacher' ? 'Teacher' : ctx.firstName}: ${t.text}`).join('\n')
 
-  const notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, transcript, corrections, score)
+  const unitLine = ctx.unit ? `This week's unit: "${ctx.unit.title}" (grammar: ${ctx.unit.grammarPoint.name}).` : ''
+  const notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, `${unitLine}\n${transcript}`, corrections, score)
 
   const db = getFirestore()
   const now = Timestamp.now()
@@ -120,6 +121,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
     tx.set(lessonRef, {
       academyId: who.academyId, studentId: who.studentId, parentIds, date: now, minutes, source: 'live',
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
+      unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
       score, summary: notes.summary, improved: notes.improved, needsWork: notes.needsWork, nextGoal: notes.nextGoal, newPhrase: notes.newPhrase,
       avgReplyMs: lats.length ? Math.round(lats.reduce((a, b) => a + b, 0) / lats.length) : null,
     })

@@ -1,0 +1,70 @@
+// Weekly units (SPEC Phase 7): paste a textbook page or word list and the AI drafts a unit; the teacher edits and publishes it.
+import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { HttpsError, onCall } from 'firebase-functions/v2/https'
+import { chat, LLM_SECRETS } from './llm.js'
+
+const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+const list = (a: unknown, max: number, n = 160) => (Array.isArray(a) ? a.map((x) => clip(x, n)).filter(Boolean).slice(0, max) : [])
+
+export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+  const t0 = Date.now()
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const role = req.auth.token.role as string
+  if (role !== 'owner' && role !== 'teacher-admin') throw new HttpsError('permission-denied', 'Only staff can draft units.')
+  const academyId = req.auth.token.academyId as string
+  const classId = clip(req.data?.classId, 60)
+  const source = String(req.data?.sourceText ?? '').slice(0, 6000).trim()
+  if (source.length < 3) throw new HttpsError('invalid-argument', 'Paste a word list or a textbook page first.')
+
+  const db = getFirestore()
+  const cls = await db.doc(`classes/${classId}`).get()
+  if (!cls.exists || cls.get('academyId') !== academyId) throw new HttpsError('not-found', 'Class not found')
+  const level = (cls.get('level') as string) ?? 'Elementary'
+
+  const r = await chat(
+    'STAFF_MODEL',
+    [
+      { role: 'system', content: 'You are an experienced English teacher at an academy for children aged 7 to 14. You turn source material into a one-week speaking unit. Keep everything short, child-friendly and right for the level. Reply with JSON only.' },
+      {
+        role: 'user',
+        content: `Class level: ${level}
+Source material (a word list or a textbook page):
+"""
+${source}
+"""
+
+Return JSON with exactly these keys:
+{"title": "short unit title (2 to 4 words)",
+ "grammarPoint": {"name": "the one grammar point", "explanation": "one simple sentence", "examples": ["example 1", "example 2"]},
+ "targetPhrases": ["3 useful phrases from or for this material"],
+ "vocabulary": ["5 to 8 words from the material"],
+ "practicePrompts": ["3 questions a teacher can ask so the child speaks using the grammar point and words"]}`,
+      },
+    ],
+    { maxTokens: 600, temperature: 0.4, json: true },
+  )
+  let j: Record<string, unknown>
+  try {
+    j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
+  } catch {
+    throw new HttpsError('internal', 'The draft came back unreadable. Try again.')
+  }
+  const gp = (j.grammarPoint ?? {}) as Record<string, unknown>
+  const unit = {
+    title: clip(j.title, 60) || 'New unit',
+    grammarPoint: { name: clip(gp.name, 100), explanation: clip(gp.explanation, 240), examples: list(gp.examples, 3) },
+    targetPhrases: list(j.targetPhrases, 5, 80),
+    vocabulary: list(j.vocabulary, 10, 40),
+    practicePrompts: list(j.practicePrompts, 5),
+  }
+  if (!unit.grammarPoint.name || unit.practicePrompts.length === 0) throw new HttpsError('internal', 'The draft was incomplete. Try again.')
+
+  const existing = await db.collection('units').where('academyId', '==', academyId).where('classId', '==', classId).get()
+  const week = Math.max(0, ...existing.docs.map((d) => Number(d.get('week')) || 0)) + 1
+  const ref = db.collection('units').doc()
+  await ref.set({
+    academyId, classId, week, ...unit, status: 'draft', source: 'ai-draft', sourceText: source.slice(0, 2000),
+    createdBy: req.auth.uid, createdAt: Timestamp.now(),
+  })
+  return { unitId: ref.id, unit: { ...unit, week, status: 'draft' }, ms: Date.now() - t0 }
+})

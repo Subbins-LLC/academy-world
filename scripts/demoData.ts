@@ -2,6 +2,7 @@
 // Deterministic (seeded random) so every seed run gives the same academy.
 
 import { KST, kstAt, kstDayStart, kstDow, kstLabel, kstMonthId } from '../functions/src/kst'
+import { CURRICULUM, unitId } from './curriculum'
 
 export const ACADEMY_ID = 'sunshine'
 
@@ -28,7 +29,6 @@ const STUDENT_NAMES = [
 
 const PARENT_FIRST = ['Jiyoung', 'Sunhee', 'Minjung', 'Hyejin', 'Eunji', 'Seojin', 'Youngmi', 'Kyungsoo', 'Dongwoo', 'Sangmin']
 
-const LEVELS = ['Beginner', 'Elementary', 'Pre-intermediate', 'Intermediate'] as const
 
 const MISTAKES = [
   { key: 'since-for', text: "Mixes up 'since' and 'for'", said: 'I live here since three years.', better: 'I have lived here for three years.' },
@@ -55,13 +55,9 @@ const GOALS = [
   'Describe my school and friends',
 ]
 
-// Classes and their lesson days (0 = Sunday)
-const CLASSES = [
-  { id: 'class-a', name: 'Dolphins', days: [1, 4], time: '16:00' },
-  { id: 'class-b', name: 'Eagles', days: [2, 5], time: '16:00' },
-  { id: 'class-c', name: 'Pandas', days: [1, 3], time: '17:30' },
-  { id: 'class-d', name: 'Tigers', days: [2, 4], time: '17:30' },
-]
+// Three classes at different levels (scripts/curriculum.ts). Students are spread round-robin, so the demo student
+// (index 0) is in Eagles (Elementary) with her sister's class next door.
+const CLASSES = CURRICULUM
 
 // History is anchored to the day the seed runs (Korean time): the two weeks before today.
 // Re-seed before a demo and the history is always fresh.
@@ -95,7 +91,7 @@ export function buildDemoData() {
 
   // Staff accounts
   const owner = { uid: 'owner-1', email: 'demo-owner@sunshine.demo', displayName: 'Director Han' }
-  const teacherAdmin = { uid: 'teacher-admin-1', email: 'teacher-admin@sunshine.demo', displayName: 'Head Teacher Jo' }
+  const teacherAdmin = { uid: 'teacher-admin-1', email: 'demo-teacher@sunshine.demo', displayName: 'Ms. Jo' } // the made-up human teacher
   for (const [u, role] of [[owner, 'owner'], [teacherAdmin, 'teacher-admin']] as const) {
     authUsers.push({ ...u, claims: { role, academyId: a } })
     docs.push([`users/${u.uid}`, { displayName: u.displayName, email: u.email, role, academyId: a }])
@@ -120,7 +116,7 @@ export function buildDemoData() {
     const id = `s${String(i + 1).padStart(2, '0')}`
     const cls = CLASSES[i % CLASSES.length]
     const parentIds = [parentUid(familyOf(i))]
-    const level = i === 0 ? 'Elementary' : pick(LEVELS)
+    const level = cls.level
     const age = 8 + Math.floor(rand() * 6)
     // The demo student's main weak point is 'since' vs 'for' (SPEC section 7 example).
     const mistakes = i === 0 ? [MISTAKES[0], MISTAKES[2]] : pickN(MISTAKES, 2)
@@ -129,10 +125,12 @@ export function buildDemoData() {
 
     docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00') }])
 
-    if (i === 0) {
-      const uid = 'student-s01'
-      authUsers.push({ uid, email: 'demo-student@sunshine.demo', displayName: `${first} ${family}`, claims: { role: 'student', academyId: a, studentId: id } })
-      docs.push([`users/${uid}`, { displayName: `${first} ${family}`, email: 'demo-student@sunshine.demo', role: 'student', academyId: a, studentId: id }])
+    // Every student has a login (the demo student uses the one-click button; others are used by tests and the group class).
+    {
+      const uid = `student-${id}`
+      const email = i === 0 ? 'demo-student@sunshine.demo' : `${id}@sunshine.demo`
+      authUsers.push({ uid, email, displayName: `${first} ${family}`, claims: { role: 'student', academyId: a, studentId: id } })
+      docs.push([`users/${uid}`, { displayName: `${first} ${family}`, email, role: 'student', academyId: a, studentId: id }])
     }
 
     // Lesson history: every class day in the two weeks before build week.
@@ -199,6 +197,18 @@ export function buildDemoData() {
     ])
   })
 
+  // Classes and their weekly units; each class has a current unit the lesson uses.
+  for (const c of CLASSES) {
+    docs.push([`classes/${c.id}`, {
+      academyId: a, name: c.name, level: c.level, days: c.days, time: c.time, aiTeacher: 'Ms. Kim',
+      teacherUid: 'teacher-admin-1', teacherName: 'Ms. Jo', currentUnitId: unitId(c.id, c.currentWeek),
+    }])
+    for (const u of c.units) {
+      docs.push([`units/${unitId(c.id, u.week)}`, {
+        academyId: a, classId: c.id, ...u, status: 'published', source: 'curriculum', createdBy: 'teacher-admin-1', createdAt: new Date(HISTORY_START),
+      }])
+    }
+  }
   for (const c of CLASSES) {
     for (const day of c.days) {
       docs.push([`schedule/${c.id}-${day}`, { type: 'class', academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: 'Ms. Kim (AI teacher)' }])

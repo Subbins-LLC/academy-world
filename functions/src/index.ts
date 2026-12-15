@@ -5,6 +5,7 @@
 //   frontDesk      the AI front desk chat: questions, trial bookings, moving/cancelling classes, hand-off to billing
 //   billingRun     the AI billing clerk: next month's invoice drafts (test mode), unpaid flags, reminder drafts
 //   writeReports   one click: every student's weekly parent report in English and Korean
+//   draftUnit      paste a word list or textbook page; the AI drafts a weekly unit for the teacher to edit
 
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
@@ -43,3 +44,4 @@ export { teacherTurn } from './teacher.js'
 export { finishLesson } from './memory.js'
 export { billingRun, frontDesk } from './office.js'
 export { writeReports } from './reports.js'
+export { draftUnit } from './units.js'

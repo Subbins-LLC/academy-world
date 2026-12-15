@@ -9,6 +9,7 @@ import { handoff, useOffice } from '../office/officeBus'
 import { OfficeStaff, STAFF_HEIGHT } from '../office/OfficeStaff'
 import { OwnerBoard } from '../owner/OwnerBoard'
 import { ParentView } from '../parent/ParentView'
+import { UnitsPanel } from '../units/UnitsPanel'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
@@ -19,7 +20,7 @@ import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
 import { Player, playerState } from './Player'
 
 type Spot = 'teacher' | 'desk' | 'ownerBoard' | null
-type Panel = 'desk' | 'owner' | 'parent' | null
+type Panel = 'desk' | 'owner' | 'parent' | 'units' | null
 
 /** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
 function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
@@ -171,6 +172,11 @@ export function Game() {
               📋 {t('ownerBoard')}
             </button>
           )}
+          {(role === 'owner' || role === 'teacher-admin') && (
+            <button data-testid="hud-units" onClick={() => setPanel(panel === 'units' ? null : 'units')} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
+              📚 {t('weeklyUnits')}
+            </button>
+          )}
           {role === 'parent' && (
             <>
               <button data-testid="hud-parent-view" onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
@@ -208,6 +214,7 @@ export function Game() {
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
+      {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && (

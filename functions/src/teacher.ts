@@ -25,6 +25,35 @@ export interface StudentContext {
     nextGoal?: string
     introducedAt?: unknown
   } | null
+  /** This week's unit for the student's class (Phase 7), or null */
+  unit: Unit | null
+}
+
+export interface Unit {
+  id: string
+  title: string
+  className: string
+  grammarPoint: { name: string; explanation: string; examples: string[] }
+  targetPhrases: string[]
+  vocabulary: string[]
+  practicePrompts: string[]
+}
+
+/** The current published unit of a class, or null. */
+export async function loadUnit(classId: string | undefined): Promise<Unit | null> {
+  if (!classId) return null
+  const db = getFirestore()
+  const cls = await db.doc(`classes/${classId}`).get()
+  const unitId = cls.get('currentUnitId') as string | undefined
+  if (!unitId) return null
+  const u = await db.doc(`units/${unitId}`).get()
+  if (!u.exists || u.get('status') !== 'published') return null
+  const d = u.data()!
+  return {
+    id: u.id, title: d.title, className: cls.get('name') ?? classId,
+    grammarPoint: d.grammarPoint ?? { name: '', explanation: '', examples: [] },
+    targetPhrases: d.targetPhrases ?? [], vocabulary: d.vocabulary ?? [], practicePrompts: d.practicePrompts ?? [],
+  }
 }
 
 const cache = new Map<string, { at: number; ctx: StudentContext }>()
@@ -39,6 +68,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
   const ctx: StudentContext = {
     studentId, academyId: d.academyId, name: d.name, firstName: d.firstName ?? d.name.split(' ')[0], age: d.age, level: d.level,
     memory: m.exists ? (m.data() as StudentContext['memory']) : null,
+    unit: await loadUnit(d.classId),
   }
   cache.set(studentId, { at: Date.now(), ctx })
   return ctx
@@ -71,6 +101,18 @@ function memoryBlock(ctx: StudentContext): string {
   return lines.filter(Boolean).join('\n')
 }
 
+function unitBlock(ctx: StudentContext): string {
+  const u = ctx.unit
+  if (!u) return ''
+  return `
+This week's class unit (${u.className} class): "${u.title}"
+- Grammar point: ${u.grammarPoint.name}. ${u.grammarPoint.explanation} Examples: ${u.grammarPoint.examples.join(' / ')}
+- Target phrases: ${u.targetPhrases.join(' | ')}
+- Vocabulary: ${u.vocabulary.join(', ')}
+- Practice prompts: ${u.practicePrompts.join(' | ')}
+The lesson mixes this unit with ${ctx.firstName}'s own recurring mistakes. When ${ctx.firstName} makes a mistake on the unit's grammar point, correct it like any other mistake.`
+}
+
 export function systemPrompt(ctx: StudentContext): string {
   return `You are ${TEACHER.name}, a warm, upbeat AI English teacher at Sunshine English Academy. You are giving a short spoken lesson to ${ctx.firstName}, ${ctx.age ? `age ${ctx.age}, ` : ''}level: ${ctx.level}. You are an AI and say so if asked.
 
@@ -84,6 +126,7 @@ Rules:
 
 What you remember about ${ctx.firstName}:
 ${memoryBlock(ctx)}
+${unitBlock(ctx)}
 
 Answer in exactly this format, three lines, in this order:
 FIX: <the student's last sentence, corrected> || <reason in 3 to 6 words>
@@ -93,23 +136,36 @@ Check the student's sentence carefully before you speak (verb forms, he/she + s,
 HINTS are three short answers ${ctx.firstName} could give to what you just said, at their level. Make one of them contain their typical mistake, so they can practise.`
 }
 
-/** The lesson plan: what the teacher should do at each step (SPEC section 7). */
+/** The lesson plan (SPEC section 7; Phase 7: mixes this week's unit with the student's own weak points). */
 export function stageNote(ctx: StudentContext, turn: number): string {
   const weak = ctx.memory?.mistakes?.[0] ?? 'speaking in full sentences'
   const firstMeeting = !ctx.memory?.introducedAt
+  const u = ctx.unit
+  const prompt = (i: number) => u?.practicePrompts[i % Math.max(1, u.practicePrompts.length)]
   if (turn === 0) {
     const last = ctx.memory?.lastLessons?.[0]?.summary
     return [
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
       firstMeeting ? `This is your first lesson together: include exactly "${TEACHER.intro}"` : '',
       last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
-      `Then ask one easy warm-up question about one of their interests.`,
+      u ? `Say that this week's unit is "${u.title}", then ask this warm-up question in simple words: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
   }
-  if (turn === 1) return `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
-  if (turn <= 3) return `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
-  if (turn === 4) return `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
-  if (turn === 5) return `Praise their use of the new phrase (correct it if needed). Tell them the lesson is finished and say one thing they did well. Say goodbye.`
+  if (turn === 1)
+    return u
+      ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with this question: "${prompt(1)}"`
+      : `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
+  if (turn === 2) return `Respond, then practise ${ctx.firstName}'s own weak point (${weak}): ask a question that makes them use it.`
+  if (turn === 3)
+    return u
+      ? `Respond, then go back to this week's unit: "${prompt(2)}" Encourage them to use ${u.grammarPoint.name}.`
+      : `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
+  if (turn === 4)
+    return u
+      ? `Teach one target phrase from this week's unit ("${u.targetPhrases[0]}") with a short example, and ask them to use it in a sentence.`
+      : `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
+  if (turn === 5)
+    return `Praise their use of the phrase (correct it if needed). Tell them the lesson is finished and say one thing they did well${u ? ` with "${u.title}"` : ''}. Say goodbye.`
   return `The lesson is over. Say a short, warm goodbye.`
 }
 
