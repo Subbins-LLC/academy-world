@@ -1,0 +1,136 @@
+// Campus layout: four rooms, walls with doorways, and simple movement helpers.
+// Pure functions (no React/three) so they can be unit-tested.
+
+export type RoomId = 'courtyard' | 'classroom' | 'office' | 'owner'
+
+export interface Rect {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+export type Vec2 = [number, number] // [x, z]
+
+export const WALL_THICKNESS = 0.3
+export const WALL_HEIGHT = 2.6
+export const AVATAR_RADIUS = 0.4
+export const DOOR_WIDTH = 3
+
+// Courtyard in the middle; classroom north, front office east, owner's room west.
+export const ROOMS: Record<RoomId, { rect: Rect; floor: string }> = {
+  courtyard: { rect: { minX: -10, maxX: 10, minZ: -6, maxZ: 10 }, floor: '#9fd38a' },
+  classroom: { rect: { minX: -6, maxX: 6, minZ: -18, maxZ: -6 }, floor: '#f3d9a4' },
+  office: { rect: { minX: 10, maxX: 20, minZ: -4, maxZ: 6 }, floor: '#c9dcf0' },
+  owner: { rect: { minX: -20, maxX: -10, minZ: -4, maxZ: 6 }, floor: '#e6c9e8' },
+}
+
+export const ROOM_CENTER: Record<RoomId, Vec2> = Object.fromEntries(
+  Object.entries(ROOMS).map(([id, r]) => [id, [(r.rect.minX + r.rect.maxX) / 2, (r.rect.minZ + r.rect.maxZ) / 2]]),
+) as Record<RoomId, Vec2>
+
+// Each indoor room has one door into the courtyard.
+// `outside` is a point just inside the courtyard, `inside` a point just inside the room.
+export const DOORS: Record<Exclude<RoomId, 'courtyard'>, { outside: Vec2; inside: Vec2 }> = {
+  classroom: { outside: [0, -4.8], inside: [0, -7.2] },
+  office: { outside: [8.8, 1], inside: [11.2, 1] },
+  owner: { outside: [-8.8, 1], inside: [-11.2, 1] },
+}
+
+const T = WALL_THICKNESS
+
+/** Wall along x at fixed z, from x1 to x2, with an optional door gap centred at `door`. */
+function wallX(z: number, x1: number, x2: number, door?: number): Rect[] {
+  const full = { minX: x1 - T / 2, maxX: x2 + T / 2, minZ: z - T / 2, maxZ: z + T / 2 }
+  if (door === undefined) return [full]
+  return [
+    { ...full, maxX: door - DOOR_WIDTH / 2 },
+    { ...full, minX: door + DOOR_WIDTH / 2 },
+  ]
+}
+
+/** Wall along z at fixed x, from z1 to z2, with an optional door gap centred at `door`. */
+function wallZ(x: number, z1: number, z2: number, door?: number): Rect[] {
+  const full = { minX: x - T / 2, maxX: x + T / 2, minZ: z1 - T / 2, maxZ: z2 + T / 2 }
+  if (door === undefined) return [full]
+  return [
+    { ...full, maxZ: door - DOOR_WIDTH / 2 },
+    { ...full, minZ: door + DOOR_WIDTH / 2 },
+  ]
+}
+
+export const WALLS: Rect[] = [
+  // Courtyard boundary (shared with the rooms), doorways on three sides
+  ...wallX(-6, -10, 10, 0),
+  ...wallX(10, -10, 10),
+  ...wallZ(10, -6, 10, 1),
+  ...wallZ(-10, -6, 10, 1),
+  // Classroom
+  ...wallZ(-6, -18, -6),
+  ...wallZ(6, -18, -6),
+  ...wallX(-18, -6, 6),
+  // Front office
+  ...wallX(-4, 10, 20),
+  ...wallX(6, 10, 20),
+  ...wallZ(20, -4, 6),
+  // Owner's room
+  ...wallX(-4, -20, -10),
+  ...wallX(6, -20, -10),
+  ...wallZ(-20, -4, 6),
+]
+
+// Solid furniture blocks (also collide). Kept small: this is a blockout.
+export const PROPS: { rect: Rect; height: number; color: string }[] = [
+  { rect: { minX: -3, maxX: 3, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#2f5d50' }, // classroom board
+  { rect: { minX: -1, maxX: 1, minZ: -15, maxZ: -14 }, height: 0.9, color: '#a0703c' }, // teacher's desk
+  { rect: { minX: 14, maxX: 18, minZ: -2.5, maxZ: -1.5 }, height: 1, color: '#7a8fa6' }, // front desk counter
+  { rect: { minX: -16.5, maxX: -13.5, minZ: -2.5, maxZ: -1.5 }, height: 0.9, color: '#6b4c7a' }, // owner's desk
+  { rect: { minX: -19.6, maxX: -19.3, minZ: -2, maxZ: 4 }, height: 2, color: '#333a44' }, // owner's board
+]
+
+export const COLLIDERS: Rect[] = [...WALLS, ...PROPS.map((p) => p.rect)]
+
+const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ
+
+/** Which room a point is in, or null if outside the campus. */
+export function roomAt(x: number, z: number): RoomId | null {
+  for (const id of ['classroom', 'office', 'owner'] as const) {
+    if (inRect(ROOMS[id].rect, x, z)) return id
+  }
+  return inRect(ROOMS.courtyard.rect, x, z) ? 'courtyard' : null
+}
+
+function circleHits(x: number, z: number, r: number, box: Rect): boolean {
+  const cx = Math.max(box.minX, Math.min(x, box.maxX))
+  const cz = Math.max(box.minZ, Math.min(z, box.maxZ))
+  const dx = x - cx
+  const dz = z - cz
+  return dx * dx + dz * dz < r * r
+}
+
+export function collides(x: number, z: number, r = AVATAR_RADIUS): boolean {
+  return COLLIDERS.some((b) => circleHits(x, z, r, b))
+}
+
+/** Move by (dx, dz), sliding along walls: each axis is tried separately. */
+export function moveWithCollision(pos: Vec2, dx: number, dz: number): Vec2 {
+  let [x, z] = pos
+  if (!collides(x + dx, z)) x += dx
+  if (!collides(x, z + dz)) z += dz
+  return [x, z]
+}
+
+/** Waypoints from `from` to `to`, routed through doorways when changing rooms. */
+export function planPath(from: Vec2, to: Vec2): Vec2[] {
+  const a = roomAt(from[0], from[1])
+  const b = roomAt(to[0], to[1])
+  if (!b) return []
+  if (a === b || !a) return [to]
+  const pts: Vec2[] = []
+  if (a !== 'courtyard') pts.push(DOORS[a].inside, DOORS[a].outside)
+  if (b !== 'courtyard') pts.push(DOORS[b].outside, DOORS[b].inside)
+  pts.push(to)
+  return pts
+}
+
+export const SPAWN: Vec2 = [0, 6]
