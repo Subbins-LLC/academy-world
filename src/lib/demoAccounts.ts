@@ -6,6 +6,7 @@ export const DEMO_ACCOUNTS = {
   student: { email: 'demo-student@sunshine.demo', label: 'demoStudent' },
   parent: { email: 'demo-parent@sunshine.demo', label: 'demoParent' },
   owner: { email: 'demo-owner@sunshine.demo', label: 'demoOwner' },
+  teacher: { email: 'demo-teacher@sunshine.demo', label: 'demoTeacher' },
 } as const
 
 export type DemoRole = keyof typeof DEMO_ACCOUNTS

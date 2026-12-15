@@ -1,7 +1,7 @@
 // Campus layout: four rooms, walls with doorways, and simple movement helpers.
 // Pure functions (no React/three) so they can be unit-tested.
 
-export type RoomId = 'courtyard' | 'classroom' | 'office' | 'owner'
+export type RoomId = 'courtyard' | 'classroom' | 'office' | 'owner' | 'teachers'
 
 export interface Rect {
   minX: number
@@ -20,6 +20,7 @@ export const DOOR_WIDTH = 3
 // Courtyard in the middle; classroom north, front office east, owner's room west.
 export const ROOMS: Record<RoomId, { rect: Rect; floor: string }> = {
   courtyard: { rect: { minX: -10, maxX: 10, minZ: -6, maxZ: 10 }, floor: '#9fd38a' },
+  teachers: { rect: { minX: -6, maxX: 6, minZ: 10, maxZ: 18 }, floor: '#d9e7d0' }, // the human teacher's room (Phase 8)
   classroom: { rect: { minX: -6, maxX: 6, minZ: -18, maxZ: -6 }, floor: '#f3d9a4' },
   office: { rect: { minX: 10, maxX: 20, minZ: -4, maxZ: 6 }, floor: '#c9dcf0' },
   owner: { rect: { minX: -20, maxX: -10, minZ: -4, maxZ: 6 }, floor: '#e6c9e8' },
@@ -35,6 +36,7 @@ export const DOORS: Record<Exclude<RoomId, 'courtyard'>, { outside: Vec2; inside
   classroom: { outside: [0, -4.8], inside: [0, -7.2] },
   office: { outside: [8.8, 1], inside: [11.2, 1] },
   owner: { outside: [-8.8, 1], inside: [-11.2, 1] },
+  teachers: { outside: [0, 8.8], inside: [0, 11.2] },
 }
 
 const T = WALL_THICKNESS
@@ -62,7 +64,11 @@ function wallZ(x: number, z1: number, z2: number, door?: number): Rect[] {
 export const WALLS: Rect[] = [
   // Courtyard boundary (shared with the rooms), doorways on three sides
   ...wallX(-6, -10, 10, 0),
-  ...wallX(10, -10, 10),
+  ...wallX(10, -10, 10, 0), // door to the teacher's room
+  // Teacher's room
+  ...wallZ(-6, 10, 18),
+  ...wallZ(6, 10, 18),
+  ...wallX(18, -6, 6),
   ...wallZ(10, -6, 10, 1),
   ...wallZ(-10, -6, 10, 1),
   // Classroom
@@ -129,6 +135,13 @@ export const FURNITURE: Furniture[] = [
   { model: 'coatRackStanding', rect: at(10.9, -3.2, 0.5, 0.5), scale: F, solid: true },
   { model: 'loungeSofa', rect: at(13.2, 5.3, 0.98 * F, 0.41 * F), rotY: Math.PI, scale: F, solid: true },
 
+  // Teacher's room: a desk with a laptop, a bookcase, a plant
+  { model: 'desk', rect: at(-3.2, 16.4, 0.73 * F, 0.56 * F), rotY: Math.PI, scale: F, solid: true },
+  { model: 'laptop', rect: at(-3.2, 16.4, 0.6 * 0.44 * F, 0.55 * 0.44 * F), rotY: Math.PI, scale: F, y: 0.38 * F },
+  { model: 'chairDesk', rect: at(-3.2, 15.2, 0.5 * F, 0.45 * F), rotY: Math.PI, scale: F },
+  { model: 'bookcaseClosedWide', rect: at(3.4, 17.4, 0.8 * F, 0.25 * F), rotY: Math.PI, scale: F, solid: true },
+  { model: 'pottedPlant', rect: at(5.3, 10.8, 0.5, 0.5), scale: F, solid: true },
+
   // Owner's room: corner desk, sofa, bookcase, plant
   { model: 'deskCorner', rect: at(-14.6, -2.6, 0.97 * F, 1.15 * F), rotY: 0, scale: F, solid: true },
   { model: 'computerScreen', rect: at(-14.4, -3.1, 0.39 * F, 0.1 * F), rotY: 0, scale: F, y: 0.38 * F },
@@ -161,7 +174,7 @@ const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && 
 
 /** Which room a point is in, or null if outside the campus. */
 export function roomAt(x: number, z: number): RoomId | null {
-  for (const id of ['classroom', 'office', 'owner'] as const) {
+  for (const id of ['classroom', 'office', 'owner', 'teachers'] as const) {
     if (inRect(ROOMS[id].rect, x, z)) return id
   }
   return inRect(ROOMS.courtyard.rect, x, z) ? 'courtyard' : null

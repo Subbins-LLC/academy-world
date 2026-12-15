@@ -70,6 +70,12 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Notes from the human teacher to Ms. Kim: staff only (Ms. Kim reads them on the server).
+    match /teacherNotes/{id} {
+      allow read: if isStaff(resource.data.academyId);
+      allow write: if staffCanWrite();
+    }
+
     // Class times are for everyone in the academy; a child's moved/cancelled/make-up entries only for their family and staff;
     // trial entries only for staff and the parent who booked.
     match /schedule/{id} {

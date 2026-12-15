@@ -10,6 +10,8 @@ export interface Turn {
   text: string
   fix?: { better: string; why: string }
   ok?: boolean
+  /** the content filter answered this turn (shows as a flagged moment for the human teacher) */
+  flagged?: boolean
 }
 
 export interface Correction {
@@ -71,7 +73,7 @@ export function useLesson<T>(select: (s: LessonState) => T): T {
 }
 
 type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string; audio?: string | null } | { type: 'hints'; items: string[] }
-interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number } }
+interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
 const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes }>(functions, 'finishLesson')
@@ -152,6 +154,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
       }
     }
     const result = await data
+    if (result.filtered && isStudentTurn) markStudent({ flagged: true })
     set({ end: result.end })
     if (result.end && t.idle) finish()
   } catch (e) {
@@ -209,7 +212,7 @@ async function saveLesson() {
   set({ saving: true, saveError: false })
   try {
     const r = await finishLessonFn({
-      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}) })),
+      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.flagged ? { flagged: true } : {}) })),
       score: state.score,
       startedAt: state.startedAt,
       latencies: state.latencies,

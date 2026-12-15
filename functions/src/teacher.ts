@@ -27,6 +27,8 @@ export interface StudentContext {
   } | null
   /** This week's unit for the student's class (Phase 7), or null */
   unit: Unit | null
+  /** Active notes from the human teacher to Ms. Kim (Phase 8), newest first */
+  teacherNotes: { id: string; text: string; author: string }[]
 }
 
 export interface Unit {
@@ -37,6 +39,16 @@ export interface Unit {
   targetPhrases: string[]
   vocabulary: string[]
   practicePrompts: string[]
+}
+
+/** Active notes from the human teacher about this student (newest 3). */
+export async function loadTeacherNotes(studentId: string, academyId: string) {
+  const snap = await getFirestore().collection('teacherNotes')
+    .where('academyId', '==', academyId).where('studentId', '==', studentId).where('active', '==', true).get()
+  return snap.docs
+    .sort((a, b) => (b.get('createdAt')?.toMillis?.() ?? 0) - (a.get('createdAt')?.toMillis?.() ?? 0))
+    .slice(0, 3)
+    .map((d) => ({ id: d.id, text: String(d.get('text') ?? '').slice(0, 300), author: String(d.get('authorName') ?? 'the teacher') }))
 }
 
 /** The current published unit of a class, or null. */
@@ -69,6 +81,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
     studentId, academyId: d.academyId, name: d.name, firstName: d.firstName ?? d.name.split(' ')[0], age: d.age, level: d.level,
     memory: m.exists ? (m.data() as StudentContext['memory']) : null,
     unit: await loadUnit(d.classId),
+    teacherNotes: await loadTeacherNotes(studentId, d.academyId),
   }
   cache.set(studentId, { at: Date.now(), ctx })
   return ctx
@@ -101,6 +114,13 @@ function memoryBlock(ctx: StudentContext): string {
   return lines.filter(Boolean).join('\n')
 }
 
+function notesBlock(ctx: StudentContext): string {
+  if (!ctx.teacherNotes.length) return ''
+  return `
+Notes from ${ctx.firstName}'s human teacher (follow them; they come first):
+${ctx.teacherNotes.map((n) => `- ${n.author}: "${n.text}"`).join('\n')}`
+}
+
 function unitBlock(ctx: StudentContext): string {
   const u = ctx.unit
   if (!u) return ''
@@ -127,6 +147,7 @@ Rules:
 What you remember about ${ctx.firstName}:
 ${memoryBlock(ctx)}
 ${unitBlock(ctx)}
+${notesBlock(ctx)}
 
 Answer in exactly this format, three lines, in this order:
 FIX: <the student's last sentence, corrected> || <reason in 3 to 6 words>
@@ -138,7 +159,9 @@ HINTS are three short answers ${ctx.firstName} could give to what you just said,
 
 /** The lesson plan (SPEC section 7; Phase 7: mixes this week's unit with the student's own weak points). */
 export function stageNote(ctx: StudentContext, turn: number): string {
-  const weak = ctx.memory?.mistakes?.[0] ?? 'speaking in full sentences'
+  const note = ctx.teacherNotes[0]
+  // A note from the human teacher takes priority over the weak point from memory.
+  const weak = note ? `what ${note.author} asked for ("${note.text}")` : (ctx.memory?.mistakes?.[0] ?? 'speaking in full sentences')
   const firstMeeting = !ctx.memory?.introducedAt
   const u = ctx.unit
   const prompt = (i: number) => u?.practicePrompts[i % Math.max(1, u.practicePrompts.length)]
@@ -148,6 +171,7 @@ export function stageNote(ctx: StudentContext, turn: number): string {
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
       firstMeeting ? `This is your first lesson together: include exactly "${TEACHER.intro}"` : '',
       last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
+      note ? `Then say in one short, friendly sentence that ${note.author} asked you to work on this today: "${note.text}".` : '',
       u ? `Say that this week's unit is "${u.title}", then ask this warm-up question in simple words: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
   }
@@ -156,6 +180,7 @@ export function stageNote(ctx: StudentContext, turn: number): string {
       ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with this question: "${prompt(1)}"`
       : `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
   if (turn === 2) return `Respond, then practise ${ctx.firstName}'s own weak point (${weak}): ask a question that makes them use it.`
+  if (turn === 3 && note) return `Respond, then practise ${weak} once more with a new question.`
   if (turn === 3)
     return u
       ? `Respond, then go back to this week's unit: "${prompt(2)}" Encourage them to use ${u.grammarPoint.name}.`

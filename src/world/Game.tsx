@@ -10,6 +10,7 @@ import { OfficeStaff, STAFF_HEIGHT } from '../office/OfficeStaff'
 import { OwnerBoard } from '../owner/OwnerBoard'
 import { ParentView } from '../parent/ParentView'
 import { UnitsPanel } from '../units/UnitsPanel'
+import { TeacherRoom } from '../teacher-room/TeacherRoom'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
@@ -19,8 +20,8 @@ import { LabelLayer, LabelProjector, type LabelSpec } from './labels'
 import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
 import { Player, playerState } from './Player'
 
-type Spot = 'teacher' | 'desk' | 'ownerBoard' | null
-type Panel = 'desk' | 'owner' | 'parent' | 'units' | null
+type Spot = 'teacher' | 'desk' | 'ownerBoard' | 'teacherDesk' | null
+type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | null
 
 /** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
 function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
@@ -32,6 +33,7 @@ function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
       r === 'classroom' && Math.hypot(x - TEACHER_POS[0], z - TEACHER_POS[2]) < 4.2 ? 'teacher'
       : r === 'office' && Math.hypot(x - STAFF.frontDesk.pos[0], z - (STAFF.frontDesk.pos[1] + 2.4)) < 3.2 ? 'desk' // in front of the counter
       : r === 'owner' && x < -16.2 ? 'ownerBoard'
+      : r === 'teachers' && z > 12 ? 'teacherDesk'
       : null
     if (s !== cur.current) {
       cur.current = s
@@ -109,9 +111,9 @@ export function Game() {
     ),
   })
   const labels: LabelSpec[] = [
-    { id: 'room-courtyard', at: [0, WALL_HEIGHT + 0.8, 8.5], hidden: room === 'courtyard', content: <div className={pill}>{t('room.courtyard')}</div> },
+    { id: 'room-courtyard', at: [-6, WALL_HEIGHT + 0.8, 8.5], hidden: room === 'courtyard', content: <div className={pill}>{t('room.courtyard')}</div> },
     // Room names sit over each doorway, so they never cover the teacher.
-    ...(['classroom', 'office', 'owner'] as const).map((id) => ({
+    ...(['classroom', 'office', 'owner', 'teachers'] as const).map((id) => ({
       id: `room-${id}`,
       at: [(DOORS[id].inside[0] + DOORS[id].outside[0]) / 2, WALL_HEIGHT + 0.9, (DOORS[id].inside[1] + DOORS[id].outside[1]) / 2] as [number, number, number],
       hidden: room === id, // no need to label the room you're standing in
@@ -133,6 +135,7 @@ export function Game() {
     lessonActive || panel ? null
     : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: t('pressToStart'), go: () => void startLesson(), color: 'bg-indigo-600 hover:bg-indigo-700' }
     : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
+    : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
     : null
 
@@ -173,6 +176,11 @@ export function Game() {
           {role === 'owner' && (
             <button data-testid="hud-owner-board" onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
               📋 {t('ownerBoard')}
+            </button>
+          )}
+          {(role === 'owner' || role === 'teacher-admin') && (
+            <button data-testid="hud-teacher-room" onClick={() => setPanel(panel === 'teacherRoom' ? null : 'teacherRoom')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow">
+              🧑‍🏫 {t('teacherRoom')}
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
@@ -218,6 +226,7 @@ export function Game() {
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
       {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
+      {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && (

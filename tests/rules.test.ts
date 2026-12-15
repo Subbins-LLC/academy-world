@@ -40,6 +40,7 @@ beforeAll(async () => {
     await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
     await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
     await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a', type: 'class' })
+    await setDoc(doc(db, 'teacherNotes', 'n1'), { academyId: A, studentId: 's01', text: 'Focus on past tense', active: true })
     await setDoc(doc(db, 'classes', 'eagles'), { academyId: A, name: 'Eagles', currentUnitId: 'eagles-u2' })
     await setDoc(doc(db, 'units', 'eagles-u2'), { academyId: A, classId: 'eagles', status: 'published', title: 'Last weekend' })
     await setDoc(doc(db, 'units', 'eagles-draft'), { academyId: A, classId: 'eagles', status: 'draft', title: 'Draft' })
@@ -107,6 +108,20 @@ describe('schedule changes, trials and reports stay within the family', () => {
     await assertSucceeds(getDoc(doc(as('parent2'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'reports/s03_2026-W51')))
+  })
+})
+
+describe("teacher notes for Ms. Kim", () => {
+  it('only staff read and write them; students and parents cannot', async () => {
+    await assertSucceeds(getDoc(doc(as('teacher'), 'teacherNotes/n1')))
+    await assertSucceeds(setDoc(doc(as('teacher'), 'teacherNotes/n2'), { academyId: A, studentId: 's03', text: 'x', active: true }))
+    await assertFails(getDoc(doc(as('student1'), 'teacherNotes/n1')))
+    await assertFails(getDoc(doc(as('parent1'), 'teacherNotes/n1')))
+    await assertFails(setDoc(doc(as('parent1'), 'teacherNotes/n3'), { academyId: A, studentId: 's01', text: 'x' }))
+    await assertFails(getDoc(doc(as('otherOwner'), 'teacherNotes/n1')))
+  })
+  it('the teacher can correct Ms. Kim\'s notes (memory)', async () => {
+    await assertSucceeds(updateDoc(doc(as('teacher'), 'memory/s01'), { nextGoal: 'Past tense with -ed and irregular verbs' }))
   })
 })
 

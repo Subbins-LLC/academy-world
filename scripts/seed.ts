@@ -58,7 +58,7 @@ async function clearEmulators() {
 
 /** Live: remove only the demo academy's documents, so a re-seed gives a fresh demo. */
 async function clearLiveDemoAcademy() {
-  const collections = ['users', 'students', 'memory', 'lessons', 'schedule', 'trialBookings', 'invoices', 'staffLog', 'reports', 'classes', 'units']
+  const collections = ['users', 'students', 'memory', 'lessons', 'schedule', 'trialBookings', 'invoices', 'staffLog', 'reports', 'classes', 'units', 'teacherNotes']
   let n = 0
   for (const c of collections) {
     const snap = await db.collection(c).where('academyId', '==', ACADEMY_ID).get()

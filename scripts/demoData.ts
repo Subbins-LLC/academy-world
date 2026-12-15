@@ -149,6 +149,12 @@ export function buildDemoData() {
       const minutes = 2 + Math.floor(rand() * 3)
       const summary = `Talked about ${topic}. Practised: ${m.text.toLowerCase()}. New phrase: "${phrase}"`
       const lessonId = `${id}-${date.getTime()}`
+      // A few made-up "flagged moments" for the teacher's room (Phase 8).
+      const flag =
+        i === 2 && lessons.length === 1 ? { flagged: true, flagReason: 'Off topic: asked Ms. Kim for her phone number; Ms. Kim steered back to the lesson.' }
+        : i === 5 && lessons.length === 0 ? { flagged: true, flagReason: 'Seemed upset ("I hate English"); Ms. Kim encouraged them. Worth a check-in.' }
+        : i === 9 && lessons.length === 2 ? { flagged: true, flagReason: 'Very low score (3 corrections in a row); may need easier practice.' }
+        : {}
       docs.push([
         `lessons/${lessonId}`,
         {
@@ -166,6 +172,7 @@ export function buildDemoData() {
           newPhrase: phrase,
           score,
           summary,
+          ...flag,
         },
       ])
       lessons.push({ date, summary, score })

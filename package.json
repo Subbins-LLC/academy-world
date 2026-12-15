@@ -20,7 +20,8 @@
     "office": "tsx scripts/office-cli.ts",
     "check:office": "tsx scripts/office-browser-check.ts",
     "seed:live": "tsx scripts/seed.ts --live",
-    "check:units": "tsx scripts/units-browser-check.ts"
+    "check:units": "tsx scripts/units-browser-check.ts",
+    "check:teacher": "tsx scripts/teacher-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

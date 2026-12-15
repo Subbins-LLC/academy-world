@@ -61,3 +61,10 @@ Times are Nampa time (MST).
 - 2026-12-14: Ms. Kim's lesson plan now mixes the class unit (warm-up from the unit's prompts, grammar practice, one target phrase) with the student's own weak point; lessons record the unit; memory notes and parent reports mention it. Units panel for owner/teacher: pick this week's unit, edit, and "Draft with AI" from a pasted word list or textbook page.
 - 2026-12-14: SPEC section 4 changed at Chris's request: custom modeling (e.g. Blender) and higher-detail models allowed.
 - 2026-12-14: Bugs from Chris fixed before Phase 8: Ms. Kim and all characters rebuilt with a custom Blender script from Quaternius CC0 parts (Universal Base Characters, outfits, animation library). Nexus wrote the build script and iterated from renders: removed skin under clothes with an outward ray test, fixed missing eye textures, added a jaw shape for lip-sync, dropped a smile shape that distorted the lips, lifted her head for eye contact, lit the close-up. Ben moved clear of his desk.
+
+## Phase 8: The human teacher
+- Started: 2026-12-14 22:59 MST
+- Done check passed: 2026-12-15 23:12 MST (a teacher note about question word order showed up in Mina's next greeting ("Ms. Jo asked me to help you with question word order") and practice ("Now you ask me a question"); the note was marked used)
+
+- 2026-12-15: Teacher's room: a fifth room on the campus (south of the courtyard) and the same view as a page for teachers and the owner: class tabs, students with practice minutes, scores and flags, every AI lesson with its transcript, Ms. Kim's notes (editable by the teacher), flagged moments, and notes for Ms. Kim. New one-click "Teacher" demo login (Ms. Jo, made up).
+- 2026-12-15: Ms. Kim reads a student's active teacher notes before each lesson; the note comes first in the greeting and practice, and is marked used after the lesson. Lessons are flagged when the content filter steps in or the score is very low. Teacher notes are staff-only (rules tests).

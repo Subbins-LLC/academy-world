@@ -17,7 +17,7 @@ export interface LessonNotes {
 }
 
 interface FinishInput {
-  turns?: { who: 'teacher' | 'student'; text: string; fix?: { better: string; why: string } }[]
+  turns?: { who: 'teacher' | 'student'; text: string; fix?: { better: string; why: string }; flagged?: boolean }[]
   score?: number
   startedAt?: number
   latencies?: number[]
@@ -93,7 +93,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   const data = (req.data ?? {}) as FinishInput
   const turns = (Array.isArray(data.turns) ? data.turns : [])
     .slice(0, 40)
-    .map((t) => ({ who: t.who === 'student' ? 'student' : 'teacher', text: clip(t.text, 400), ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}) }))
+    .map((t) => ({ who: t.who === 'student' ? 'student' : 'teacher', text: clip(t.text, 400), ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.flagged ? { flagged: true } : {}) }))
     .filter((t) => t.text)
   const studentTurns = turns.filter((t) => t.who === 'student')
   if (studentTurns.length === 0) throw new HttpsError('failed-precondition', 'Nothing to save yet')
@@ -122,6 +122,11 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
       academyId: who.academyId, studentId: who.studentId, parentIds, date: now, minutes, source: 'live',
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
       unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
+      teacherNoteIds: ctx.teacherNotes.map((n) => n.id),
+      // Flagged moments for the teacher's room: the safety filter stepped in, or the lesson went badly.
+      ...(turns.some((t) => (t as { flagged?: boolean }).flagged)
+        ? { flagged: true, flagReason: 'The content filter stepped in during this lesson.' }
+        : score < 15 && studentTurns.length >= 3 ? { flagged: true, flagReason: 'Very low score; may need easier practice.' } : {}),
       score, summary: notes.summary, improved: notes.improved, needsWork: notes.needsWork, nextGoal: notes.nextGoal, newPhrase: notes.newPhrase,
       avgReplyMs: lats.length ? Math.round(lats.reduce((a, b) => a + b, 0) / lats.length) : null,
     })
@@ -137,6 +142,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
       },
       { merge: true },
     )
+    for (const n of ctx.teacherNotes) tx.set(db.doc(`teacherNotes/${n.id}`), { lastUsedAt: now, lastLessonId: lessonRef.id }, { merge: true })
     tx.set(db.collection('staffLog').doc(), {
       academyId: who.academyId, at: now, who: 'teacher',
       what: `Finished a ${minutes}-minute lesson with ${ctx.firstName} (score ${score}, ${corrections.length} corrections) and updated memory`,
