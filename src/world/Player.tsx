@@ -123,39 +123,50 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
   }, [camera])
 
   useFrame((_, rawDt) => {
-    const dt = Math.min(rawDt, 0.05)
-    let dx = 0
-    let dz = 0
-    if (!closeup) {
-      for (const code of held.current) {
-        dx += KEY_DIRS[code][0]
-        dz += KEY_DIRS[code][1]
-      }
-      dx += touch.x
-      dz += touch.z
-      if (dx || dz) {
-        path.current = [] // keyboard overrides click-to-move
-        const len = Math.hypot(dx, dz)
-        dx = (dx / len) * SPEED * dt
-        dz = (dz / len) * SPEED * dt
-      } else if (path.current.length) {
-        const [tx, tz] = path.current[0]
-        const ex = tx - pos.current[0]
-        const ez = tz - pos.current[1]
-        const d = Math.hypot(ex, ez)
-        if (d < 0.1) path.current.shift()
-        else {
-          const s = Math.min(SPEED * dt, d)
-          dx = (ex / d) * s
-          dz = (ez / d) * s
+    // Walking speed must not depend on frame rate (a slow tablet used to walk in slow motion), but collision
+    // needs small steps: split the frame into sub-steps of at most 50 ms (frames over 250 ms are clamped).
+    const frameDt = Math.min(rawDt, 0.25)
+    const steps = Math.max(1, Math.ceil(frameDt / 0.05))
+    const dt = frameDt / steps
+    const start = pos.current
+    let movedTotal = 0
+    for (let step = 0; step < steps; step++) {
+      let dx = 0
+      let dz = 0
+      if (!closeup) {
+        for (const code of held.current) {
+          dx += KEY_DIRS[code][0]
+          dz += KEY_DIRS[code][1]
+        }
+        dx += touch.x
+        dz += touch.z
+        if (dx || dz) {
+          path.current = [] // keyboard overrides click-to-move
+          const len = Math.hypot(dx, dz)
+          dx = (dx / len) * SPEED * dt
+          dz = (dz / len) * SPEED * dt
+        } else if (path.current.length) {
+          const [tx, tz] = path.current[0]
+          const ex = tx - pos.current[0]
+          const ez = tz - pos.current[1]
+          const d = Math.hypot(ex, ez)
+          if (d < 0.1) path.current.shift()
+          else {
+            const s = Math.min(SPEED * dt, d)
+            dx = (ex / d) * s
+            dz = (ez / d) * s
+          }
         }
       }
-    }
 
-    const before = pos.current
-    pos.current = moveWithCollision(before, dx, dz)
-    const moved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1])
-    if ((dx || dz) && moved < 1e-4) path.current = [] // blocked: give up on the click target
+      const before = pos.current
+      pos.current = moveWithCollision(before, dx, dz)
+      const stepMoved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1])
+      if ((dx || dz) && stepMoved < 1e-4) path.current = [] // blocked: give up on the click target
+      movedTotal += stepMoved
+    }
+    const moved = movedTotal
+    const smoothDt = Math.min(frameDt, 0.1) // turning and camera easing
     walking.current = moved > 1e-4 ? 1 : 0
     // Footsteps on grass outside and carpet indoors, paced by distance walked.
     if (moved > 1e-4) {
@@ -171,15 +182,15 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
       g.position.set(pos.current[0], 0, pos.current[1])
       g.visible = !closeup
       if (moved > 1e-4) {
-        const want = Math.atan2(pos.current[0] - before[0], pos.current[1] - before[1])
+        const want = Math.atan2(pos.current[0] - start[0], pos.current[1] - start[1])
         let diff = want - g.rotation.y
         diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-        g.rotation.y += diff * Math.min(1, dt * 12)
+        g.rotation.y += diff * Math.min(1, smoothDt * 12)
       }
     }
 
     // Camera: the first-visit fly-over, follow, or move in to the lesson close-up
-    const k = Math.min(1, dt * (closeup ? 2.5 : 4))
+    const k = Math.min(1, smoothDt * (closeup ? 2.5 : 4))
     if (intro.on && !closeup) {
       if (!intro.startedAt) intro.startedAt = performance.now()
       const a = smooth(((performance.now() - intro.startedAt) / 1000 - 1.0) / 2.4) // hold the overview for a second, then glide down
@@ -193,7 +204,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     } else {
       const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
       camera.position.lerp(goal, k)
-      lookTarget.current.lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), Math.min(1, dt * 8))
+      lookTarget.current.lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), Math.min(1, smoothDt * 8))
     }
     camera.lookAt(lookTarget.current)
 

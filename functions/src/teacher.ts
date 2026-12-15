@@ -29,9 +29,11 @@ export async function logSafety(academyId: string, studentId: string, kind: Safe
 }
 
 const academyCache = new Map<string, { at: number; s: AcademySettings }>()
-export async function loadAcademy(academyId: string): Promise<AcademySettings> {
+/** Academy settings, cached for a minute between turns. `fresh` (each lesson start) reads them again, so an owner's
+ *  change (lesson length, teacher name or voice) applies to the very next lesson. */
+export async function loadAcademy(academyId: string, fresh = false): Promise<AcademySettings> {
   const hit = academyCache.get(academyId)
-  if (hit && Date.now() - hit.at < 60_000) return hit.s
+  if (!fresh && hit && Date.now() - hit.at < 60_000) return hit.s
   const d = (await getFirestore().doc(`academies/${academyId}`).get()).data() ?? {}
   const st = (d.settings ?? {}) as Record<string, unknown>
   const s: AcademySettings = {
@@ -120,7 +122,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
     memory: m.exists ? (m.data() as StudentContext['memory']) : null,
     unit: await loadUnit(d.classId),
     teacherNotes: await loadTeacherNotes(studentId, d.academyId),
-    academy: await loadAcademy(d.academyId),
+    academy: await loadAcademy(d.academyId, fresh),
     teacher: teacherFor(d.classId ? (await getFirestore().doc(`classes/${d.classId}`).get()).get('aiTeacherId') : null),
   }
   cache.set(studentId, { at: Date.now(), ctx })

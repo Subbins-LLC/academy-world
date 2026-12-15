@@ -151,20 +151,33 @@ function Forest() {
 }
 
 /** The academy's own name on the building, above Ms. Kim's classroom door: the first thing you see. */
-function AcademySign({ name }: { name: string }) {
+/** Shade a #rrggbb color: f < 0 darkens, f > 0 lightens. */
+function shade(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  const ch = (v: number) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)
+  return `rgb(${ch(n >> 16)}, ${ch((n >> 8) & 255)}, ${ch(n & 255)})`
+}
+/** Relative brightness 0..1 of a #rrggbb color, to pick readable text on it. */
+function brightness(hex: string): number {
+  const n = parseInt(hex.slice(1), 16)
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+}
+
+function AcademySign({ name, color }: { name: string; color: string }) {
   const tex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 1600
     c.height = 200
     const g = c.getContext('2d')!
     const grad = g.createLinearGradient(0, 0, 0, 200)
-    grad.addColorStop(0, '#fb923c')
-    grad.addColorStop(1, '#ea580c')
+    const base = /^#[0-9a-f]{6}$/i.test(color) ? color : '#f97316'
+    grad.addColorStop(0, shade(base, 0.15))
+    grad.addColorStop(1, shade(base, -0.12))
     g.fillStyle = grad
     g.beginPath()
     g.roundRect(0, 0, 1600, 200, 40)
     g.fill()
-    g.fillStyle = '#ffffff'
+    g.fillStyle = brightness(base) > 0.72 ? '#1e293b' : '#ffffff'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     let size = 112
@@ -178,7 +191,7 @@ function AcademySign({ name }: { name: string }) {
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t
-  }, [name])
+  }, [name, color])
   useEffect(() => () => tex.dispose(), [tex])
   return (
     <mesh position={[0, WALL_HEIGHT + 0.55, -5.82]}>
@@ -188,7 +201,7 @@ function AcademySign({ name }: { name: string }) {
   )
 }
 
-export function Campus({ onGroundClick, academyName }: { onGroundClick: (x: number, z: number) => void; academyName: string }) {
+export function Campus({ onGroundClick, academyName, academyColor }: { onGroundClick: (x: number, z: number) => void; academyName: string; academyColor: string }) {
   const click = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     onGroundClick(e.point.x, e.point.z)
@@ -219,7 +232,7 @@ export function Campus({ onGroundClick, academyName }: { onGroundClick: (x: numb
         <Door key={i} hinge={d.hinge} rotY={d.rotY} width={d.width} inside={d.inside} />
       ))}
       <Walls />
-      <AcademySign name={academyName} />
+      <AcademySign name={academyName} color={academyColor} />
       <Forest />
       {PROPS.map((p, i) => (
         <Block key={i} rect={p.rect} height={p.height} color={p.color} />

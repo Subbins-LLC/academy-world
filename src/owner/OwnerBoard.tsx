@@ -231,7 +231,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         <Card title={`💳 ${t('billing')}`}>
           <div className="text-sm">{unpaid.length} {t('unpaidThisMonth')}{unpaid.some((u) => u.flagged) ? ` · ${t('flagged')}` : ''}</div>
           <div className="mt-1 max-h-20 overflow-y-auto text-xs text-slate-600">{unpaid.map((u) => names.get(u.studentId)).join(', ')}</div>
-          <button disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          <button data-testid="run-billing" disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
             {busy === 'billing' ? '…' : t('askBilling')}
           </button>
           <div className="mt-1 text-[11px] text-slate-400">{t('testModeNote')}</div>

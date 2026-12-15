@@ -47,7 +47,7 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
     db.collection('units').where('academyId', '==', academyId).get(),
   ])
   const unitById = new Map(units.docs.map((u) => [u.id, u.data()]))
-  const settings = await loadAcademy(academyId)
+  const settings = await loadAcademy(academyId, true)
   const unitOfClass = new Map(classes.docs.map((c) => [c.id, unitById.get(c.get('currentUnitId') as string)]))
   const teacherOfClass = new Map(classes.docs.map((c) => [c.id, teacherFor(c.get('aiTeacherId'))]))
   const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))

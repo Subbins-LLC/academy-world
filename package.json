@@ -32,7 +32,8 @@
     "check:group": "tsx scripts/group-browser-check.ts",
     "check:teachers": "tsx scripts/teachers-browser-check.ts",
     "check:pricing": "tsx scripts/pricing-browser-check.ts",
-    "check:all": "sh scripts/check-all.sh"
+    "check:all": "sh scripts/check-all.sh",
+    "check:features": "tsx scripts/features-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

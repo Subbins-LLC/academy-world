@@ -242,7 +242,7 @@ export function Game() {
         <directionalLight position={[18, 26, 14]} intensity={2.1} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
         </directionalLight>
-        <Campus onGroundClick={(x, z) => setTarget([x, z])} academyName={academy.name || 'Academy World'} />
+        <Campus onGroundClick={(x, z) => setTarget([x, z])} academyName={academy.name || 'Academy World'} academyColor={academy.color} />
         <Suspense fallback={null}>
           <FurnitureView />
           <TeacherCharacter look={teacherShown(myTeacherId).look} pos={myStation.pos} room={myStation.room} active={canLesson} />

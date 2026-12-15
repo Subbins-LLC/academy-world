@@ -94,9 +94,9 @@ function Settings() {
   return (
     <div className="grid max-w-2xl gap-3 rounded-xl bg-white p-4 text-sm shadow-sm md:grid-cols-2">
       <label className="font-semibold">{t('academyName')}<input data-testid="set-name" className={field} value={f.name} onChange={(e) => (setF({ ...f, name: e.target.value }), setSaved(false))} /></label>
-      <label className="font-semibold">{t('academyColor')}<input type="color" className="h-9 w-full rounded-lg border" value={f.color} onChange={(e) => (setF({ ...f, color: e.target.value }), setSaved(false))} /></label>
+      <label className="font-semibold">{t('academyColor')}<input data-testid="set-color" type="color" className="h-9 w-full rounded-lg border" value={f.color} onChange={(e) => (setF({ ...f, color: e.target.value }), setSaved(false))} /></label>
       <label className="font-semibold">{t('lessonLength')}
-        <select className={field} value={f.lessonLength} onChange={(e) => (setF({ ...f, lessonLength: e.target.value as typeof f.lessonLength }), setSaved(false))}>
+        <select data-testid="set-length" className={field} value={f.lessonLength} onChange={(e) => (setF({ ...f, lessonLength: e.target.value as typeof f.lessonLength }), setSaved(false))}>
           <option value="short">{t('lengthShort')}</option><option value="normal">{t('lengthNormal')}</option><option value="long">{t('lengthLong')}</option>
         </select>
       </label>
@@ -166,7 +166,13 @@ function Classes() {
         {classes.map((c) => (
           <div key={c.id} data-testid="cls-row" className="flex justify-between border-b border-slate-100 py-1.5 last:border-0">
             <span className="font-semibold">{c.name}</span>
-            <span className="text-slate-500">{c.level} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} · {TEACHERS[(c.aiTeacherId ?? 'ms-kim') as keyof typeof TEACHERS]?.name ?? 'Ms. Kim'}</span>
+            <span className="flex items-center gap-2 text-slate-500">{c.level} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} ·
+              <select data-testid="cls-row-teacher" aria-label={`${t('aiTeacher')}: ${c.name}`} value={c.aiTeacherId ?? 'ms-kim'}
+                onChange={(e) => void updateDoc(doc(db, 'classes', c.id), { aiTeacherId: e.target.value })}
+                className="rounded border border-slate-200 bg-white px-1 py-0.5 text-xs text-slate-700">
+                {Object.values(TEACHERS).map((tch) => <option key={tch.id} value={tch.id}>{tch.name}</option>)}
+              </select>
+            </span>
           </div>
         ))}
         <div className="mt-2 text-xs text-slate-500">{t('unitsHint')}</div>

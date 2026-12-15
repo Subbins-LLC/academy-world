@@ -67,6 +67,8 @@ try {
   // WASD, from the spawn point: reload resets the avatar
   await page.reload()
   await page.locator('[data-testid=room]').waitFor({ timeout: 15000 })
+  // The HUD shows before the 3D scene (and its keyboard listener) has loaded: wait for the scene first.
+  await page.waitForFunction(() => Boolean((window as unknown as { __academy?: unknown }).__academy), null, { timeout: 60000 })
   await page.waitForTimeout(800)
   await holdUntil(page, 'w', inRoom(page, 'classroom'), 600)
   check((await hudRoom(page)) === 'classroom', 'WASD: courtyard -> classroom')

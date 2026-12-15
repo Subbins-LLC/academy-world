@@ -23,6 +23,7 @@ export function PrivacySafety() {
   const [cap, setCap] = useState<number>(20)
   const [ownCap, setOwnCap] = useState<number>(0)
   const [capSaved, setCapSaved] = useState(false)
+  const [capEdited, setCapEdited] = useState(false) // the owner is typing: don't overwrite it as data loads
   const [msg, setMsg] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; name: string; typed: string } | null>(null)
 
@@ -38,7 +39,7 @@ export function PrivacySafety() {
   }, [a])
 
   // The allowance follows enrollment ($2 per student, $20 minimum) unless the owner sets their own (capRule.ts).
-  useEffect(() => setCap(monthlyCap(ownCap, students.length)), [ownCap, students.length])
+  useEffect(() => { if (!capEdited) setCap(monthlyCap(ownCap, students.length)) }, [ownCap, students.length, capEdited])
   const names = useMemo(() => new Map(students.map((s) => [s.id, s.name as string])), [students])
   const sortedLog = [...log].sort((x, y) => (y.at?.toMillis?.() ?? 0) - (x.at?.toMillis?.() ?? 0)).slice(0, 40)
   const cost = Number(usage?.costUsd ?? 0)
@@ -63,6 +64,7 @@ export function PrivacySafety() {
   const saveCap = async () => {
     await updateDoc(doc(db, 'academies', a), { 'settings.aiMonthlyCapUsd': Math.max(1, cap) })
     setCapSaved(true)
+    setCapEdited(false)
   }
 
   return (
@@ -74,7 +76,7 @@ export function PrivacySafety() {
           <div className="mt-1 h-2 w-full overflow-hidden rounded bg-slate-100"><div className="h-full bg-orange-500" style={{ width: `${Math.min(100, (cost / cap) * 100)}%` }} /></div>
           <div className="mt-1 text-xs text-slate-500">{usage?.calls ?? 0} {t('aiCalls')} · {usage?.lessonMinutes ?? 0} {t('lessonMinutes')} · {t('estimate')}</div>
           <div className="mt-2 flex items-center gap-2">
-            <label className="text-xs font-semibold">{t('monthlyCap')} $<input data-testid="cap-input" type="number" min={1} value={cap} onChange={(e) => (setCap(Number(e.target.value)), setCapSaved(false))} className="ml-1 w-20 rounded border px-1 py-0.5" /></label>
+            <label className="text-xs font-semibold">{t('monthlyCap')} $<input data-testid="cap-input" type="number" min={1} value={cap} onChange={(e) => (setCap(Number(e.target.value)), setCapEdited(true), setCapSaved(false))} className="ml-1 w-20 rounded border px-1 py-0.5" /></label>
             <button data-testid="cap-save" onClick={() => void saveCap()} className="rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white">{t('save')}</button>
             {capSaved && <span className="text-xs text-emerald-700">{t('saved')}</span>}
           </div>
