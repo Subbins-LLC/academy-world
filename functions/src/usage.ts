@@ -36,6 +36,8 @@ export interface Meter {
   ttsChars?: number
   lessonMinutes?: number
   calls?: number
+  /** Time until the role's answer started (first streamed sentence, or full reply for non-streaming roles), in ms. */
+  firstMs?: number
 }
 
 export async function meter(academyId: string, m: Meter): Promise<void> {
@@ -47,7 +49,13 @@ export async function meter(academyId: string, m: Meter): Promise<void> {
       academyId, month: kstMonthId(Date.now()), updatedAt: Timestamp.now(),
       calls: inc(m.calls ?? 1), tokensIn: inc(m.tokensIn ?? 0), tokensOut: inc(m.tokensOut ?? 0),
       ttsChars: inc(m.ttsChars ?? 0), lessonMinutes: inc(m.lessonMinutes ?? 0), costUsd: inc(cost),
-      byKind: { [m.kind]: { calls: inc(m.calls ?? 1), costUsd: inc(cost) } },
+      byKind: {
+        [m.kind]: {
+          calls: inc(m.calls ?? 1), costUsd: inc(cost),
+          ...(m.provider ? { provider: m.provider } : {}),
+          ...(m.firstMs != null && m.firstMs > 0 ? { msSum: inc(Math.round(m.firstMs)), msN: inc(1), lastMs: Math.round(m.firstMs), lastAt: Timestamp.now() } : {}),
+        },
+      },
     },
     { merge: true },
   )

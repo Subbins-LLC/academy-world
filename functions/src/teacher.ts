@@ -393,6 +393,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     tokensIn: u?.prompt_tokens ?? estimateTokens(messages.map((m) => m.content).join(' ')),
     tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
     ttsChars: data.voice ? said.join(' ').length : 0,
+    firstMs: firstMs || undefined,
   })
   const end = turn >= (lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns) - 1
   return { fix, say: said.join(' '), hints, turn, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }

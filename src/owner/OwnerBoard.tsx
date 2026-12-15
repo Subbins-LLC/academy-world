@@ -190,6 +190,9 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         <Card title={`📈 ${t('thisMonthUsage')}`}>
           <UsageCard academyId={a} />
         </Card>
+        <Card title={`⚡ ${t('aiSpeed')}`}>
+          <SpeedCard academyId={a} />
+        </Card>
 
         <Card title={`🏃 ${t('practiceBoard')}`}>
           {academy.showPracticeBoard === false ? (
@@ -297,6 +300,67 @@ function UsageCard({ academyId }: { academyId: string }) {
     <div data-testid="usage-card" className="text-sm">
       <div className="text-2xl font-extrabold">{minutes} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
       <div className="text-xs text-slate-500">{t('aiCostEstimate')}: ${cost < 1 ? cost.toFixed(3) : cost.toFixed(2)}</div>
+    </div>
+  )
+}
+
+/** AI speed (Phase 17): per-role response time from the usage meter, plus a live "measure now" call to the teacher model. */
+function SpeedCard({ academyId }: { academyId: string }) {
+  const { t } = useT()
+  const month = kstMonthId(Date.now())
+  const [kinds, setKinds] = useState<Record<string, { msSum?: number; msN?: number; lastMs?: number; provider?: string }>>({})
+  const [ping, setPing] = useState<{ provider: string; ms: number } | null>(null)
+  const [measuring, setMeasuring] = useState(false)
+  useEffect(() => {
+    if (!academyId) return
+    const off = onSnapshot(fsDoc(db, 'usage', `${academyId}_${month}`), (d) => setKinds((d.get('byKind') as typeof kinds) ?? {}))
+    return () => off()
+  }, [academyId, month])
+
+  const roles: [string, string][] = [
+    ['lesson', t('aiTeacher')], ['frontDesk', t('aiFrontDesk')], ['memory', t('aiMemory')],
+    ['reports', t('aiReports')], ['unit', t('aiUnits')],
+  ]
+  const rows = roles.filter(([k]) => (kinds[k]?.msN ?? 0) > 0)
+  const sec = (n: number) => `${(n / 1000).toFixed(1)}s`
+
+  const measure = async () => {
+    setMeasuring(true)
+    try {
+      const r = (await httpsCallable<object, { provider: string; ms: number }>(functions, 'ping')()).data
+      setPing({ provider: r.provider, ms: r.ms })
+    } catch { /* keep the last measurement */ }
+    setMeasuring(false)
+  }
+
+  return (
+    <div data-testid="speed-card" className="text-sm">
+      <div className="flex items-center gap-2">
+        <button onClick={measure} disabled={measuring}
+          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white enabled:hover:bg-indigo-500 disabled:opacity-50">
+          {measuring ? '…' : t('speedMeasure')}
+        </button>
+        {ping && (
+          <span data-testid="speed-ping" className="text-xs font-semibold text-slate-600">
+            {t('aiTeacher')}: {sec(ping.ms)} · {ping.provider}
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <div className="mt-2 text-xs text-slate-500">{t('speedNoData')}</div>
+      ) : (
+        <div className="mt-2 space-y-1">
+          {rows.map(([k, label]) => {
+            const s = kinds[k]!
+            return (
+              <div key={k} className="flex items-baseline justify-between text-xs">
+                <span className="font-semibold">{label} <span className="font-normal text-slate-400">{s.provider === 'fireworks' ? 'Fireworks' : 'OpenScale'}</span></span>
+                <span className="text-slate-500">{sec((s.msSum ?? 0) / (s.msN ?? 1))} {t('speedAvg')} · {t('speedLast')} {sec(s.lastMs ?? 0)}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

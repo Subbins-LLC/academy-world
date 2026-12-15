@@ -80,6 +80,7 @@ ${(() => {
     let lastError = ''
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
+        const t0 = Date.now()
         const r = await chat(
           'REPORT_MODEL',
           [
@@ -88,7 +89,7 @@ ${(() => {
           ],
           { maxTokens: attempt === 1 ? 800 : 1200, temperature: 0.4, json: true },
         )
-        void meter(academyId, { kind: 'reports', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(facts) + 200, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
+        void meter(academyId, { kind: 'reports', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(facts) + 200, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - t0 })
         const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
         const en = clip(j.en ?? j.english ?? j.EN, 1200)
         const ko = clip(j.ko ?? j.korean ?? j.KO, 1200)

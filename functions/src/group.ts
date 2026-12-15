@@ -125,10 +125,11 @@ Rules:
   if (safety && safety.verdict !== 'ok') {
     reply = safety.verdict === 'care' ? SELF_HARM_REPLY : safety.verdict === 'violence' ? VIOLENCE_REPLY : SAFE_REDIRECT
   } else {
+    const t0 = Date.now()
     const r = await chat('TEACHER_MODEL', messages, { maxTokens: 160, temperature: 0.7 })
     reply = r.text.trim()
     usage = r.usage
-    void meter(who.academyId, { kind: 'lesson', provider: 'fireworks', tokensIn: usage?.prompt_tokens ?? estimateTokens(user), tokensOut: usage?.completion_tokens ?? estimateTokens(reply) })
+    void meter(who.academyId, { kind: 'lesson', provider: 'fireworks', tokensIn: usage?.prompt_tokens ?? estimateTokens(user), tokensOut: usage?.completion_tokens ?? estimateTokens(reply), firstMs: Date.now() - t0 })
   }
 
   // Shared transcript, turn, and group score (a clean sentence is worth a point).

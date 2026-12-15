@@ -140,6 +140,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   const transcript = turns.map((t) => `${t.who === 'teacher' ? 'Teacher' : ctx.firstName}: ${t.text}`).join('\n')
 
   const unitLine = ctx.unit ? `This week's unit: "${ctx.unit.title}" (grammar: ${ctx.unit.grammarPoint.name}).` : ''
+  const tMem0 = Date.now()
   const placement = data.lessonType === 'placement' ? await assessLevel(ctx.firstName, transcript) : null
   const notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, `${unitLine}\n${transcript}`, corrections, score)
 
@@ -199,6 +200,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   void meter(who.academyId, {
     kind: 'memory', provider: provider('MEMORY_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
     tokensIn: estimateTokens(transcript) + 400, tokensOut: 250, lessonMinutes: minutes,
+    firstMs: Date.now() - tMem0,
   })
   // Practice habits (Phase 13): a finished mission counts for today's streak.
   const habit = data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId) : null

@@ -109,6 +109,7 @@ Reply with JSON only:
    or {"type": "move_class", "studentId": "...", "sessionId": "...", "toSlotId": "..."}
    or {"type": "cancel_class", "studentId": "...", "sessionId": "..."}}`
 
+  const tDesk = Date.now()
   const r = await chat(
     'STAFF_MODEL',
     [
@@ -124,7 +125,7 @@ Reply with JSON only:
   } catch {
     out = { reply: r.text.replace(/[{}"]/g, '').slice(0, 300), action: null }
   }
-  void meter(who.academyId, { kind: 'frontDesk', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(system), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
+  void meter(who.academyId, { kind: 'frontDesk', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(system), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tDesk })
   let reply = clip(out.reply, 600) || 'Sorry, could you say that again?'
   const action = out.action && typeof out.action === 'object' ? out.action : null
 

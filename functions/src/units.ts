@@ -34,6 +34,7 @@ export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
  "targetPhrases": ["3 useful phrases from or for this material"],
  "vocabulary": ["5 to 8 words from the material"],
  "practicePrompts": ["3 questions a teacher can ask so the child speaks using the grammar point and words"]}`
+  const tUnit = Date.now()
   const r = image
     ? await chat(
         'VISION_MODEL',
@@ -57,7 +58,7 @@ export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
         ],
         { maxTokens: 600, temperature: 0.4, json: true },
       )
-  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + (image ? 1500 : 300), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
+  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + (image ? 1500 : 300), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tUnit })
   let j: Record<string, unknown>
   try {
     j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))

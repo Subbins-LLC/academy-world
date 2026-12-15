@@ -47,6 +47,11 @@ try {
   check(trialsBefore >= 1, `owner's board loads (${trialsBefore} trial booking already)`)
   await owner.screenshot({ path: `${OUT}/p4-1-owner-board.png` })
 
+  // AI speed card (Phase 17): a live "measure now" ping to the teacher model
+  check((await owner.locator('[data-testid=speed-card]').count()) > 0, 'the board shows the AI speed card')
+  await owner.locator('[data-testid=speed-card] button').click()
+  check(await until(owner, async () => /\d+\.\ds/.test(await text(owner, '[data-testid=speed-ping]')), 20000), 'measure-now shows a live teacher-model latency')
+
   // Parent walks into the front office and chats with Sunny
   const parent = await login(browser, 'Parent')
   const pos = () => parent.evaluate('window.__academy.pos()') as Promise<[number, number]>
