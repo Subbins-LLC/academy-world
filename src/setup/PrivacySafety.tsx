@@ -1,6 +1,7 @@
 import { collection, doc, onSnapshot, query, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
+import { monthlyCap } from '../../functions/src/capRule'
 import { kstLabel, kstMonthId } from '../../functions/src/kst'
 import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
@@ -20,6 +21,7 @@ export function PrivacySafety() {
   const [log, setLog] = useState<Doc[]>([])
   const [usage, setUsage] = useState<Doc | null>(null)
   const [cap, setCap] = useState<number>(20)
+  const [ownCap, setOwnCap] = useState<number>(0)
   const [capSaved, setCapSaved] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; name: string; typed: string } | null>(null)
@@ -30,11 +32,13 @@ export function PrivacySafety() {
       onSnapshot(query(collection(db, 'students'), where('academyId', '==', a)), (s) => setStudents(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(query(collection(db, 'safetyLog'), where('academyId', '==', a)), (s) => setLog(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(doc(db, 'usage', `${a}_${kstMonthId(Date.now())}`), (d) => setUsage(d.exists() ? { id: d.id, ...d.data() } : null)),
-      onSnapshot(doc(db, 'academies', a), (d) => setCap(Number(d.get('settings.aiMonthlyCapUsd')) || 20)),
+      onSnapshot(doc(db, 'academies', a), (d) => setOwnCap(Number(d.get('settings.aiMonthlyCapUsd')) || 0)),
     ]
     return () => subs.forEach((u) => u())
   }, [a])
 
+  // The allowance follows enrollment ($2 per student, $20 minimum) unless the owner sets their own (capRule.ts).
+  useEffect(() => setCap(monthlyCap(ownCap, students.length)), [ownCap, students.length])
   const names = useMemo(() => new Map(students.map((s) => [s.id, s.name as string])), [students])
   const sortedLog = [...log].sort((x, y) => (y.at?.toMillis?.() ?? 0) - (x.at?.toMillis?.() ?? 0)).slice(0, 40)
   const cost = Number(usage?.costUsd ?? 0)

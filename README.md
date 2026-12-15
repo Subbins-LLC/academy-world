@@ -45,7 +45,14 @@ rendered, caught and reverted). Each phase ends with an automated done check tha
 - **Customer:** English academies and tutoring centres (Korea and the US first). They already pay for software,
   extra speaking practice and parent communication.
 - **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
-- **Unit economics:** see "Measured AI cost" below. A monthly AI cap per academy keeps costs bounded.
+- **Unit economics (measured from the usage meter, Dec 15):** one teacher turn is about 1,080 tokens in, 80 out and
+  134 characters of voice. That is about $0.0002 of model and $0.004 of voice (Chirp 3 HD), so voice is ~95% of the
+  AI cost. A 3-minute lesson costs about **$0.035**, a 5-minute daily mission about $0.017, and a student doing three
+  lessons a week plus daily missions about **$0.80 a month**: under 5% of the $20 price.
+- **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($2 per
+  student, $20 minimum, or the owner's own number) and the owner's board shows this month's minutes and cost.
+- **Resilience:** if Fireworks is down, teachers answer through the same model on OpenScale and switch back after a
+  minute (this happened for real on Dec 15).
 - **Ready to use:** self-serve sign-up, CSV import, invite links (no email needed), EN/KO everywhere, works on laptops,
   iPads and phones. No live payments during the pilot.
 

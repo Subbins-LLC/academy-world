@@ -2,6 +2,7 @@
 // usage/{academyId}_{YYYY-MM}: calls, tokensIn, tokensOut, ttsChars, lessonMinutes, costUsd (estimate), byKind.<kind>.
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
+import { monthlyCap } from './capRule.js'
 import { kstMonthId } from './kst.js'
 
 // Estimated prices in USD per 1M tokens / 1M characters. Overridable with env vars; labelled "estimate" in the UI.
@@ -11,15 +12,18 @@ export const PRICES = {
   fireworks: { in: price('PRICE_FIREWORKS_IN', 0.15), out: price('PRICE_FIREWORKS_OUT', 0.6) },
   ttsPerMChars: price('PRICE_TTS_PER_M_CHARS', 30),
 }
-export const DEFAULT_CAP_USD = 20
 
 export const usageDocId = (academyId: string, at = Date.now()) => `${academyId}_${kstMonthId(at)}`
 
 /** Throws a friendly error if this academy has used its monthly AI allowance. */
 export async function checkCap(academyId: string): Promise<void> {
   const db = getFirestore()
-  const [u, a] = await Promise.all([db.doc(`usage/${usageDocId(academyId)}`).get(), db.doc(`academies/${academyId}`).get()])
-  const cap = Number(a.get('settings.aiMonthlyCapUsd')) || DEFAULT_CAP_USD
+  const [u, a, n] = await Promise.all([
+    db.doc(`usage/${usageDocId(academyId)}`).get(),
+    db.doc(`academies/${academyId}`).get(),
+    db.collection('students').where('academyId', '==', academyId).count().get(),
+  ])
+  const cap = monthlyCap(a.get('settings.aiMonthlyCapUsd'), n.data().count)
   if ((Number(u.get('costUsd')) || 0) >= cap)
     throw new HttpsError('resource-exhausted', "This academy has used this month's AI allowance. The owner can raise it in Setup > Settings.")
 }
