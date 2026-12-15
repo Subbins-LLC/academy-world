@@ -38,4 +38,14 @@ for (const text of replies) {
   const r = await step({ text, history })
   history.push({ role: 'student', text }, { role: 'teacher', text: r.said })
 }
+// Save the lesson to memory, then start a new lesson to see what Ms. Kim remembers.
+if (process.env.TWICE) {
+  const turns = history.map((h) => ({ who: h.role, text: h.text }))
+  const t0 = Date.now()
+  const saved = (await httpsCallable(fns, 'finishLesson')({ turns, score: 40, startedAt: Date.now() - 150000 })).data as { notes: object }
+  console.log(`SAVED to memory in ${Date.now() - t0} ms:`, JSON.stringify(saved.notes, null, 1))
+  history.length = 0
+  console.log('SECOND LESSON START')
+  await step({ start: true })
+}
 process.exit(0)

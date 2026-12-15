@@ -35,7 +35,7 @@ export function reasoningFor(v: ModelVar): string {
   return process.env[v.replace('_MODEL', '_REASONING')]?.trim() || 'none'
 }
 
-export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<ChatResult> {
+export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
   const model = modelFor(modelVar)
   const key = FIREWORKS_API_KEY.value()
   if (!key) throw new HttpsError('failed-precondition', 'FIREWORKS_API_KEY is not set.')
@@ -44,7 +44,10 @@ export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { 
   const res = await fetch(ENDPOINT, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ model, messages, max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar) }),
+    body: JSON.stringify({
+      model, messages, max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
+      ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+    }),
   })
   if (!res.ok) {
     // Log status and the API's error message only; never the request headers.

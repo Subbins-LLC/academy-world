@@ -21,3 +21,10 @@ Times are Nampa time (MST).
 - 2026-12-14: Streaming teacher Cloud Function: correction first, then speech one sentence at a time, then one-click sample replies (one with the student's typical mistake). Browser voice in and out, hold Space or Talk, type-to-talk, transcript board, running score, close-up camera, reply-speed chip.
 - 2026-12-14: Nexus measured latency and tried a speech-first format (~200 ms faster) but caught it praising wrong sentences, so it kept correction-first and tightened the prompt: 9 of 9 test mistakes corrected.
 - 2026-12-14: Nexus replaced drei Html labels with its own label layer after the browser check flagged React root warnings.
+
+## Phase 3: The teacher remembers
+- Started: 2026-12-14 20:33 MST
+- Done check passed: 2026-12-14 20:37 MST (two lessons in a row: lesson 2 greeting recalled lesson 1's aquarium story; 4 replies avg 0.84 s, max 1.04 s)
+
+- 2026-12-14: finishLesson Cloud Function: saves the lesson, the memory model writes short notes (summary with a specific detail, improved, needs work, next goal, updated mistakes and interests) in JSON mode, and updates memory in one transaction with a staff-log line for the owner's board. Scorecard shows "Ms. Kim's notes" as they are saved.
+- 2026-12-14: Nexus wrote the done check as a browser script that uses a lesson topic absent from the seed (aquarium, shark, grandma), so a recall in lesson 2 can only come from lesson 1's memory.

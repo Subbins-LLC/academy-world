@@ -101,7 +101,7 @@ export function stageNote(ctx: StudentContext, turn: number): string {
     return [
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
       firstMeeting ? `This is your first lesson together: include exactly "${TEACHER.intro}"` : '',
-      last ? `Recall one specific thing from the last lesson (${last}) or their recurring mistake, in a friendly way.` : '',
+      last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
       `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
   }

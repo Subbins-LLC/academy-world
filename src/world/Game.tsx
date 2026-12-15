@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
-import { leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
+import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus } from './Campus'
@@ -34,6 +34,7 @@ export function Game() {
   const [room, setRoom] = useState<RoomId>('courtyard')
   const [nearTeacher, setNearTeacher] = useState(false)
   const lessonActive = useLesson((s) => s.active)
+  const lessonDone = useLesson((s) => s.phase === 'done')
   const canLesson = profile?.role === 'student'
 
   // Wake the teacher's server as soon as the student walks into the classroom.
@@ -101,8 +102,8 @@ export function Game() {
           <div className="text-lg font-bold text-slate-800">{t(`room.${room}`)}</div>
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
-          {lessonActive && (
-            <button onClick={leaveLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
+          {lessonActive && !lessonDone && (
+            <button data-testid="end-lesson" onClick={endLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
               {t('endLesson')}
             </button>
           )}

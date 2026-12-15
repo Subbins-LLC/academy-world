@@ -34,11 +34,25 @@ export interface LessonState {
   latencies: number[]
   end: boolean
   error: string | null
+  startedAt: number
+  /** Ms. Kim's notes, written back to memory after the lesson */
+  notes: LessonNotes | null
+  saving: boolean
+  saveError: boolean
+}
+
+export interface LessonNotes {
+  summary: string
+  improved: string
+  needsWork: string
+  nextGoal: string
+  newPhrase: string
 }
 
 const initial: LessonState = {
   active: false, phase: 'idle', turns: [], corrections: [], score: 0, hints: [], interim: '',
   lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null,
+  startedAt: 0, notes: null, saving: false, saveError: false,
 }
 
 let state: LessonState = initial
@@ -59,6 +73,7 @@ type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' }
 interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number } }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
+const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes }>(functions, 'finishLesson')
 
 let teacher: Teacher | null = null
 export function getTeacher(): Teacher {
@@ -149,7 +164,7 @@ export async function startLesson() {
   if (state.active) return
   const t = getTeacher()
   t.stop()
-  set({ ...initial, active: true, phase: 'starting' })
+  set({ ...initial, active: true, phase: 'starting', startedAt: Date.now() })
   t.setMood('neutral')
   t.gesture('wave')
   await runTurn({ start: true }, false)
@@ -177,9 +192,43 @@ export function setInterim(interim: string) {
 }
 
 function finish() {
+  if (state.phase === 'done') return
   set({ phase: 'done' })
   getTeacher().setMood('happy')
   getTeacher().gesture('wave')
+  void saveLesson()
+}
+
+/** The teacher writes back to memory what improved, what still needs work and the next goal (SPEC section 7). */
+async function saveLesson() {
+  const turns = state.turns.filter((t) => t.text)
+  if (!turns.some((t) => t.who === 'student') || state.saving || state.notes) return
+  set({ saving: true, saveError: false })
+  try {
+    const r = await finishLessonFn({
+      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}) })),
+      score: state.score,
+      startedAt: state.startedAt,
+      latencies: state.latencies,
+    })
+    set({ notes: r.data.notes, saving: false })
+  } catch (e) {
+    console.error(e)
+    set({ saving: false, saveError: true })
+  }
+}
+
+/** "End lesson": show the scorecard (and save) if the student said anything; otherwise just leave. */
+export function endLesson() {
+  if (!state.active) return
+  if (state.turns.some((t) => t.who === 'student')) {
+    getTeacher().stop()
+    finish()
+  } else leaveLesson()
+}
+
+export function retrySave() {
+  void saveLesson()
 }
 
 export function leaveLesson() {

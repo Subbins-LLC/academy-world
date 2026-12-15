@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../lib/i18n'
-import { getLesson, leaveLesson, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
+import { getLesson, leaveLesson, retrySave, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
 
 const ptt = new PushToTalk()
@@ -171,7 +171,7 @@ export function LessonUI() {
 
       {/* Scorecard */}
       {s.phase === 'done' && (
-        <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-1/2 w-[min(520px,92%)] -translate-x-1/2 rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
+        <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 w-[min(560px,55%)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
           <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <Stat label={t('score')} value={s.score} />
@@ -183,8 +183,26 @@ export function LessonUI() {
               ⚡ {t('avgReply')} {(s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length / 1000).toFixed(1)}s
             </div>
           )}
+          <div data-testid="notes" className="mt-3 rounded-xl bg-indigo-50 p-3 text-sm">
+            <div className="mb-1 font-bold text-indigo-700">📝 {t('teacherNotes')}</div>
+            {s.notes ? (
+              <ul className="space-y-1">
+                <li><span className="font-semibold">{t('notesToday')}:</span> {s.notes.summary}</li>
+                <li><span className="font-semibold text-emerald-700">{t('notesImproved')}:</span> {s.notes.improved}</li>
+                <li><span className="font-semibold text-amber-700">{t('notesNeedsWork')}:</span> {s.notes.needsWork}</li>
+                <li><span className="font-semibold text-indigo-700">{t('notesNextGoal')}:</span> {s.notes.nextGoal}</li>
+                <li className="pt-1 text-xs text-slate-500">✅ {t('savedToMemory')}</li>
+              </ul>
+            ) : s.saveError ? (
+              <div className="text-red-600">
+                {t('saveFailed')} <button className="underline" onClick={retrySave}>{t('tryAgain')}</button>
+              </div>
+            ) : (
+              <div className="animate-pulse text-slate-500">{t('writingNotes')}</div>
+            )}
+          </div>
           <div className="mt-4 flex justify-end gap-2">
-            <button onClick={() => { leaveLesson(); void startLesson() }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white">{t('again')}</button>
+            <button data-testid="new-lesson" disabled={s.saving} onClick={() => { leaveLesson(); void startLesson() }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white disabled:opacity-50">{t('again')}</button>
             <button onClick={leaveLesson} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white">{t('close')}</button>
           </div>
         </div>
