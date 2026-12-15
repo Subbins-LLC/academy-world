@@ -1,3 +1,4 @@
+import { LaunchChecklist, useLaunchSteps, type LaunchStepId } from './LaunchChecklist'
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useState } from 'react'
@@ -36,9 +37,11 @@ export function parseCsv(text: string): PersonIn[] {
 }
 
 /** Academy setup for the owner (SPEC Phase 9): settings, classes, people and invite links. */
-export function SetupPanel({ onClose }: { onClose: () => void }) {
+export function SetupPanel({ onClose, onOpenUnits }: { onClose: () => void; onOpenUnits: () => void }) {
   const { t } = useT()
   const [tab, setTab] = useState<'settings' | 'classes' | 'people' | 'privacy'>('settings')
+  const steps = useLaunchSteps()
+  const go = (id: LaunchStepId) => (id === 'unit' ? onOpenUnits() : setTab(id === 'teacher' ? 'settings' : id === 'class' ? 'classes' : 'people'))
   return (
     <div data-testid="setup-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
       <div className="flex items-center justify-between border-b bg-white px-4 py-3">
@@ -52,6 +55,7 @@ export function SetupPanel({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      {steps && <LaunchChecklist steps={steps} onGo={go} />}
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {tab === 'settings' && <Settings />}
         {tab === 'classes' && <Classes />}
@@ -79,6 +83,7 @@ function Settings() {
       'settings.teacherVoice': f.teacherVoice,
       'settings.lessonLength': f.lessonLength,
       'settings.color': f.color,
+      'settings.savedAt': serverTimestamp(), // the launch checklist's "Name your AI teacher" step
       'settings.dailyPracticeLimit': Math.max(0, Math.floor(Number(f.dailyPracticeLimit) || 0)),
       'settings.showPracticeBoard': f.showPracticeBoard !== false,
     })

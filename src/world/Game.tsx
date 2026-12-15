@@ -14,6 +14,7 @@ import { ParentView } from '../parent/ParentView'
 import { UnitsPanel } from '../units/UnitsPanel'
 import { TeacherRoom } from '../teacher-room/TeacherRoom'
 import { SetupPanel } from '../setup/SetupPanel'
+import { useLaunchSteps } from '../setup/LaunchChecklist'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
@@ -70,6 +71,8 @@ export function Game() {
   const [room, setRoom] = useState<RoomId>('courtyard')
   const [spot, setSpot] = useState<Spot>(null)
   const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
+  const launch = useLaunchSteps() // a new academy's setup progress (null for the demo academy)
+  const launchLeft = launch ? launch.filter((s) => !s.done).length : 0
   // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
   const myTeacherId: TeacherId = academy.myTeacherId ?? 'ms-kim'
   useEffect(() => setStageTeacher(myTeacherId), [myTeacherId])
@@ -281,6 +284,11 @@ export function Game() {
           {role === 'owner' && (
             <button data-testid="hud-setup" onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
               ⚙️ {t('setupBtn')}
+              {launchLeft > 0 && launch && (
+                <span data-testid="setup-progress" className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
+                  {launch.length - launchLeft}/{launch.length}
+                </span>
+              )}
             </button>
           )}
           {role === 'owner' && (
@@ -351,7 +359,7 @@ export function Game() {
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
       {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
       {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
-      {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} />}
+      {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} onOpenUnits={() => setPanel('units')} />}
       {panel === 'group' && <GroupClass onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
