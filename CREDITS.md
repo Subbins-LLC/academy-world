@@ -50,3 +50,8 @@ Original license files: `public/audio/License-kenney-*.txt`. The soft room tone 
 ## Pictures
 
 The picture-talk lesson pictures (park, birthday party, rainy street) are SVG drawings made for this project.
+
+## Software
+
+Open-source libraries are listed in `package.json` (all permissive licenses). Added this week for invite cards:
+`qrcode` (MIT, https://github.com/soldair/node-qrcode).
