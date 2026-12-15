@@ -20,12 +20,12 @@ One-line pitch: "A whole academy run by AI staff who remember every student, and
 - Speed shows on screen: voice replies with no lag, staff handing off work in seconds.
 - Chris taught English at an academy, so the problems and the demo are real.
 
-## 4. Scope that fits a week (cuts are deliberate)
+## 4. Scope
 - One campus, four rooms: courtyard, classroom, front office, owner's room.
 - Low-poly only. Ready-made free models with a CC0 license (for example Kenney or Quaternius packs). Check each license and list it in CREDITS.md. Download only from kenney.nl or quaternius.com and record each file's source page. If a model isn't working in the scene within 30 minutes, stop and ask Chris to pick and download one. No custom modeling. Animation: idle and walk for everyone, plus the teacher's talking animations (section 7b).
 - Simple movement: click to move (or WASD), third-person follow camera, no physics beyond walls.
-- AI characters: one teacher, one front desk, one billing clerk. Two kinds of office staff only.
-- Multiplayer is a stretch goal on Friday: up to 6 students sharing a classroom.
+- AI characters: three AI teachers (Ms. Kim first, two more in Phase 15), one front desk, one billing clerk.
+- Group class: up to 6 students sharing a classroom live (Phase 14).
 - Real SMS, real payments and real student data are all out for the buildathon.
 
 ## 5. Stack (suggested; the build agent may propose changes, ask Chris first)
@@ -74,53 +74,74 @@ Approach: the teacher is an animated 3D character standing in the classroom, a l
 - `lessons/{id}`: studentId, turns[], corrections[], score, summary
 - `schedule/{id}`, `trialBookings/{id}`, `invoices/{id}` (test mode), `staffLog/{id}` (who did what, for the owner's board)
 - `reports/{studentId_week}`: en, ko, sentAt
-- `presence/{roomId}` for the Friday multiplayer stretch
+- `presence/{roomId}` for the group class
+- Added in Phases 7 to 16: `classes/{id}` (level, teacher, current unit), `units/{id}` (target phrases, grammar point, practice prompts), `skills/{studentId}` (each grammar point or phrase: new, practising, mastered), `teacherNotes/{id}`, `missions/{id}`, `safetyLog/{id}`, `usage/{academyId_month}`
 - Security rules: users see only their academy; parents see only their own children.
 
 ## 10. Demo data
-Seed one academy ("Sunshine English Academy") with 20 made-up students, made-up parents, and two weeks of lesson history and memory, so the teacher has something to recall. No real people's data.
+Seed one academy ("Sunshine English Academy") with 20 made-up students, made-up parents, and two weeks of lesson history and memory, so the teacher has something to recall. From Phase 7: three classes at different levels with four weekly units each, and a made-up human teacher account. No real people's data.
 
 ## 11. Build phases
-Build in this order. Each phase ends with a done check. **Don't start the next phase until its done check passes.** At the end of each phase, show Chris the check result and commit. If a phase runs more than half a day late, stop and ask Chris what to cut. Phases 1 to 3 are the demo; protect them first.
+Build in this order. Each phase ends with a done check. **Don't start the next phase until its done check passes.** Before committing a phase, re-run every earlier done check: nothing that worked may break. At the end of each phase, show Chris the result, commit and stop. If a phase runs more than half a day late, stop and ask Chris what to cut. A feature that needs a new AI model waits for Chris to pick it.
 
-**Phase 1: Foundation (Mon night)**
-- Scaffold Vite + React + TypeScript + React Three Fiber + drei + Tailwind, with English and Korean UI strings.
-- Firebase Auth with the four roles, Firestore data model and security rules (section 9).
-- Seed script for the demo academy (section 10), made-up people only.
-- Blockout campus with four rooms, a walking avatar (click to move or WASD) and a follow camera.
-- Cloud Function stubs that call the Fireworks API, reading model names from env vars.
-- One-click demo login buttons (section 8).
-- Build in this order so a late night still leaves something working: 1. campus blockout with plain shapes (no model downloads yet), 2. seed data, 3. one working Fireworks call, 4. one-click demo login, 5. full role rules. If it gets late, the role rules can finish first thing Tuesday.
-- *Done check:* the campus opens in the browser; you can walk into all four rooms both ways; the seed loads 20 students with memory; a parent account can't read another family's child.
+**Done (Mon Dec 14):** the first plan's Phases 1 to 5: foundation, the teacher talks, the teacher remembers, office and owner, performance pass. Still open: deploy, seeding the real project, and Chris's own voice check in Chrome.
 
-**Phase 2: The teacher talks (Tue)**
-- The teacher character (CC0 model) in a furnished classroom. Walk up, press Talk or hold Space.
-- Voice in, the teacher's reply by voice, transcript board, gentle corrections, running score.
-- Camera moves in to the close-up; mouth moves with speech, blinking, nods (section 7b).
-- *Done check:* speak a sentence and the teacher answers by voice within about 2 seconds, with the transcript and a correction on the board.
+**Phase 6: Go live early (Tue morning)**
+- Deploy to Firebase Hosting once Chris approves the Blaze plan, seed the real project, and redeploy at the end of each later phase (ask Chris each time). If Chris doesn't approve billing yet, keep building on the emulators.
+- *Done check:* section 13 passes on the live link, and Chris has had a voice lesson in Chrome.
 
-**Phase 3: The teacher remembers (Wed, decides the demo)**
-- Greeting recalls something specific from memory; the lesson targets the student's weak point; scorecard at the end; memory updated afterwards.
-- Tune for speed.
-- *Done check:* run two lessons in a row as one demo student; the second greeting brings up something from the first. Replies stay within about 2 seconds.
+**Phase 7: This week's unit (Tue)**
+- Each class has a weekly unit: target phrases, a grammar point and practice prompts. The owner or teacher picks the current unit.
+- Paste a textbook page or word list and the AI drafts a unit; the teacher edits it before publishing.
+- Ms. Kim's lesson mixes the class's unit with the student's own weak spots. Parent reports mention the unit.
+- *Done check:* two students in the same class practise the same unit, each with their own mistakes mixed in; a pasted word list becomes a usable unit in under 30 seconds.
 
-**Phase 4: Office and owner (Thu)**
-- Front desk parent chat (questions, book a trial class, move or cancel a class).
-- Billing clerk drafts test invoices and flags unpaid ones; visible hand-off animation; owner's board logs it.
-- Owner's board: today's classes, practice minutes, students slipping, trial bookings, "Write this week's parent reports" in English and Korean. Parent view page.
-- *Done check:* a parent books a trial in chat and it shows on the schedule and the owner's board within seconds; one click writes all 20 reports in both languages.
+**Phase 8: The human teacher (Tue)**
+- A teacher's room (in the 3D campus and as a page): class list, each student's AI lessons, transcripts, Ms. Kim's notes, practice minutes and flagged moments.
+- The teacher leaves a note for Ms. Kim ("focus on past tense with Jiwoo") and the next lesson follows it. The teacher can correct Ms. Kim's notes.
+- *Done check:* a teacher note shows up in the next lesson's greeting and practice.
 
-**Phase 5: Look, speed and launch (Fri)**
-- Low-poly models and furniture for the other rooms, idle front desk and billing characters, all listed in CREDITS.md.
-- Performance pass, judge login, deploy to Firebase Hosting (ask Chris first). Record demo clips.
-- *Done check:* section 13 passes on the deployed link in a normal laptop browser.
+**Phase 9: Academy setup and accounts (Wed)**
+- A new academy can sign up from empty. The owner adds classes, teachers, students and parents (form and CSV import) and gets an invite link per person to copy (no email sent).
+- Academy settings: name, colors, lesson length, and the AI teacher's name, look and voice.
+- *Done check:* from an empty academy to a student taking a lesson in under 5 minutes without demo data; rules tests prove one academy can't see another's data.
 
-**Phase 6: Demo video and submit (Sat to Sun)**
-- Sat: edit the demo video (section 12). Sun: buffer and final fixes; submit before 12:59 AM Mon Nampa time.
+**Phase 10: Trust and safety (Wed)**
+- A safety test suite of off-topic, unsafe and personal-detail prompts, all handled well. An owner-visible safety log. Per-student data export and delete. A privacy page. AI labels everywhere. A monthly AI-usage cap per academy.
+- *Done check:* the safety suite passes 100%; deleting a student removes their memory, lessons and reports.
 
-**Stretch, only if Phases 1 to 5 are done:** multiplayer classroom (up to 6 students).
+**Phase 11: Levels and lesson types (Wed)**
+- Levels from Pre-A1 to B2 set vocabulary, sentence length and speaking speed. A short placement chat on the first visit sets the level. Ms. Kim adjusts difficulty live.
+- Lesson types: free conversation, role-play scenes (ordering at a café, a doctor visit, a school club interview), picture description (a CC0 picture on the board) and story retell.
+- *Done check:* a Pre-A1 and a B1 demo student get clearly different lessons on the same unit; placement gives sensible levels to three scripted students.
 
-**If time runs short, cut in this order:** 1. multiplayer, 2. models and furniture outside the classroom, 3. parent view page, 4. billing clerk (the front desk still logs a hand-off). Never cut Phases 1 to 3.
+**Phase 12: Progress you can see (Thu)**
+- A skill map per student: each grammar point and phrase moves from new to practising to mastered, based on lesson evidence. Progress charts on the parent view, the owner's board and the teacher's room. A printable monthly certificate in English and Korean.
+- *Done check:* after three lessons with improving accuracy on one grammar point, it moves to mastered and the parent chart shows it.
+
+**Phase 13: Practice habits (Thu)**
+- Daily 5-minute missions built from each student's weak points, streaks, badges, and cosmetic items for the avatar on campus. A class board of practice minutes that the academy can turn off.
+- *Done check:* finishing a mission updates the streak, badge and parent view the same day.
+
+**Phase 14: Group class (Thu)**
+- Up to 6 students share the classroom live. Ms. Kim runs turn-taking, pair practice and a group score; memory stays per student.
+- *Done check:* three browser sessions take one group lesson, and each student's memory is updated with their own turns.
+
+**Phase 15: More teachers and tablets (Fri)**
+- Two more AI teachers, each with their own name, look, voice and style: one for young kids (phonics, slow and playful) and one for teens (debate and opinions). Each class picks its teacher.
+- Touch controls, so the campus and lessons work in an iPad or phone browser.
+- *Done check:* a full lesson works on an iPad-sized touch screen; each teacher keeps the same name, look and voice every lesson.
+
+**Phase 16: Ready to sell (Fri)**
+- Landing page in English and Korean, pricing page (per student per month), usage metering per academy (lesson minutes and an AI cost estimate) on the owner's board.
+- *Done check:* the owner's board shows this month's lesson minutes and cost estimate, matching the lessons actually run.
+
+**Phase 17: Demo video and submit (Sat to Sun)**
+- Sat: record clips and edit the demo video (section 12). Sun: buffer, final fixes, final deploy; submit before 12:59 AM Mon Nampa time.
+
+**Stretch, only if Phases 6 to 16 are done:** pronunciation feedback (needs a speech model Chris picks), textbook photo import (needs a vision model Chris picks), weekly lesson-plan suggestions for the human teacher.
+
+**If time runs short, cut in this order:** 1. Phase 15, 2. Phase 14, 3. Phase 13, 4. Phase 16 except the pricing page, 5. Phase 12 charts (keep the skill map). Never cut Phases 6 to 11.
 
 Event dates (Nampa time): showcase and submissions open Fri Dec 18 at 10 AM. Daily Ultra-fast challenges (Dec 15 to 19) post at 10 AM; the public post is Chris's to make.
 
@@ -134,4 +155,5 @@ Event dates (Nampa time): showcase and submissions open Fri Dec 18 at 10 AM. Dai
 ## 13. Done means
 - A judge can open the link, enter with one click as the demo student, walk to the teacher and have a lesson in which the teacher recalls past lessons.
 - Front desk, billing and the owner's board work with the demo academy.
-- Deployed to Firebase Hosting; runs smoothly on a normal laptop browser.
+- An academy owner can sign up from empty, set up a class and its weekly unit, and have a student take a lesson the same day.
+- Deployed to Firebase Hosting; runs smoothly on a normal laptop browser and an iPad.
