@@ -147,7 +147,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
 
         <Card title={`⏱️ ${t('practiceMinutes')}`}>
           <div data-testid="practice-minutes" className="text-3xl font-extrabold">{minutesWeek}<span className="ml-1 text-base font-semibold text-slate-500">{t('minThisWeek')}</span></div>
-          <div className="text-xs text-slate-500">{t('lastWeek')}: {lastWeekMinutes} · {thisWeek.length} {t('lessonsThisWeek')}</div>
+          <div className="text-xs text-slate-500">{t('lastWeek')}: {lastWeekMinutes} {t('minShort')} · {thisWeek.length} {t('lessonsThisWeek')}</div>
           <div className="mt-2 max-h-28 overflow-y-auto text-xs">
             {[...new Set(thisWeek.map((l) => l.studentId as string))].slice(0, 8).map((id) => (
               <div key={id} className="flex justify-between"><span>{names.get(id)}</span><span>{thisWeek.filter((l) => l.studentId === id).reduce((s, l) => s + (l.minutes || 0), 0)} min</span></div>
