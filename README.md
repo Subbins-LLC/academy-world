@@ -29,6 +29,7 @@ a safety log, per-student export and delete.
    Sunny books it and hands billing a job; a paper flies across the office to Ben.
 3. Sign out → **Academy Owner**. The owner's room has a live wall: today's numbers and what your AI staff just did.
    **Open the owner's board** → **Write this week's parent reports** (20 reports, English and Korean, in seconds).
+   The **AI speed** card shows each AI role's response time and provider; **Measure now** times a fresh teacher-model call.
 4. Back on the landing page: **Start your free pilot** creates a real, empty academy. Add a class, snap a textbook page,
    share a student's link, and that student can take a lesson the same day.
 
