@@ -14,5 +14,6 @@ export function useMedia(q: string): boolean {
   return on
 }
 
-export const usePhone = () => useMedia('(max-width: 639px)')
+/** A phone in either orientation: narrow, or wide but short (held sideways). */
+export const usePhone = () => useMedia('(max-width: 639px), (max-height: 500px)')
 export const useTouch = () => useMedia('(pointer: coarse)')

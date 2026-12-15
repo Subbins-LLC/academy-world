@@ -19,6 +19,7 @@ const check = (ok: boolean, label: string) => {
 type Device = { name: string; width: number; height: number; touch: boolean; scale: number }
 const DEVICES: Device[] = [
   { name: 'phone', width: 390, height: 844, touch: true, scale: 2 },
+  { name: 'phone-wide', width: 844, height: 390, touch: true, scale: 2 },
   { name: 'tablet', width: 820, height: 1180, touch: true, scale: 2 },
   { name: 'tablet-wide', width: 1180, height: 820, touch: true, scale: 1 },
   { name: 'desktop', width: 1440, height: 900, touch: false, scale: 1 },

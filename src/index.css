@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* A phone held sideways: wide like a tablet, but short. It gets the phone layout. */
+@custom-variant short (@media (max-height: 500px));
 
 html, body, #root { height: 100%; margin: 0; }
 /* Phone browsers: use the height that is actually visible (with the toolbars showing) and never bounce or

@@ -6,6 +6,7 @@ Example: Held Space and said "I go school" - Ms. Kim didn't correct it - expecte
 ## Open
 
 ## Fixed
+- (Device audit, Dec 15) Phone held sideways: d-pad over the guide card, owner buttons in two rows, mission card covering half the screen -> Fixed: short screens use the phone layout.
 - (Device audit, Dec 15) Phones and upright tablets showed only a close-up of the courtyard floor -> Fixed: portrait screens step the camera back. The "Teacher's Room" label floated under the avatar like a name tag -> now sits on the door. Labels cut off at the screen edge or piled under the HUD -> clamped and hidden behind HUD cards.
 - (Device audit, Dec 15) Owner's HUD buttons wrapped onto a second row over the guide card on phones -> Fixed: sound, language and sign out fold into one ⋯ menu.
 - (Device audit, Dec 15) Lesson on a phone: the Send button ran off the screen and the board covered Ms. Kim's face -> Fixed: board as a bottom sheet, teacher raised, status pills moved, input bar fits.

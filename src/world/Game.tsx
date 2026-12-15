@@ -310,7 +310,7 @@ export function Game() {
           )}
           {role === 'owner' && (
             <button data-testid="hud-setup" aria-label={t('setupBtn')} title={t('setupBtn')} onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
-              ⚙️<span className="hidden sm:inline"> {t('setupBtn')}</span>
+              ⚙️<span className="hidden sm:inline short:!hidden"> {t('setupBtn')}</span>
               {launchLeft > 0 && launch && (
                 <span data-testid="setup-progress" className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                   {launch.length - launchLeft}/{launch.length}
@@ -320,36 +320,36 @@ export function Game() {
           )}
           {role === 'owner' && (
             <button data-testid="hud-owner-board" aria-label={t('ownerBoard')} title={t('ownerBoard')} onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
-              📋<span className="hidden sm:inline"> {t('ownerBoard')}</span>
+              📋<span className="hidden sm:inline short:!hidden"> {t('ownerBoard')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
             <button data-testid="hud-teacher-room" aria-label={t('teacherRoom')} title={t('teacherRoom')} onClick={() => setPanel(panel === 'teacherRoom' ? null : 'teacherRoom')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              🧑‍🏫<span className="hidden sm:inline"> {t('teacherRoom')}</span>
+              🧑‍🏫<span className="hidden sm:inline short:!hidden"> {t('teacherRoom')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
             <button data-testid="hud-units" aria-label={t('weeklyUnits')} title={t('weeklyUnits')} onClick={() => setPanel(panel === 'units' ? null : 'units')} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              📚<span className="hidden sm:inline"> {t('weeklyUnits')}</span>
+              📚<span className="hidden sm:inline short:!hidden"> {t('weeklyUnits')}</span>
             </button>
           )}
           {role === 'parent' && (
             <>
               <button data-testid="hud-parent-view" aria-label={t('myChild')} title={t('myChild')} onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
-                👪<span className="hidden sm:inline"> {t('myChild')}</span>
+                👪<span className="hidden sm:inline short:!hidden"> {t('myChild')}</span>
               </button>
               <button data-testid="hud-front-desk" aria-label={t('chatFrontDesk')} title={t('chatFrontDesk')} onClick={() => setPanel(panel === 'desk' ? null : 'desk')} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow">
-                💬<span className="hidden sm:inline"> {t('chatFrontDesk')}</span>
+                💬<span className="hidden sm:inline short:!hidden"> {t('chatFrontDesk')}</span>
               </button>
             </>
           )}
           {profile && (
-            <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow sm:block">
+            <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow sm:block short:!hidden">
               <span className="font-semibold">{profile.displayName}</span>
               <span className="ml-2 text-slate-500">{t(`role.${profile.role}`)}</span>
             </div>
           )}
-          <div className="hidden items-center gap-2 sm:flex">
+          <div className="hidden items-center gap-2 sm:flex short:!hidden">
             <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {muted ? '🔇' : '🔊'}
             </button>
@@ -361,7 +361,7 @@ export function Game() {
             </button>
           </div>
           {/* Phones: sound, language and sign out live in one menu, so the role buttons fit on a single row. */}
-          <div data-hud-menu className="relative sm:hidden">
+          <div data-hud-menu className="relative hidden max-sm:block short:!block">
             <button data-testid="hud-menu" onClick={() => setMenu(!menu)} aria-label={t('menu')} aria-expanded={menu} className="min-h-[40px] min-w-[40px] rounded-xl bg-white/90 px-3 py-2 text-sm font-bold shadow">
               {muted ? '🔇' : '⋯'}
             </button>

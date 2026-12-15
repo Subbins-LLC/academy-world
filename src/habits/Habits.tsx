@@ -32,12 +32,12 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
   if (phone && !expanded)
     return (
       <button data-testid="mission-chip" data-hud-block onClick={() => setExpanded(true)}
-        className="pointer-events-auto absolute bottom-[200px] right-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
+        className="pointer-events-auto absolute bottom-[200px] right-3 short:bottom-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
         🎯 {doneToday ? '✅' : t('todaysMission')} <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>
       </button>
     )
   return (
-    <div data-testid="mission-card" data-hud-block className="pointer-events-auto absolute right-3 top-auto bottom-[200px] w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
+    <div data-testid="mission-card" data-hud-block className="pointer-events-auto absolute right-3 top-auto bottom-[200px] short:bottom-2 short:max-h-[calc(100%-5.5rem)] short:overflow-y-auto w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
       {phone && <button data-testid="mission-close" onClick={() => setExpanded(false)} aria-label="Close" className="absolute right-1 top-1 grid h-8 w-8 place-items-center text-slate-400">✕</button>}
       <div className="flex items-center justify-between">
         <div className="font-bold">🎯 {t('todaysMission')}</div>
