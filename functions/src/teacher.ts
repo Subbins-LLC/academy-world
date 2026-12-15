@@ -7,8 +7,34 @@ import { synthesize, VOICE_SECRETS } from './voice.js'
 import { checkStudentInput, SAFE_REDIRECT, SELF_HARM_REPLY, teacherSentenceUnsafe } from './safety.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
-export const TEACHER = { name: 'Ms. Kim', intro: "I'm Ms. Kim, an AI teacher." }
-export const LESSON_TURNS = 6 // student replies per lesson: about 2 to 3 minutes
+/** Academy settings that shape the lesson (Phase 9). Defaults are the demo academy's. */
+export interface AcademySettings {
+  name: string
+  teacherName: string
+  teacherVoice: string | null
+  teacherLook: string
+  /** student replies per lesson: 4 short, 6 normal (about 2 to 3 minutes), 8 long */
+  lessonTurns: number
+}
+export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6 }
+const LESSON_LENGTH: Record<string, number> = { short: 4, normal: 6, long: 8 }
+
+const academyCache = new Map<string, { at: number; s: AcademySettings }>()
+export async function loadAcademy(academyId: string): Promise<AcademySettings> {
+  const hit = academyCache.get(academyId)
+  if (hit && Date.now() - hit.at < 60_000) return hit.s
+  const d = (await getFirestore().doc(`academies/${academyId}`).get()).data() ?? {}
+  const st = (d.settings ?? {}) as Record<string, unknown>
+  const s: AcademySettings = {
+    name: String(d.name ?? DEFAULT_SETTINGS.name),
+    teacherName: String(st.teacherName ?? d.teacher?.name ?? DEFAULT_SETTINGS.teacherName).slice(0, 40),
+    teacherVoice: typeof st.teacherVoice === 'string' && /^en-US-Chirp3-HD-[A-Za-z]+$/.test(st.teacherVoice) ? st.teacherVoice : null,
+    teacherLook: String(st.teacherLook ?? DEFAULT_SETTINGS.teacherLook),
+    lessonTurns: LESSON_LENGTH[String(st.lessonLength ?? 'normal')] ?? 6,
+  }
+  academyCache.set(academyId, { at: Date.now(), s })
+  return s
+}
 
 export interface StudentContext {
   studentId: string
@@ -29,6 +55,7 @@ export interface StudentContext {
   unit: Unit | null
   /** Active notes from the human teacher to Ms. Kim (Phase 8), newest first */
   teacherNotes: { id: string; text: string; author: string }[]
+  academy: AcademySettings
 }
 
 export interface Unit {
@@ -82,6 +109,7 @@ export async function loadStudent(studentId: string, fresh = false): Promise<Stu
     memory: m.exists ? (m.data() as StudentContext['memory']) : null,
     unit: await loadUnit(d.classId),
     teacherNotes: await loadTeacherNotes(studentId, d.academyId),
+    academy: await loadAcademy(d.academyId),
   }
   cache.set(studentId, { at: Date.now(), ctx })
   return ctx
@@ -134,7 +162,7 @@ The lesson mixes this unit with ${ctx.firstName}'s own recurring mistakes. When 
 }
 
 export function systemPrompt(ctx: StudentContext): string {
-  return `You are ${TEACHER.name}, a warm, upbeat AI English teacher at Sunshine English Academy. You are giving a short spoken lesson to ${ctx.firstName}, ${ctx.age ? `age ${ctx.age}, ` : ''}level: ${ctx.level}. You are an AI and say so if asked.
+  return `You are ${ctx.academy.teacherName}, a warm, upbeat AI English teacher at ${ctx.academy.name}. You are giving a short spoken lesson to ${ctx.firstName}, ${ctx.age ? `age ${ctx.age}, ` : ''}level: ${ctx.level}. You are an AI and say so if asked.
 
 Rules:
 - Your words are read aloud. Use 1 to 3 short sentences, under 40 words. No emojis, no markdown, no lists.
@@ -169,29 +197,30 @@ export function stageNote(ctx: StudentContext, turn: number): string {
     const last = ctx.memory?.lastLessons?.[0]?.summary
     return [
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
-      firstMeeting ? `This is your first lesson together: include exactly "${TEACHER.intro}"` : '',
+      firstMeeting ? `This is your first lesson together: include exactly "I'm ${ctx.academy.teacherName}, an AI teacher."` : '',
       last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
       note ? `Then say in one short, friendly sentence that ${note.author} asked you to work on this today: "${note.text}".` : '',
       u ? `Say that this week's unit is "${u.title}", then ask this warm-up question in simple words: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
   }
+  const N = ctx.academy.lessonTurns
+  if (turn === N - 1)
+    return `Praise their last answer (correct it if needed). Tell them the lesson is finished and say one thing they did well${u ? ` with "${u.title}"` : ''}. Say goodbye.`
+  if (turn > N - 1) return `The lesson is over. Say a short, warm goodbye.`
+  if (turn === N - 2 && N >= 5)
+    return u
+      ? `Teach one target phrase from this week's unit ("${u.targetPhrases[0]}") with a short example, and ask them to use it in a sentence.`
+      : `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
   if (turn === 1)
     return u
       ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with this question: "${prompt(1)}"`
       : `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
-  if (turn === 2) return `Respond, then practise ${ctx.firstName}'s own weak point (${weak}): ask a question that makes them use it.`
-  if (turn === 3 && note) return `Respond, then practise ${weak} once more with a new question.`
-  if (turn === 3)
-    return u
-      ? `Respond, then go back to this week's unit: "${prompt(2)}" Encourage them to use ${u.grammarPoint.name}.`
-      : `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
-  if (turn === 4)
-    return u
-      ? `Teach one target phrase from this week's unit ("${u.targetPhrases[0]}") with a short example, and ask them to use it in a sentence.`
-      : `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
-  if (turn === 5)
-    return `Praise their use of the phrase (correct it if needed). Tell them the lesson is finished and say one thing they did well${u ? ` with "${u.title}"` : ''}. Say goodbye.`
-  return `The lesson is over. Say a short, warm goodbye.`
+  if (turn === 2) return `Respond, then practise ${note ? weak : `${ctx.firstName}'s own weak point (${weak})`}: ask a question that makes them use it.`
+  // Middle turns alternate between the unit and the weak point (or the teacher's note).
+  if (note || turn % 2 === 0) return `Respond, then practise ${weak} once more with a new question.`
+  return u
+    ? `Respond, then go back to this week's unit: "${prompt(turn - 1)}" Encourage them to use ${u.grammarPoint.name}.`
+    : `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
 }
 
 interface TurnInput {
@@ -238,7 +267,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
-    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text) : null
+    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, ctx.academy.teacherVoice) : null
     chain = chain.then(async () => {
       const out = ev.type === 'say' && audio ? { ...ev, audio: (await audio)?.toString('base64') ?? null } : ev
       if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
@@ -278,6 +307,6 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   if (!stopped) for (const ev of parser.end()) await send(ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? { type: 'say', text: SAFE_REDIRECT } : ev)
 
   await chain
-  const end = turn >= LESSON_TURNS - 1
+  const end = turn >= ctx.academy.lessonTurns - 1
   return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })

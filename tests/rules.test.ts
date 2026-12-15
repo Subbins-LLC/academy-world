@@ -40,6 +40,11 @@ beforeAll(async () => {
     await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
     await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
     await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a', type: 'class' })
+    // One document of every kind in academy A, for the cross-academy sweep below.
+    await setDoc(doc(db, 'trialBookings', 't1'), { academyId: A, parentUid: 'parent1', childName: 'x' })
+    await setDoc(doc(db, 'staffLog', 'l2'), { academyId: A, who: 'teacher', what: 'x' })
+    await setDoc(doc(db, 'invites', 'ABC123'), { academyId: A, role: 'student', name: 'x' })
+    await setDoc(doc(db, 'users', 'ownerA'), { academyId: A, role: 'owner' })
     await setDoc(doc(db, 'teacherNotes', 'n1'), { academyId: A, studentId: 's01', text: 'Focus on past tense', active: true })
     await setDoc(doc(db, 'classes', 'eagles'), { academyId: A, name: 'Eagles', currentUnitId: 'eagles-u2' })
     await setDoc(doc(db, 'units', 'eagles-u2'), { academyId: A, classId: 'eagles', status: 'published', title: 'Last weekend' })
@@ -108,6 +113,28 @@ describe('schedule changes, trials and reports stay within the family', () => {
     await assertSucceeds(getDoc(doc(as('parent2'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'schedule/trial-x')))
     await assertSucceeds(getDoc(doc(as('owner'), 'reports/s03_2026-W51')))
+  })
+})
+
+describe('one academy cannot see another academy\'s data (Phase 9)', () => {
+  const everyKind = [
+    'academies/sunshine', 'users/ownerA', 'students/s01', 'memory/s01', 'lessons/s01-l1', 'reports/s01_2026-W51',
+    'schedule/c1', 'schedule/moved-s01', 'trialBookings/t1', 'invoices/s01-2026-12', 'staffLog/l2',
+    'classes/eagles', 'units/eagles-u2', 'teacherNotes/n1', 'invites/ABC123',
+  ]
+  it("another academy's owner can read none of it", async () => {
+    const db = as('otherOwner')
+    for (const path of everyKind) await assertFails(getDoc(doc(db, path)))
+  })
+  it("another academy's owner can write none of it", async () => {
+    const db = as('otherOwner')
+    for (const path of everyKind) await assertFails(setDoc(doc(db, path), { academyId: B, hacked: true }))
+  })
+  it('invites are visible to staff only and never writable from the browser', async () => {
+    await assertSucceeds(getDoc(doc(as('owner'), 'invites/ABC123')))
+    await assertFails(getDoc(doc(as('parent1'), 'invites/ABC123')))
+    await assertFails(getDoc(doc(as('student1'), 'invites/ABC123')))
+    await assertFails(setDoc(doc(as('owner'), 'invites/NEW1'), { academyId: A, role: 'owner', name: 'me' }))
   })
 })
 

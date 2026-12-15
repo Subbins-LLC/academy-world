@@ -2,6 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { db } from '../lib/firebase'
+import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { FrontDeskChat } from '../office/FrontDeskChat'
@@ -11,6 +12,7 @@ import { OwnerBoard } from '../owner/OwnerBoard'
 import { ParentView } from '../parent/ParentView'
 import { UnitsPanel } from '../units/UnitsPanel'
 import { TeacherRoom } from '../teacher-room/TeacherRoom'
+import { SetupPanel } from '../setup/SetupPanel'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
@@ -21,7 +23,7 @@ import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
 import { Player, playerState } from './Player'
 
 type Spot = 'teacher' | 'desk' | 'ownerBoard' | 'teacherDesk' | null
-type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | null
+type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | null
 
 /** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
 function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
@@ -46,6 +48,7 @@ function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
 export function Game() {
   const { t, toggle } = useT()
   const { profile, leave } = useSession()
+  const academy = useAcademy()
   const role = profile?.role
   const [target, setTarget] = useState<Vec2 | null>(null)
   const [room, setRoom] = useState<RoomId>('courtyard')
@@ -94,6 +97,16 @@ export function Game() {
 
   useEffect(() => () => leaveLesson(), [])
 
+  // A brand-new academy's owner lands in setup the first time.
+  useEffect(() => {
+    if (role !== 'owner' || academy.demo || !academy.academyId) return
+    const key = `setupSeen-${academy.academyId}`
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, '1')
+      setPanel('setup')
+    }
+  }, [role, academy.demo, academy.academyId])
+
   const pill = 'rounded-full bg-white/85 px-3 py-1 text-sm font-semibold text-slate-800 shadow'
   const staffLabel = (id: 'frontDesk' | 'billing', name: string, title: string, color: string): LabelSpec => ({
     id: `staff-${id}`,
@@ -125,7 +138,7 @@ export function Game() {
       at: [TEACHER_POS[0], TEACHER_HEIGHT + 0.45, TEACHER_POS[2]],
       hidden: lessonActive,
       maxDistance: 30,
-      content: <div className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-bold text-white shadow-lg">🤖 Ms. Kim · {t('aiTeacherBadge')}</div>,
+      content: <div className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-bold text-white shadow-lg">🤖 {academy.teacherName} · {t('aiTeacherBadge')}</div>,
     },
     staffLabel('frontDesk', 'Sunny', t('aiFrontDesk'), 'bg-sky-600'),
     staffLabel('billing', 'Ben', t('aiBilling'), 'bg-violet-600'),
@@ -145,7 +158,7 @@ export function Game() {
         <color attach="background" args={['#bfe3f5']} />
         <hemisphereLight args={['#ffffff', '#b8b0a0', 1.25]} />
         <ambientLight intensity={0.25} />
-        {/* warm fill light on Ms. Kim, so her face reads well in the close-up */}
+        {/* warm fill light on the AI teacher, so her face reads well in the close-up */}
         <pointLight position={[TEACHER_POS[0] + 0.6, 2.4, TEACHER_POS[2] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
         <directionalLight position={[15, 25, 10]} intensity={1.4} castShadow shadow-mapSize={[2048, 2048]}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
@@ -171,6 +184,11 @@ export function Game() {
           {lessonActive && !lessonDone && (
             <button data-testid="end-lesson" onClick={endLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
               {t('endLesson')}
+            </button>
+          )}
+          {role === 'owner' && (
+            <button data-testid="hud-setup" onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
+              ⚙️ {t('setupBtn')}
             </button>
           )}
           {role === 'owner' && (
@@ -227,6 +245,7 @@ export function Game() {
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
       {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
       {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
+      {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && (

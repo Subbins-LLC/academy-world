@@ -20,6 +20,8 @@ interface Session {
   ready: boolean
   enterAsDemo: (r: DemoRole) => Promise<void>
   leave: () => Promise<void>
+  /** Re-read the role after the server changed it (sign-up, accepting an invite). */
+  refresh: () => Promise<void>
 }
 
 const SessionContext = createContext<Session>(null as unknown as Session)
@@ -29,22 +31,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [ready, setReady] = useState(false)
 
+  const loadProfile = async (u: User | null) => {
+    if (!u) return setProfile(null)
+    try {
+      const snap = await getDoc(doc(db, 'users', u.uid))
+      setProfile(snap.exists() ? ({ uid: u.uid, ...snap.data() } as Profile) : null)
+    } catch {
+      setProfile(null)
+    }
+  }
+
   useEffect(
     () =>
       onAuthStateChanged(auth, async (u) => {
         setUser(u)
-        if (u) {
-          try {
-            const snap = await getDoc(doc(db, 'users', u.uid))
-            setProfile(snap.exists() ? ({ uid: u.uid, ...snap.data() } as Profile) : null)
-          } catch {
-            setProfile(null)
-          }
-        } else setProfile(null)
+        await loadProfile(u)
         setReady(true)
       }),
     [],
   )
+
+  const refresh = async () => {
+    const u = auth.currentUser
+    if (!u) return
+    await u.getIdToken(true) // new role claims
+    setUser(u)
+    await loadProfile(u)
+  }
 
   // Test-only: ?e2e=1&as=<demo email> signs in as that seeded demo account (all demo accounts share the public demo password).
   useEffect(() => {
@@ -58,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
   const leave = () => signOut(auth)
 
-  return <SessionContext.Provider value={{ user, profile, ready, enterAsDemo, leave }}>{children}</SessionContext.Provider>
+  return <SessionContext.Provider value={{ user, profile, ready, enterAsDemo, leave, refresh }}>{children}</SessionContext.Provider>
 }
 
 export const useSession = () => useContext(SessionContext)

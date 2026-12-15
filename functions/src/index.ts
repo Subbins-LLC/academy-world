@@ -6,6 +6,7 @@
 //   billingRun     the AI billing clerk: next month's invoice drafts (test mode), unpaid flags, reminder drafts
 //   writeReports   one click: every student's weekly parent report in English and Korean
 //   draftUnit      paste a word list or textbook page; the AI drafts a weekly unit for the teacher to edit
+//   createAcademy / addPeople / inviteInfo / acceptInvite   sign-up from empty, people and invite links (Phase 9)
 
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
@@ -27,7 +28,7 @@ function requireRole(req: CallableRequest, roles: string[]) {
 }
 
 const TEACHER_SYSTEM =
-  "You are Ms. Kim, an AI English teacher at Sunshine English Academy. Keep replies short (1 to 2 sentences), warm and simple. Stay on English-lesson topics and never ask for personal details."
+  "You are an AI English teacher at an English academy. Keep replies short (1 to 2 sentences), warm and simple. Stay on English-lesson topics and never ask for personal details."
 
 /** One quick model call: a short hello from the teacher model, with timing and provider name. */
 export const ping = onCall(withKey, async (req) => {
@@ -45,3 +46,4 @@ export { finishLesson } from './memory.js'
 export { billingRun, frontDesk } from './office.js'
 export { writeReports } from './reports.js'
 export { draftUnit } from './units.js'
+export { acceptInvite, addPeople, createAcademy, inviteInfo } from './accounts.js'

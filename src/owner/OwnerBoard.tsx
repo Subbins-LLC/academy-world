@@ -3,6 +3,7 @@ import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import { KST, kstDayStart, kstDow, kstLabel, kstMonthId, kstWeekId, kstWeekStart } from '../../functions/src/kst'
 import { db, functions } from '../lib/firebase'
+import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 
@@ -25,6 +26,7 @@ const billingRunFn = httpsCallable<object, { drafted: number; flagged: number; m
 /** The owner's board (SPEC section 8): everything the AI staff did, live. */
 export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const { t, lang } = useT()
+  const academy = useAcademy()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const now = Date.now()
@@ -49,7 +51,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const today = kstDayStart(now)
   const todayItems = useMemo(() => {
     const dow = kstDow(now)
-    const classes = schedule.filter((s) => s.type === 'class' && s.day === dow).map((s) => ({ key: s.id, time: s.time as string, text: `${s.className} class · Ms. Kim (AI)`, kind: 'class' }))
+    const classes = schedule.filter((s) => s.type === 'class' && s.day === dow).map((s) => ({ key: s.id, time: s.time as string, text: `${s.className} class · ${academy.teacherName} (AI)`, kind: 'class' }))
     const oneOffs = schedule
       .filter((s) => s.type !== 'class' && ms(s.at) >= today && ms(s.at) < today + KST.DAY)
       .map((s) => ({ key: s.id, time: kstLabel(ms(s.at)).split(', ')[1], text: s.label as string, kind: s.type as string }))
@@ -114,7 +116,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
       <div className="mb-3 flex items-center justify-between">
         <div>
           <div className="text-xl font-extrabold">📋 {t('ownerBoard')}</div>
-          <div className="text-xs text-slate-500">Sunshine English Academy · {kstLabel(now).split(',')[0]} (KST) · {t('liveUpdates')}</div>
+          <div className="text-xs text-slate-500">{academy.name} · {kstLabel(now).split(',')[0]} (KST) · {t('liveUpdates')}</div>
         </div>
         <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
       </div>
@@ -174,7 +176,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
               <div key={l.id} className={recent(l.at) ? 'rounded bg-yellow-50' : ''}>
                 <span className="font-mono text-slate-400">{kstLabel(ms(l.at)).split(', ')[1]}</span>{' '}
                 <span className={`font-semibold ${l.who === 'billing' ? 'text-violet-700' : l.who === 'front-desk' ? 'text-sky-700' : 'text-indigo-700'}`}>
-                  {l.who === 'billing' ? 'Ben' : l.who === 'front-desk' ? 'Sunny' : l.who === 'teacher' ? 'Ms. Kim' : l.who}
+                  {l.who === 'billing' ? 'Ben' : l.who === 'front-desk' ? 'Sunny' : l.who === 'teacher' ? academy.teacherName : l.who}
                 </span>{' '}
                 {l.handoff ? '📄 ' : ''}{l.what}
               </div>

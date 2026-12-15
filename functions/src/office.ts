@@ -4,6 +4,7 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
+import { loadAcademy } from './teacher.js'
 import { KST, kstAt, kstDateId, kstDayStart, kstDow, kstLabel, kstMonthId } from './kst.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
@@ -77,9 +78,10 @@ export const frontDesk = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minI
     return { studentId: d.id, name: s.name as string, firstName: (s.firstName as string) ?? s.name, level: s.level as string, classId: s.classId as string, sessions }
   })
 
-  const facts = `Academy: ${academySnap.get('name') ?? 'Sunshine English Academy'}. English classes for ages 7 to 14, 50 minutes, twice a week, small groups.
+  const settings = await loadAcademy(who.academyId)
+  const facts = `Academy: ${academySnap.get('name') ?? settings.name}. English classes for ages 7 to 14, 50 minutes, twice a week, small groups.
 Monthly fee: 280,000 KRW. A free 50-minute trial class is available for new children.
-Every child also gets extra speaking practice with Ms. Kim, the academy's AI teacher, who remembers each child's progress.
+Every child also gets extra speaking practice with ${settings.teacherName}, the academy's AI teacher, who remembers each child's progress.
 Classes: ${[...new Set(classes.map((c) => c.classId))].map((id) => {
     const cs = classes.filter((c) => c.classId === id)
     return `${cs[0].className} (${cs.map((c) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][c.day]).join(' and ')} at ${cs[0].time})`

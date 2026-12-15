@@ -70,6 +70,12 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Invite links: the owner (and teachers) of the academy can see them; only the server writes them.
+    match /invites/{code} {
+      allow read: if isStaff(resource.data.academyId);
+      allow write: if false;
+    }
+
     // Notes from the human teacher to Ms. Kim: staff only (Ms. Kim reads them on the server).
     match /teacherNotes/{id} {
       allow read: if isStaff(resource.data.academyId);

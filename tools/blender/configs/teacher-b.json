@@ -1,0 +1,39 @@
+{
+ "body": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
+ "parts": [
+  "${SOURCES}/dl-outfits/x/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+ ],
+ "recolor": [
+  {
+   "type": "hue",
+   "image": "T_Peasant_BaseColor",
+   "deg": -40,
+   "sat": 0.9,
+   "val": 0.9
+  },
+  {
+   "type": "tint",
+   "image": "T_Hair",
+   "rgb": [
+    0.12,
+    0.08,
+    0.06
+   ],
+   "strength": 1.0
+  }
+ ],
+ "animationsFile": "${SOURCES}/dl-ual/x/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
+ "animations": [
+  "Idle_Loop",
+  "Idle_Talking_Loop",
+  "Walk_Loop",
+  "Interact"
+ ],
+ "out": "public/models/academy/teacher-b.glb",
+ "wristMargin": 0.19,
+ "coverDistance": 0.08,
+ "jaw": true,
+ "smile": false
+}

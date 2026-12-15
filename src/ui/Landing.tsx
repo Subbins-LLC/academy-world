@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { DEMO_ACCOUNTS, type DemoRole } from '../lib/demoAccounts'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
+import { Signup } from '../setup/Signup'
 
 export function Landing() {
   const { t, toggle } = useT()
   const { enterAsDemo } = useSession()
   const [busy, setBusy] = useState<DemoRole | null>(null)
   const [error, setError] = useState(false)
+  const [signup, setSignup] = useState(false)
 
   const enter = async (r: DemoRole) => {
     setBusy(r)
@@ -45,6 +47,13 @@ export function Landing() {
         </div>
         {error && <p className="mt-4 text-sm text-red-600">{t('signInFailed')}</p>}
       </div>
+      {signup ? (
+        <Signup onCancel={() => setSignup(false)} />
+      ) : (
+        <button data-testid="start-academy" onClick={() => setSignup(true)} className="text-sm font-semibold text-slate-700 underline">
+          {t('startAcademy')} →
+        </button>
+      )}
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp,
 import { useEffect, useMemo, useState } from 'react'
 import { KST, kstDayStart, kstLabel, kstWeekStart } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
+import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 
@@ -13,6 +14,7 @@ const asDocs = (s: { docs: { id: string; data: () => DocumentData }[] }) => s.do
  *  practice minutes, flagged moments; notes for Ms. Kim; corrections to Ms. Kim's notes. */
 export function TeacherRoom({ onClose }: { onClose: () => void }) {
   const { t } = useT()
+  const { teacherName } = useAcademy()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
@@ -138,7 +140,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
                         {l.flagged && <div className="font-semibold text-red-700">⚑ {l.flagReason}</div>}
                         {(l.turns ?? []).map((tn: { who: string; text: string; fix?: { better: string } }, i: number) => (
                           <div key={i}>
-                            <span className="font-semibold">{tn.who === 'teacher' ? 'Ms. Kim' : student.firstName}:</span> {tn.text}
+                            <span className="font-semibold">{tn.who === 'teacher' ? teacherName : student.firstName}:</span> {tn.text}
                             {tn.fix && <span className="ml-1 text-amber-700">✏️ {tn.fix.better}</span>}
                           </div>
                         ))}

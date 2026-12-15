@@ -85,6 +85,8 @@ export function buildDemoData() {
       city: 'Made-up City',
       timezone: 'Asia/Seoul',
       teacher: { name: 'Ms. Kim', label: 'AI teacher', intro: "I'm Ms. Kim, an AI teacher." },
+      demo: true,
+      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'en-US-Chirp3-HD-Sulafat', lessonLength: 'normal', color: '#f97316' },
       createdAt: new Date('2026-09-01T00:00:00+09:00'),
     },
   ])

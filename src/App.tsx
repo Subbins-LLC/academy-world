@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useT } from './lib/i18n'
 import { useSession } from './lib/session'
 import { Landing } from './ui/Landing'
+import { Join } from './setup/Join'
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
@@ -11,6 +12,8 @@ export default function App() {
   const { t } = useT()
   const loading = <div className="flex h-full items-center justify-center text-slate-600">{t('loading')}</div>
   if (!ready) return loading
+  const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
+  if (join) return <Join code={join[1]} />
   if (!user) {
     // Start fetching the 3D code while the visitor reads the landing page.
     void import('./world/Game')

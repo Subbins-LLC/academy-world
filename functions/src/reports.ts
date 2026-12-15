@@ -6,6 +6,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
 import { KST, kstWeekId, kstWeekStart } from './kst.js'
 import { logStaff } from './office.js'
+import { loadAcademy } from './teacher.js'
 
 const CONCURRENCY = 20
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -43,6 +44,8 @@ export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, 
     db.collection('units').where('academyId', '==', academyId).get(),
   ])
   const unitById = new Map(units.docs.map((u) => [u.id, u.data()]))
+  const settings = await loadAcademy(academyId)
+  const tn = settings.teacherName
   const unitOfClass = new Map(classes.docs.map((c) => [c.id, unitById.get(c.get('currentUnitId') as string)]))
   const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))
   const lessonsBy = new Map<string, FirebaseFirestore.DocumentData[]>()
@@ -75,8 +78,8 @@ ${(() => {
         const r = await chat(
           'REPORT_MODEL',
           [
-            { role: 'system', content: "You are Ms. Kim, the AI teacher at Sunshine English Academy, writing a short weekly progress note to a child's parent. Warm, specific, honest, no jargon. 3 to 4 sentences: one thing that went well (with a concrete example), one thing to keep practising, and one tip for home. If the child had few or no lessons, gently say so and encourage them. Sign as \"Ms. Kim (AI teacher)\". Reply with JSON only." },
-            { role: 'user', content: `${facts}\n\nReturn {"en": "the note in English", "ko": "the same note in natural, polite Korean (존댓말), signed \\"김 선생님 (AI 선생님)\\""}` },
+            { role: 'system', content: `You are ${tn}, the AI teacher at ${settings.name}, writing a short weekly progress note to a child's parent. Warm, specific, honest, no jargon. 3 to 4 sentences: one thing that went well (with a concrete example), one thing to keep practising, and one tip for home. If the child had few or no lessons, gently say so and encourage them. Sign as "${tn} (AI teacher)". Reply with JSON only.` },
+            { role: 'user', content: `${facts}\n\nReturn {"en": "the note in English", "ko": "the same note in natural, polite Korean (존댓말), signed with ${tn}'s name in Korean followed by \\"(AI 선생님)\\""}` },
           ],
           { maxTokens: attempt === 1 ? 800 : 1200, temperature: 0.4, json: true },
         )
@@ -86,7 +89,7 @@ ${(() => {
         if (!en || !/[\uac00-\ud7a3]/.test(ko)) throw new Error('empty report')
         await db.doc(`reports/${s.id}_${week}`).set({
           academyId, studentId: s.id, parentIds: st.parentIds ?? [], studentName: st.name, week,
-          en, ko, lessons: ls.length, minutes, writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true,
+          en, ko, lessons: ls.length, minutes, writtenBy: `${tn} (AI teacher)`, aiGenerated: true,
           createdAt: Timestamp.now(), sentAt: null,
         })
         return true

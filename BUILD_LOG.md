@@ -68,3 +68,10 @@ Times are Nampa time (MST).
 
 - 2026-12-14: Teacher's room: a fifth room on the campus (south of the courtyard) and the same view as a page for teachers and the owner: class tabs, students with practice minutes, scores and flags, every AI lesson with its transcript, Ms. Kim's notes (editable by the teacher), flagged moments, and notes for Ms. Kim. New one-click "Teacher" demo login (Ms. Jo, made up).
 - 2026-12-14: Ms. Kim reads a student's active teacher notes before each lesson; the note comes first in the greeting and practice, and is marked used after the lesson. Lessons are flagged when the content filter steps in or the score is very low. Teacher notes are staff-only (rules tests).
+
+## Phase 9: Academy setup and accounts
+- Started: 2026-12-14 23:13 MST
+- Done check passed: 2026-12-15 23:31 MST (empty academy -> student's lesson in 49 s, greeted by the academy's own AI teacher "Ms. Rivera"; rules sweep: another academy can read or write none of 15 kinds of data)
+
+- 2026-12-15: Sign-up from empty ("Start your own academy"), academy settings (name, color, lesson length short/normal/long, AI teacher's name in English and Korean, look, voice), classes, people by form or CSV, and an invite link per person to copy (no email is sent). Invite links sign people in with one click; parents are attached to their children's records.
+- 2026-12-15: The AI teacher's name, look, voice and lesson length now come from each academy's settings everywhere: prompts, lesson plan, reports, front desk, voice and every UI string. A second teacher look (hair in buns, burgundy outfit) built with the same Blender script.

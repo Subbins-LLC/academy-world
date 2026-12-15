@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { getLesson, leaveLesson, retrySave, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
@@ -31,6 +32,7 @@ function useTalk() {
 
 export function LessonUI() {
   const { t } = useT()
+  const { teacherName } = useAcademy()
   const s = useLesson((x) => x)
   const talk = useTalk()
   const [typed, setTyped] = useState('')
@@ -73,7 +75,7 @@ export function LessonUI() {
     <div className="pointer-events-none absolute inset-0">
       {/* AI label in the close-up */}
       <div className="absolute left-4 top-24 rounded-xl bg-indigo-600 px-4 py-2 text-white shadow-lg">
-        <div className="text-lg font-bold">Ms. Kim</div>
+        <div className="text-lg font-bold">{teacherName}</div>
         <div className="text-xs font-semibold uppercase tracking-wide opacity-90">🤖 {t('aiTeacherBadge')}</div>
       </div>
 
@@ -100,7 +102,7 @@ export function LessonUI() {
         <div data-testid="transcript" className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
           {s.turns.map((turn, i) => (
             <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
-              <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? 'Ms. Kim:' : `${t('you')}:`}</span>
+              <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? `${teacherName}:` : `${t('you')}:`}</span>
               {turn.text || <span className="animate-pulse opacity-60">…</span>}
               {turn.ok && <span className="ml-1">✅</span>}
               {turn.fix && (

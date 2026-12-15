@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { rotateBoneWorld, useCharacter } from '../world/Character'
+import { useAcademy } from '../lib/academy'
+import { rotateBoneWorld, useCharacter, type CharacterName } from '../world/Character'
 import { teacherBody } from './body'
 
 export const TEACHER_POS: [number, number, number] = [0, 0, -16.1]
@@ -15,7 +16,9 @@ const UP = new THREE.Vector3(0, 1, 0)
  * her voice; nods, tilts and gestures are added in code on top of the animation.
  */
 export function TeacherCharacter() {
-  const rig = useCharacter('ms-kim')
+  const { teacherLook } = useAcademy()
+  // Each academy picks its AI teacher's look (Phase 9); the demo academy's is Ms. Kim's.
+  const rig = useCharacter((['ms-kim', 'teacher-b'].includes(teacherLook) ? teacherLook : 'ms-kim') as CharacterName)
   const group = useRef<THREE.Group>(null)
   const state = useRef('')
   const right = useRef(new THREE.Vector3())
