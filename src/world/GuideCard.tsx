@@ -1,0 +1,52 @@
+import { useState } from 'react'
+import { useT } from '../lib/i18n'
+import { ROLE_PLACES, type Place, type PlaceId } from './guide'
+
+/**
+ * "Where to go": the places that matter to this role, most important first, each with "Take me there".
+ * The chosen place also gets a glowing beacon in the 3D world (see Beacon), so nobody wonders where to walk.
+ */
+export function GuideCard({ role, goal, here, places, onGo }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void }) {
+  const { t } = useT()
+  const [open, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
+  const ids = ROLE_PLACES[role] ?? []
+  if (!ids.length) return null
+  const toggle = () => {
+    localStorage.setItem('guideClosed', open ? '1' : '0')
+    setOpen(!open)
+  }
+  return (
+    <div data-testid="guide" className="pointer-events-auto absolute left-4 top-[92px] w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
+      <button onClick={toggle} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-extrabold">
+        <span>🧭 {t('whereToGo')}</span>
+        <span className="text-slate-400">{open ? '–' : '+'}</span>
+      </button>
+      {open && (
+        <div className="space-y-1.5 px-2 pb-2">
+          {ids.map((id, i) => {
+            const p = places[id]
+            const isHere = here === id
+            const isGoal = goal === id
+            return (
+              <div key={id} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${isGoal ? 'bg-amber-50 ring-1 ring-amber-300' : ''}`}>
+                <span className="text-xl">{p.emoji}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-bold">{t(`place.${id}`)}</div>
+                  <div className="truncate text-xs text-slate-500">{i === 0 && !isHere ? `${t('startHere')} · ` : ''}{t(`place.${id}.sub`)}</div>
+                </div>
+                {isHere ? (
+                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">✓ {t('youAreHere')}</span>
+                ) : (
+                  <button data-testid={`go-${id}`} onClick={() => onGo(id)}
+                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow ${i === 0 ? 'bg-orange-500 hover:bg-orange-600' : 'bg-slate-700 hover:bg-slate-800'}`}>
+                    {t('takeMeThere')}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

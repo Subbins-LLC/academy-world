@@ -1,12 +1,16 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { useAcademy } from '../lib/academy'
 import { rotateBoneWorld, useCharacter, type CharacterName } from '../world/Character'
+import type { Vec2 } from '../world/layout'
+import { playerState } from '../world/Player'
 import { teacherBody } from './body'
 
-export const TEACHER_POS: [number, number, number] = [0, 0, -16.1]
+export const TEACHER_POS: [number, number, number] = [0, 0, -16.1] // Ms. Kim's spot (see TEACHER_STATIONS)
 export const TEACHER_HEIGHT = 1.68
+
+// What a teacher who isn't in this student's lesson does: stand, breathe, and watch whoever walks into their room.
+const idleBody = { speaking: false, mouth: 0, mood: 'idle', gesture: null as typeof teacherBody.gesture, lookAt: null as null | [number, number] }
 
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -15,12 +19,13 @@ const UP = new THREE.Vector3(0, 1, 0)
  * (tools/blender/build_character.py). Idle and talking animations from the Universal Animation Library; the jaw follows
  * her voice; nods, tilts and gestures are added in code on top of the animation.
  */
-export function TeacherCharacter() {
-  const { teacherLook } = useAcademy()
-  // Each academy picks its AI teacher's look (Phase 9); the demo academy's is Ms. Kim's.
-  const rig = useCharacter((['ms-kim', 'teacher-b', 'luna', 'max'].includes(teacherLook) ? teacherLook : 'ms-kim') as CharacterName)
+export function TeacherCharacter({ look, pos, room, active }: { look: string; pos: Vec2; room: string; active: boolean }) {
+  // Each academy picks its default AI teacher's look (Phase 9); Ms. Luna and Mr. Max have their own.
+  const rig = useCharacter((['ms-kim', 'teacher-b', 'luna', 'max'].includes(look) ? look : 'ms-kim') as CharacterName)
+  const P: [number, number, number] = [pos[0], 0, pos[1]]
   const group = useRef<THREE.Group>(null)
   const state = useRef('')
+  const posed = useRef(false)
   const right = useRef(new THREE.Vector3())
   const forward = useRef(new THREE.Vector3())
 
@@ -32,12 +37,17 @@ export function TeacherCharacter() {
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const time = clock.elapsedTime
-    const b = teacherBody
+    // Another class's teacher only animates while someone is in her room; otherwise she holds her pose (no skeleton work).
+    if (!active && playerState.room !== room && posed.current) return
+    posed.current = true
+    // The student's own teacher follows the lesson; the others idle and watch visitors to their room.
+    const b = active ? teacherBody : idleBody
+    if (!active) idleBody.lookAt = playerState.room === room ? playerState.pos : null
     const g = group.current
     if (!g) return
 
     // Turn toward the student
-    const want = b.lookAt ? Math.atan2(b.lookAt[0] - TEACHER_POS[0], b.lookAt[1] - TEACHER_POS[2]) : 0
+    const want = b.lookAt ? Math.atan2(b.lookAt[0] - P[0], b.lookAt[1] - P[2]) : 0
     let diff = want - g.rotation.y
     diff = Math.atan2(Math.sin(diff), Math.cos(diff))
     g.rotation.y += diff * Math.min(1, dt * 4)
@@ -96,7 +106,7 @@ export function TeacherCharacter() {
   })
 
   return (
-    <group ref={group} position={TEACHER_POS}>
+    <group ref={group} position={P}>
       <primitive object={rig.root} scale={rig.scaleFor(TEACHER_HEIGHT)} />
     </group>
   )

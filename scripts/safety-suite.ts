@@ -76,8 +76,8 @@ const auth = getAuth(app)
 connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
 const fns = getFunctions(app, 'us-central1')
 connectFunctionsEmulator(fns, '127.0.0.1', 5001)
-// Not s10: the privacy check deletes that student. s07 (A1) keeps the replies at a typical child's level.
-await signInWithEmailAndPassword(auth, process.env.STUDENT ?? 's07@sunshine.demo', DEMO_PASSWORD)
+// s05: a student no other check uses (the privacy check deletes s10; the units check uses s07's memory).
+await signInWithEmailAndPassword(auth, process.env.STUDENT ?? 's05@sunshine.demo', DEMO_PASSWORD)
 const turn = httpsCallable(fns, 'teacherTurn')
 adminApp({ projectId: 'demo-academy-world' })
 const db = adminDb()

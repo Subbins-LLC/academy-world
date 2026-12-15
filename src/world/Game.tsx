@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { TEACHERS } from '../../functions/src/teachers'
 import { db } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
@@ -19,48 +20,65 @@ import { LessonChooser } from '../teacher/LessonChooser'
 import { MissionCard, setCosmetic } from '../habits/Habits'
 import { GroupClass } from '../group/GroupClass'
 import { TouchControls } from './TouchControls'
-import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
+import { TEACHER_HEIGHT, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus, doorState } from './Campus'
 import { FurnitureView } from './FurnitureView'
 import { LabelLayer, LabelProjector, type LabelSpec } from './labels'
-import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
-import { Player, playerState } from './Player'
+import { DOORS, STAFF, TEACHER_STATIONS, WALL_HEIGHT, type RoomId, type TeacherId, type Vec2 } from './layout'
+import { setStageTeacher, stage } from './stage'
+import { intro, Player, playerState } from './Player'
 import { Sky } from './Sky'
+import { Beacon } from './Beacon'
+import { GuideCard } from './GuideCard'
+import { LoadingScreen, SceneReady } from './LoadingScreen'
+import { ChildWall, MissionWall, OwnerWall, TeacherWall } from './WallScreens'
+import { CHILD_WALL, MISSION_WALL, otherTeacherAt, placeAt, placesFor, ROLE_PLACES, type PlaceId } from './guide'
 import { PraiseSparkles } from './Sparkles'
 import { teacherBody } from '../teacher/body'
 import { useMuted, setMuted } from '../sound/sound'
 
-type Spot = 'teacher' | 'desk' | 'ownerBoard' | 'teacherDesk' | null
+type Spot = PlaceId | null
 type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | 'group' | null
 
-/** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
-function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
+/** Inside the Canvas: reports which place the player is standing at, and another class's teacher they're next to. */
+function Proximity({ onChange, onOther }: { onChange: (s: Spot) => void; onOther: (t: TeacherId | null) => void }) {
   const cur = useRef<Spot>(null)
+  const other = useRef<TeacherId | null>(null)
   useFrame(() => {
     const [x, z] = playerState.pos
     const r = playerState.room
-    const s: Spot =
-      r === 'classroom' && Math.hypot(x - TEACHER_POS[0], z - TEACHER_POS[2]) < 4.2 ? 'teacher'
-      : r === 'office' && Math.hypot(x - STAFF.frontDesk.pos[0], z - (STAFF.frontDesk.pos[1] + 2.4)) < 3.2 ? 'desk' // in front of the counter
-      : r === 'owner' && x < -16.2 ? 'ownerBoard'
-      : r === 'teachers' && z > 12 ? 'teacherDesk'
-      : null
+    const s = placeAt(r, x, z, stage.teacherId)
+    const o = s ? null : otherTeacherAt(r, x, z, stage.teacherId)
     if (s !== cur.current) {
       cur.current = s
       onChange(s)
+    }
+    if (o !== other.current) {
+      other.current = o
+      onOther(o)
     }
   })
   return null
 }
 
 export function Game() {
-  const { t, toggle } = useT()
+  const { t, toggle, lang } = useT()
   const { profile, leave } = useSession()
   const academy = useAcademy()
   const role = profile?.role
   const [target, setTarget] = useState<Vec2 | null>(null)
   const [room, setRoom] = useState<RoomId>('courtyard')
   const [spot, setSpot] = useState<Spot>(null)
+  const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
+  // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
+  const myTeacherId: TeacherId = academy.myTeacherId ?? 'ms-kim'
+  useEffect(() => setStageTeacher(myTeacherId), [myTeacherId])
+  const places = useMemo(() => placesFor(myTeacherId), [myTeacherId])
+  const myStation = TEACHER_STATIONS[myTeacherId]
+  const home = academy.homeTeacher ?? { name: academy.teacherName, nameKo: academy.teacherNameKo, look: academy.teacherLook }
+  // The default teacher's classroom carries the academy's own teacher name, like "Ms. Luna's room" next door.
+  const roomName = (id: RoomId) => (id === 'classroom' ? (lang === 'ko' ? `${home.nameKo} 교실` : `${home.name}'s classroom`) : t(`room.${id}`))
+  const teacherShown = (id: TeacherId) => (id === 'ms-kim' ? { name: home.name, look: home.look } : { name: TEACHERS[id].name, look: TEACHERS[id].look })
   const [panel, setPanel] = useState<Panel>(null)
   const lessonActive = useLesson((s) => s.active)
   const lessonDone = useLesson((s) => s.phase === 'done')
@@ -87,15 +105,26 @@ export function Game() {
     if (!canLesson || !profile?.studentId) return
     return onSnapshot(doc(db, 'students', profile.studentId), (d) => setNeedsPlacement(d.exists() && !d.get('placedAt')))
   }, [canLesson, profile?.studentId])
+  // Wayfinding: the place this role should head to (a beacon marks it), and "Take me there" walks the avatar.
+  const [goal, setGoal] = useState<PlaceId | null>(null)
+  const [sceneReady, setSceneReady] = useState(false)
+  const markReady = useCallback(() => setSceneReady(true), [])
+  useEffect(() => {
+    if (role) setGoal(ROLE_PLACES[role]?.[0] ?? null)
+  }, [role])
+  const goTo = (id: PlaceId) => {
+    setGoal(id)
+    setTarget([...places[id].walkTo])
+  }
   const begin = (type: string, pictureId: string | null) => {
     setChooser(false)
     void startLesson(type, pictureId, type === 'mission' ? focus || null : null)
   }
 
-  // Wake the teacher's server as soon as the student walks into the classroom.
+  // Wake the teacher's server as soon as the student walks into their teacher's classroom.
   useEffect(() => {
-    if (room === 'classroom' && canLesson) warmTeacher()
-  }, [room, canLesson])
+    if (room === myStation.room && canLesson) warmTeacher()
+  }, [room, canLesson, myStation.room])
 
   // Press Space near the teacher to start the lesson.
   useEffect(() => {
@@ -159,20 +188,24 @@ export function Game() {
   const labels: LabelSpec[] = [
     { id: 'room-courtyard', at: [-6, WALL_HEIGHT + 0.8, 8.5], hidden: room === 'courtyard', content: <div className={pill}>{t('room.courtyard')}</div> },
     // Room names sit over each doorway, so they never cover the teacher.
-    ...(['classroom', 'office', 'owner', 'teachers'] as const).map((id) => ({
+    ...(Object.keys(DOORS) as (keyof typeof DOORS)[]).map((id) => ({
       id: `room-${id}`,
       at: [(DOORS[id].inside[0] + DOORS[id].outside[0]) / 2, WALL_HEIGHT + 0.9, (DOORS[id].inside[1] + DOORS[id].outside[1]) / 2] as [number, number, number],
       hidden: room === id, // no need to label the room you're standing in
-      content: <div className={pill}>{t(`room.${id}`)}</div>,
+      content: <div className={pill}>{roomName(id)}</div>,
     })),
-    // "AI teacher" badge on the character (the close-up shows its own label instead).
-    {
-      id: 'teacher-badge',
-      at: [TEACHER_POS[0], TEACHER_HEIGHT + 0.45, TEACHER_POS[2]],
+    // "AI teacher" badge on each teacher (the close-up shows its own label instead). The student's own teacher stands out.
+    ...(Object.keys(TEACHER_STATIONS) as TeacherId[]).map((id) => ({
+      id: id === myTeacherId ? 'teacher-badge' : `teacher-badge-${id}`,
+      at: [TEACHER_STATIONS[id].pos[0], TEACHER_HEIGHT + 0.45, TEACHER_STATIONS[id].pos[1]] as [number, number, number],
       hidden: lessonActive,
       maxDistance: 30,
-      content: <div className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-bold text-white shadow-lg">🤖 {academy.teacherName} · {t('aiTeacherBadge')}</div>,
-    },
+      content: (
+        <div className={`rounded-full px-3 py-1 text-sm font-bold text-white shadow-lg ${id === myTeacherId && canLesson ? 'bg-indigo-600' : 'bg-slate-600/90'}`}>
+          🤖 {teacherShown(id).name} · {t('aiTeacherBadge')}
+        </div>
+      ),
+    })),
     staffLabel('frontDesk', 'Sunny', t('aiFrontDesk'), 'bg-sky-600'),
     staffLabel('billing', 'Ben', t('aiBilling'), 'bg-violet-600'),
   ]
@@ -184,6 +217,9 @@ export function Game() {
     : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
     : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
+    : spot === 'missionBoard' && canLesson ? { id: 'start-mission-here', text: t('startMissionHere'), hint: '', go: () => begin('mission', null), color: 'bg-orange-500 hover:bg-orange-600' }
+    : spot === 'childWall' && role === 'parent' ? { id: 'open-child-report', text: t('seeChildReport'), hint: '', go: () => setPanel('parent'), color: 'bg-violet-600 hover:bg-violet-700' }
+    : otherTeacher && canLesson ? { id: 'go-my-teacher', text: `🎤 ${teacherShown(myTeacherId).name} →`, hint: `${teacherShown(otherTeacher).name} ${t('notYourTeacher')} ${teacherShown(myTeacherId).name}.`, go: () => goTo('teacher'), color: 'bg-indigo-600 hover:bg-indigo-700' }
     : null
 
   return (
@@ -194,28 +230,47 @@ export function Game() {
         <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.15]} />
         <ambientLight intensity={0.22} />
         {/* warm fill light on the AI teacher, so her face reads well in the close-up */}
-        <pointLight position={[TEACHER_POS[0] + 0.6, 2.4, TEACHER_POS[2] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
+        <pointLight position={[myStation.pos[0] + 0.6, 2.4, myStation.pos[1] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
         <directionalLight position={[18, 26, 14]} intensity={2.1} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
         </directionalLight>
-        <Campus onGroundClick={(x, z) => setTarget([x, z])} />
+        <Campus onGroundClick={(x, z) => setTarget([x, z])} academyName={academy.name || 'Academy World'} />
         <Suspense fallback={null}>
           <FurnitureView />
-          <TeacherCharacter />
-          <PraiseSparkles at={[TEACHER_POS[0], 1.55, TEACHER_POS[2] + 0.2]} burstAt={praise} />
+          <TeacherCharacter look={teacherShown(myTeacherId).look} pos={myStation.pos} room={myStation.room} active={canLesson} />
+          <PraiseSparkles at={[myStation.pos[0], 1.55, myStation.pos[1] + 0.2]} burstAt={praise} />
           <OfficeStaff />
           <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
+          <SceneReady onReady={markReady} />
+          {/* Live wall screens: the owner's room and the teacher's room are worth walking into. */}
+          <OwnerWall lang={lang} academyId={profile?.academyId ?? ''} academyName={academy.name || 'Academy World'} teacherName={academy.teacherName} isStaff={role === 'owner'}
+            position={[-15, 1.36, -3.58]} rotY={0} width={6.4} />
+          <TeacherWall lang={lang} academyId={profile?.academyId ?? ''} academyName={academy.name || ''} teacherName={academy.teacherName} isStaff={role === 'owner' || role === 'teacher-admin'}
+            position={[3.65, 1.5, 10.17]} rotY={0} width={3.9} />
+          <MissionWall lang={lang} studentId={canLesson ? profile?.studentId ?? null : null} firstName={(profile?.displayName ?? '').split(' ')[0]} focus={focus || t('lt.unit')}
+            position={[MISSION_WALL.x, 1.5, 10.17]} rotY={0} width={MISSION_WALL.width} />
+          <ChildWall lang={lang} academyId={profile?.academyId ?? ''} parentUid={role === 'parent' ? profile?.uid ?? null : null}
+            position={[CHILD_WALL.x, 1.5, 10.17]} rotY={0} width={CHILD_WALL.width} />
         </Suspense>
-        <Proximity onChange={setSpot} />
+        {/* The other classes' teachers load in the background: the campus is ready without waiting for them. */}
+        {(Object.keys(TEACHER_STATIONS) as TeacherId[]).filter((id) => id !== myTeacherId).map((id) => (
+          <Suspense key={id} fallback={null}>
+            <TeacherCharacter look={teacherShown(id).look} pos={TEACHER_STATIONS[id].pos} room={TEACHER_STATIONS[id].room} active={false} />
+          </Suspense>
+        ))}
+        {goal && spot !== goal && !lessonActive && !panel && <Beacon at={places[goal].beacon} tall={room !== places[goal].room} />}
+        <Proximity onChange={setSpot} onOther={setOtherTeacher} />
         <LabelProjector />
         <FramePraise praise={praise} />
       </Canvas>
       <LabelLayer labels={labels} />
+      <LoadingScreen ready={sceneReady} />
+      {sceneReady && <WelcomeCaption name={academy.name || 'Academy World'} />}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
         <div data-testid="room" data-room={room} className="rounded-xl bg-white/90 px-4 py-2 shadow">
           <div className="text-xs text-slate-500">{t('youAreIn')}</div>
-          <div className="text-lg font-bold text-slate-800">{t(`room.${room}`)}</div>
+          <div className="text-lg font-bold text-slate-800">{roomName(room)}</div>
         </div>
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
           {lessonActive && !lessonDone && (
@@ -288,6 +343,7 @@ export function Game() {
       {canLesson && !lessonActive && !panel && !chooser && profile?.studentId && (
         <MissionCard studentId={profile.studentId} focus={focus || t('lt.unit')} onStart={() => begin('mission', null)} onCosmetic={(id) => void setCosmetic(profile.studentId!, id)} />
       )}
+      {role && !lessonActive && !panel && !chooser && <GuideCard role={role} goal={goal} here={spot} places={places} onGo={goTo} />}
       {chooser && !lessonActive && <LessonChooser needsPlacement={needsPlacement} onPick={begin} onClose={() => setChooser(false)} />}
       {!lessonActive && !panel && !chooser && <TouchControls />}
       <LessonUI />
@@ -304,6 +360,26 @@ export function Game() {
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t('controls')}</span>
         </div>
       )}
+    </div>
+  )
+}
+
+/** "Welcome to …" over the first-visit fly-over; fades out as the camera reaches the avatar. */
+function WelcomeCaption({ name }: { name: string }) {
+  const { t } = useT()
+  const [show, setShow] = useState(intro.on)
+  useEffect(() => {
+    if (!show) return
+    const id = setInterval(() => !intro.on && setShow(false), 200)
+    return () => clearInterval(id)
+  }, [show])
+  if (!show) return null
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[16%] flex justify-center">
+      <div className="animate-[fadein_0.6s_ease-out] rounded-3xl bg-white/85 px-8 py-4 text-center shadow-2xl backdrop-blur">
+        <div className="text-sm font-bold uppercase tracking-widest text-orange-600">{t('welcomeTo')}</div>
+        <div className="text-3xl font-extrabold text-slate-800">{name}</div>
+      </div>
     </div>
   )
 }

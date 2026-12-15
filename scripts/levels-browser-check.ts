@@ -104,6 +104,9 @@ try {
   check(j.clearly_different, `a judge model rates them clearly different and level-appropriate: ${j.reason}`)
   await ruby.page.screenshot({ path: `${OUT}/p11-pre-a1.png` })
   await kevin.page.screenshot({ path: `${OUT}/p11-b1.png` })
+  // One 3D page at a time from here (headless software rendering), like one person per browser.
+  await ruby.page.context().close()
+  await kevin.page.context().close()
 
   // ---- Part B: placement for three scripted new students ----
   adminApp({ projectId: 'demo-academy-world' })

@@ -100,11 +100,15 @@ function perf() {
 }
 
 let teacher: Teacher | null = null
+// The reply being streamed: a newer turn (the student interrupted) supersedes it, and "your turn" waits until it's in.
+let turnSeq = 0
+let streaming = false
 export function getTeacher(): Teacher {
   if (!teacher) {
     teacher = createBrowserTeacher()
     teacher.onIdle = () => {
       if (!state.active) return
+      if (streaming) return // the voice caught up with a slow stream: more sentences are still coming
       if (state.end) finish()
       else if (state.phase === 'speaking') {
         set({ phase: 'listening' })
@@ -136,20 +140,24 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
       set((s) => ({ lastLatency: Math.round(firstVoice), latencies: [...s.latencies, Math.round(firstVoice)], phase: 'speaking' }))
     }
   }
+  const seq = ++turnSeq
+  streaming = true
+  // This reply's own bubble (and the student line before it), so a late sentence never lands in a newer bubble.
+  const idx = state.turns.length
   set((s) => ({ turns: [...s.turns, { who: 'teacher', text: '' }], hints: [] }))
   const appendTeacher = (text: string) =>
     set((s) => {
       const turns = s.turns.slice()
-      const last = turns[turns.length - 1]
-      if (!last) return {} // the lesson was left while a reply was still arriving
-      turns[turns.length - 1] = { ...last, text: last.text ? `${last.text} ${text}` : text }
+      const mine = turns[idx]
+      if (!mine || mine.who !== 'teacher') return {} // the lesson was left while a reply was still arriving
+      turns[idx] = { ...mine, text: mine.text ? `${mine.text} ${text}` : text }
       return { turns }
     })
   const markStudent = (patch: Partial<Turn>) =>
     set((s) => {
       const turns = s.turns.slice()
-      const i = turns.length - 2
-      if (i >= 0 && turns[i].who === 'student') turns[i] = { ...turns[i], ...patch }
+      const i = idx - 1
+      if (i >= 0 && turns[i]?.who === 'student') turns[i] = { ...turns[i], ...patch }
       return { turns }
     })
 
@@ -157,12 +165,13 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     const { stream, data } = await teacherTurn.stream({ ...payload, voice: true, lessonType: state.lessonType, pictureId: state.pictureId, missionFocus: state.missionFocus, perf: perf() })
     data.catch(() => undefined) // errors surface through the stream below; don't leave this promise unhandled
     for await (const ev of stream) {
+      if (seq !== turnSeq) break // the student moved on: drop the rest of this reply
       if (ev.type === 'say') {
         if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
         appendTeacher(ev.text)
         t.speak({ text: ev.text, audio: ev.audio })
       } else if (ev.type === 'fix' && isStudentTurn) {
-        const said = state.turns[state.turns.length - 2]?.text ?? ''
+        const said = state.turns[idx - 1]?.text ?? ''
         markStudent({ fix: { better: ev.better, why: ev.why } })
         set((s) => ({ corrections: [...s.corrections, { said, better: ev.better, why: ev.why }], score: s.score + 4 }))
         void play('wrong', 0.22)
@@ -179,11 +188,22 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
         set({ hints: ev.items })
       }
     }
+    if (seq !== turnSeq) return
     const result = await data
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
     set({ end: result.end, level: result.level ?? state.level })
-    if (result.end && t.idle) finish()
+    streaming = false
+    if (t.idle) {
+      // The voice already finished while the last sentences were arriving: hand over now.
+      if (result.end) finish()
+      else if (state.phase === 'speaking' || state.phase === 'thinking' || state.phase === 'starting') {
+        set({ phase: 'listening' })
+        t.setMood('listening')
+      }
+    }
   } catch (e) {
+    if (seq !== turnSeq) return
+    streaming = false
     console.error(e)
     const err = e as { code?: string; message?: string }
     const stopped = err.code === 'functions/resource-exhausted'

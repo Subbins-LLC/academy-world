@@ -18,6 +18,10 @@ export interface AcademyInfo {
   /** Phase 13: 0 or missing = no daily limit; whether the class practice board is shown */
   dailyPracticeLimit?: number
   showPracticeBoard?: boolean
+  /** The signed-in student's own AI teacher ('ms-kim' for everyone else); each teaches in their own classroom. */
+  myTeacherId?: 'ms-kim' | 'luna' | 'max'
+  /** The academy's default AI teacher (the 'ms-kim' slot), as the owner set it up: shown in that classroom. */
+  homeTeacher?: { name: string; nameKo: string; look: string }
 }
 
 export const DEFAULT_ACADEMY: AcademyInfo = {
@@ -70,9 +74,10 @@ export function AcademyProvider({ children }: { children: ReactNode }) {
   // A class teacher (Luna, Max) overrides the academy's default teacher for that student. The default teacher
   // (ms-kim) keeps the academy's own name, look and voice, which the owner can change in Setup.
   const isDefault = !classTeacher || classTeacher.id === 'ms-kim'
+  const base = { ...info, myTeacherId: (isDefault ? 'ms-kim' : classTeacher!.id) as AcademyInfo['myTeacherId'], homeTeacher: { name: info.teacherName, nameKo: info.teacherNameKo, look: info.teacherLook } }
   const shown = isDefault
-    ? info
-    : { ...info, teacherName: classTeacher!.name, teacherNameKo: classTeacher!.nameKo, teacherLook: classTeacher!.look, teacherVoice: classTeacher!.voice }
+    ? base
+    : { ...base, teacherName: classTeacher!.name, teacherNameKo: classTeacher!.nameKo, teacherLook: classTeacher!.look, teacherVoice: classTeacher!.voice }
   return <AcademyContext.Provider value={shown}>{children}</AcademyContext.Provider>
 }
 

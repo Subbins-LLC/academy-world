@@ -1,10 +1,53 @@
 # Academy World
 
-A low-poly 3D academy campus in the browser, run by AI staff who remember every student. See SPEC.md.
+**Every student gets a speaking teacher who remembers them.** Academy World is an English academy run by AI staff,
+in a 3D campus you can walk through in the browser. Built in one week for the Fireworks Buildathon (Startup track)
+by Subbins LLC, with Claude Code on Fireworks Nexus.
 
-- **Ms. Kim (AI teacher)** greets each student by name, recalls the last lesson, runs a short voice lesson with gentle corrections, and writes notes back to memory.
-- **Sunny (AI front desk)** chats with parents: questions, free trial bookings, moving or cancelling classes, and hands jobs to **Ben (AI billing clerk)**.
-- **The owner's board** shows today's classes, practice minutes, students slipping, trial bookings and everything the AI staff did, live. One click writes every parent report in English and Korean.
+**Live:** https://academy-world-subbins.web.app (one click, no sign-up: "Demo, enter as: Demo Student")
+
+## What it does
+
+| Who | What they get |
+|---|---|
+| **Students** | Ms. Kim, an AI teacher who greets them by name, recalls last week's mistake, runs a 2 to 3 minute voice lesson with gentle live corrections, and writes notes for next time. Daily 5-minute missions, streaks, badges, a live group class. |
+| **Parents** | Sunny, the AI front desk: questions, free trial bookings, moving or cancelling classes. A weekly report in English and Korean and their child's progress. |
+| **Teachers** | A teacher's room: every AI lesson with transcript and corrections, flagged moments, notes the AI teacher follows in the next lesson. Snap a textbook page and the AI drafts this week's unit. |
+| **Owners** | A live board: today's classes, practice minutes, students slipping, new trials, invoices drafted by Ben (AI billing, test mode), and every parent report written in one click. Usage and AI cost per month. |
+
+Three AI teachers (Ms. Kim; Ms. Luna for young kids; Mr. Max for teens), levels Pre-A1 to B2 with a placement chat,
+lesson types (this week's unit, free talk, role-plays, picture talk, story retell), a skill map and certificate.
+Every AI character is labelled as AI. Safety: a content filter, personal details removed before any model sees them,
+a safety log, per-student export and delete.
+
+## For judges: a 2-minute tour
+
+1. Open the live link → **Demo Student**. "Where to go" says *Talk to Ms. Kim* → **Take me there**. Your avatar walks
+   into the classroom. Press **Talk to Ms. Kim** → **This week's unit**. She greets Mina and recalls her last lesson.
+   Hold Space (or type) and say: *"Last weekend I go to the park with my brother."* Watch the correction appear on the board.
+2. Sign out → **Parent** → **Take me there** (front desk) → ask Sunny: *"Can my son try a class on Friday?"*
+   Sunny books it and hands billing a job; a paper flies across the office to Ben.
+3. Sign out → **Academy Owner**. The owner's room has a live wall: today's numbers and what your AI staff just did.
+   **Open the owner's board** → **Write this week's parent reports** (20 reports, English and Korean, in seconds).
+4. Back on the landing page: **Start your free pilot** creates a real, empty academy. Add a class, snap a textbook page,
+   share a student's link, and that student can take a lesson the same day.
+
+## How it was built: Claude Code on Fireworks Nexus
+
+Every line was written this week by Claude Code running on Fireworks Nexus (Nexus Auto), working phase by phase from
+[SPEC.md](SPEC.md). [BUILD_LOG.md](BUILD_LOG.md) records each work block, how long each phase took, and what Nexus
+caught along the way (for example: hidden reasoning tokens eating the reply budget, a teacher praising wrong sentences
+in a faster format it then rejected, checks leaking state into each other, an outfit-shredding model rebuild it
+rendered, caught and reverted). Each phase ends with an automated done check that drives the real app in headless Chrome.
+
+## Business
+
+- **Customer:** English academies and tutoring centres (Korea and the US first). They already pay for software,
+  extra speaking practice and parent communication.
+- **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
+- **Unit economics:** see "Measured AI cost" below. A monthly AI cap per academy keeps costs bounded.
+- **Ready to use:** self-serve sign-up, CSV import, invite links (no email needed), EN/KO everywhere, works on laptops,
+  iPads and phones. No live payments during the pilot.
 
 ## Run locally (no real Firebase project needed)
 
@@ -17,37 +60,35 @@ npm run seed           # terminal 2: loads Sunshine English Academy (made-up peo
 npm run dev            # open http://localhost:5173 and click a "Demo, enter as:" button
 ```
 
-Demo tour: **Demo Student** → walk north into the classroom → "Talk to Ms. Kim" (hold Space or Talk to speak, or type).
-**Parent** → walk east into the front office → chat with Sunny; "My child" shows the weekly report.
-**Academy Owner** → "Owner's board" (or walk west to the board in the owner's room).
-
 ## Checks
 
 ```sh
-npm test               # campus movement + teacher reply parser
-npm run test:rules     # Firestore security rules (emulators running)
-npm run check          # seeded data: 20 students with memory; parent can't read another family's child
-npm run check:browser  # Phase 1: walk into all four rooms both ways, one-click login, Korean UI
-npm run check:lesson   # Phase 2: teacher answers within ~2 s with transcript and a correction on the board
-npm run check:memory   # Phase 3: two lessons in a row; the second greeting recalls the first
-npm run check:office   # Phase 4: parent books a trial -> owner's board in seconds; 20 reports in EN + KO
-npm run ping           # one Fireworks call through the Cloud Function
-npm run lesson -- "sentence 1" "sentence 2"   # a typed lesson from the command line, with timings (TWICE=1 for recall)
-npm run office -- "message 1" "message 2"     # chat with the front desk as the demo parent (OWNER=1: billing + reports)
+npm run check:all      # everything below, from a fresh seed, one line per check (about 35 min)
+npm test               # campus movement, teacher reply parser, safety filters, pronunciation
+npm run test:rules     # Firestore security rules: one academy can never see another's data
 ```
 
-The browser checks drive the real app in headless Chrome (emulators + seed + dev server running). Headless Chrome has
-no microphone or voices, so they type instead of speaking; voice in and out needs a quick manual check in Chrome.
+`check:all` runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
+timing and corrections, memory recall across lessons, front desk and billing, units (pasted list and textbook photo),
+the teacher's room, sign-up from empty, the safety suite, privacy export/delete, levels and placement, progress,
+habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, and wayfinding.
+Headless Chrome has no microphone or voices, so the checks type; voice needs a quick manual check in Chrome.
 
-## AI setup
+## Architecture
 
-- Model ids: `functions/.env` (all four roles use `accounts/fireworks/models/deepseek-v4p1-flash-1214`, Chris's choice).
-  `*_REASONING` env vars set reasoning effort per role (default `none`, fastest).
-- API key: for the emulator, `FIREWORKS_API_KEY=...` in `functions/.secret.local` (git-ignored).
-  For deploy: `firebase functions:secrets:set FIREWORKS_API_KEY` (Chris runs this himself).
+- **Client:** Vite + React + TypeScript, React Three Fiber for the campus, Tailwind. The 3D world is lazy-loaded.
+- **Server:** Firebase Auth, Firestore (security rules per academy and per family), Cloud Functions, Hosting.
+- **AI:** OpenAI-compatible chat calls from Cloud Functions only; keys in Secret Manager.
+  - Teachers (live lessons, streamed): DeepSeek V4.1 Flash on **Fireworks** (`accounts/fireworks/models/deepseek-v4p1-flash-1214`),
+    chosen after measuring first spoken word at 0.87 to 1.45 s.
+  - Front desk, billing, memory notes, reports, textbook photos: DeepSeek V4.1 Flash on OpenScale.
+  - Voices: Google Cloud Text-to-Speech, Chirp 3 HD (one fixed voice per teacher), streamed sentence by sentence.
+- **3D assets:** Quaternius and Kenney CC0 packs plus custom Blender scripts (`tools/blender/`); see [CREDITS.md](CREDITS.md).
 
-## Deploy (not done yet: needs Chris's go-ahead)
+Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator
+(git-ignored), Secret Manager for the live project.
 
-Cloud Functions need the Firebase Blaze (pay-as-you-go) plan. Steps once approved: create or pick the Firebase project,
-put its web config in `.env.production` (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS=false`), set the secret, deploy
-rules, indexes, functions and hosting, then seed the demo academy into that project.
+## Deploy
+
+Firebase project `academy-world-subbins` (Blaze plan). `firebase deploy --only hosting,functions,firestore` from the
+repo root (the functions build runs first), then `npm run seed:live` to reset the demo academy.

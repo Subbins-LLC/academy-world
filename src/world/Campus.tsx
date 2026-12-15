@@ -1,6 +1,7 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import type * as THREE from 'three'
-import { useRef } from 'react'
+import * as THREE from 'three'
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { useEffect, useMemo, useRef } from 'react'
 import { playerState } from './Player'
 import { DOORS } from './layout'
 import { PROPS, ROOMS, WALL_HEIGHT, WALLS, type Rect, type RoomId } from './layout'
@@ -79,12 +80,115 @@ export const doorState: Record<string, number> = {}
 
 const DOORWAYS = [
   { hinge: [-1.5, -6] as [number, number], rotY: 0, width: 3, inside: DOORS.classroom.inside },
+  { hinge: [-9.5, -6] as [number, number], rotY: 0, width: 3, inside: DOORS.lunaRoom.inside },
+  { hinge: [6.5, -6] as [number, number], rotY: 0, width: 3, inside: DOORS.maxRoom.inside },
   { hinge: [10, -0.5] as [number, number], rotY: -Math.PI / 2, width: 3, inside: DOORS.office.inside },
   { hinge: [-10, -0.5] as [number, number], rotY: -Math.PI / 2, width: 3, inside: DOORS.owner.inside },
   { hinge: [-1.5, 10] as [number, number], rotY: 0, width: 3, inside: DOORS.teachers.inside },
+  { hinge: [-9.5, 10] as [number, number], rotY: 0, width: 3, inside: DOORS.library.inside },
+  { hinge: [6.5, 10] as [number, number], rotY: 0, width: 3, inside: DOORS.lounge.inside },
 ]
 
-export function Campus({ onGroundClick }: { onGroundClick: (x: number, z: number) => void }) {
+/** All walls as one mesh (one draw call instead of ~60). */
+function Walls() {
+  const geo = useMemo(() => {
+    const parts = WALLS.map((w) => {
+      const [sx, sz] = size(w)
+      const [cx, cz] = center(w)
+      return new THREE.BoxGeometry(sx, WALL_HEIGHT, sz).translate(cx, WALL_HEIGHT / 2, cz)
+    })
+    return BufferGeometryUtils.mergeGeometries(parts, false)!
+  }, [])
+  useEffect(() => () => geo.dispose(), [geo])
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color="#f7f3ea" flatShading />
+    </mesh>
+  )
+}
+
+// A band of trees around the campus, so it sits in a landscape instead of floating on an empty lawn.
+// Deterministic (no Math.random) so every visit looks the same. Two instanced draws for all of them.
+const FOREST: { x: number; z: number; s: number }[] = (() => {
+  const out: { x: number; z: number; s: number }[] = []
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 140; i++) {
+    const a = rnd() * Math.PI * 2
+    // A rounded rectangle band just outside the walls (campus spans x -20..20, z -18..18)
+    const r = 1 + rnd() * 0.55
+    const x = Math.cos(a) * 27 * r
+    const z = Math.sin(a) * 25 * r
+    if (Math.abs(x) < 23 && Math.abs(z) < 21) continue
+    out.push({ x, z, s: 0.9 + rnd() * 1.3 })
+  }
+  return out
+})()
+
+function Forest() {
+  const [trunks, crowns] = useMemo(() => {
+    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 1.2, 6).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ color: '#7a5230', flatShading: true }), FOREST.length)
+    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.6, 7).translate(0, 2.4, 0), new THREE.MeshStandardMaterial({ color: '#3f8f4a', flatShading: true }), FOREST.length)
+    const m = new THREE.Matrix4()
+    const greens = ['#3f8f4a', '#4a9a52', '#357a3f', '#5aa65e']
+    FOREST.forEach((t, i) => {
+      m.makeScale(t.s, t.s, t.s).setPosition(t.x, 0, t.z)
+      trunk.setMatrixAt(i, m)
+      crown.setMatrixAt(i, m)
+      crown.setColorAt(i, new THREE.Color(greens[i % greens.length]))
+    })
+    // No shadows: they are mostly outside the shadow camera anyway, and it keeps the shadow pass cheap on iPads.
+    for (const im of [trunk, crown]) im.computeBoundingSphere()
+    return [trunk, crown]
+  }, [])
+  useEffect(() => () => [trunks, crowns].forEach((m) => m.dispose()), [trunks, crowns])
+  return (
+    <group>
+      <primitive object={trunks} />
+      <primitive object={crowns} />
+    </group>
+  )
+}
+
+/** The academy's own name on the building, above Ms. Kim's classroom door: the first thing you see. */
+function AcademySign({ name }: { name: string }) {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 1600
+    c.height = 200
+    const g = c.getContext('2d')!
+    const grad = g.createLinearGradient(0, 0, 0, 200)
+    grad.addColorStop(0, '#fb923c')
+    grad.addColorStop(1, '#ea580c')
+    g.fillStyle = grad
+    g.beginPath()
+    g.roundRect(0, 0, 1600, 200, 40)
+    g.fill()
+    g.fillStyle = '#ffffff'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    let size = 112
+    g.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif`
+    while (g.measureText(name).width > 1480 && size > 40) {
+      size -= 4
+      g.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif`
+    }
+    g.fillText(name, 800, 106)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 4
+    return t
+  }, [name])
+  useEffect(() => () => tex.dispose(), [tex])
+  return (
+    <mesh position={[0, WALL_HEIGHT + 0.55, -5.82]}>
+      <planeGeometry args={[8, 1]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} />
+    </mesh>
+  )
+}
+
+export function Campus({ onGroundClick, academyName }: { onGroundClick: (x: number, z: number) => void; academyName: string }) {
   const click = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     onGroundClick(e.point.x, e.point.z)
@@ -93,7 +197,7 @@ export function Campus({ onGroundClick }: { onGroundClick: (x: number, z: number
     <group>
       {/* Grass around the campus; clicks outside rooms are ignored by the path planner */}
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.02, 0]} receiveShadow>
-        <planeGeometry args={[80, 80]} />
+        <planeGeometry args={[160, 160]} />
         <meshStandardMaterial color="#7cbf6a" />
       </mesh>
 
@@ -114,18 +218,19 @@ export function Campus({ onGroundClick }: { onGroundClick: (x: number, z: number
       {DOORWAYS.map((d, i) => (
         <Door key={i} hinge={d.hinge} rotY={d.rotY} width={d.width} inside={d.inside} />
       ))}
-      {WALLS.map((w, i) => (
-        <Block key={i} rect={w} height={WALL_HEIGHT} color="#f7f3ea" />
-      ))}
+      <Walls />
+      <AcademySign name={academyName} />
+      <Forest />
       {PROPS.map((p, i) => (
         <Block key={i} rect={p.rect} height={p.height} color={p.color} />
       ))}
 
+      {/* Courtyard trees, kept off the walking lines from the centre to every door */}
       {[
-        [-8, 8],
-        [8, 8],
-        [-8, -4],
-        [8, -4],
+        [-4.6, -3.4],
+        [4.6, -3.4],
+        [-3.9, 8.7],
+        [3.9, 8.7],
       ].map(([x, z]) => (
         <Tree key={`${x},${z}`} x={x} z={z} />
       ))}

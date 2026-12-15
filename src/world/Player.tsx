@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { teacherBody } from '../teacher/body'
-import { TEACHER_POS } from '../teacher/TeacherCharacter'
+import { stage } from './stage'
 import { WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
 import { touch } from './touch'
@@ -19,18 +19,32 @@ function playDoor() {
 const SPEED = 5
 const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
 
-// Lesson close-up: like a video call with the teacher. Camera sits in front of her at head height,
-// shifted right so the teacher is on the left and the board panel fits on the right.
-const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25)
-// Aimed a little below her face, so her eyes sit near the top third of the frame (like a video call), not mid-screen.
-const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.38, TEACHER_POS[2])
+// Lesson close-up: like a video call with the student's own teacher (in their own classroom, see stage.ts).
+// The camera sits in front of her at head height, shifted right so the teacher is on the left and the board fits right.
+// It is aimed a little below her face, so her eyes sit near the top third of the frame, not mid-screen.
+const closeupLook = () => new THREE.Vector3(stage.pos[0] + 0.42, 1.38, stage.pos[1])
 /** On a portrait screen (iPad held upright, phone) step back so the teacher and board both fit. */
 const closeupPos = (aspect: number) => {
   const back = THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1)
-  return new THREE.Vector3(TEACHER_POS[0] + 0.42, 1.6, TEACHER_POS[2] + 1.25 * back)
+  return new THREE.Vector3(stage.pos[0] + 0.42, 1.6, stage.pos[1] + 1.25 * back)
 }
 /** Where the teacher looks during a lesson: at the camera. */
-export const LESSON_LOOK: [number, number] = [CLOSEUP_POS.x, CLOSEUP_POS.z]
+const lessonLook = (): [number, number] => [stage.pos[0] + 0.42, stage.pos[1] + 1.25]
+
+// First visit in a session: the camera starts high above the whole campus, then glides down to the avatar.
+// Skipped by any key, click or tap, and never in the automated checks (?e2e).
+const OVERVIEW_POS = new THREE.Vector3(0, 40, 33)
+const OVERVIEW_LOOK = new THREE.Vector3(0, 0, -2)
+export const intro = {
+  on: typeof window !== 'undefined' && !location.search.includes('e2e') && !sessionStorage.getItem('introSeen'),
+  startedAt: 0, // wall-clock, so a slow device gets the same ~3.4 s fly-over instead of a longer one
+}
+const endIntro = () => {
+  if (!intro.on) return
+  intro.on = false
+  sessionStorage.setItem('introSeen', '1')
+}
+const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 
 /** Shared player position, read by the scene (proximity to the teacher). */
 export const playerState = { pos: [...SPAWN] as Vec2, room: 'courtyard' as RoomId }
@@ -95,6 +109,15 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
   }, [])
 
   useEffect(() => {
+    if (intro.on) {
+      camera.position.copy(OVERVIEW_POS)
+      lookTarget.current.copy(OVERVIEW_LOOK)
+      camera.lookAt(OVERVIEW_LOOK)
+      // Skip on any key or tap from now on (not earlier: this module is prefetched while the landing page shows).
+      const evs = ['keydown', 'pointerdown'] as const
+      evs.forEach((ev) => window.addEventListener(ev, endIntro, { once: true }))
+      return () => evs.forEach((ev) => window.removeEventListener(ev, endIntro))
+    }
     camera.position.set(SPAWN[0] + CAMERA_OFFSET.x, CAMERA_OFFSET.y, SPAWN[1] + CAMERA_OFFSET.z)
     camera.lookAt(SPAWN[0], 0.8, SPAWN[1])
   }, [camera])
@@ -155,11 +178,18 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
       }
     }
 
-    // Camera: follow, or move in to the lesson close-up
+    // Camera: the first-visit fly-over, follow, or move in to the lesson close-up
     const k = Math.min(1, dt * (closeup ? 2.5 : 4))
-    if (closeup) {
+    if (intro.on && !closeup) {
+      if (!intro.startedAt) intro.startedAt = performance.now()
+      const a = smooth(((performance.now() - intro.startedAt) / 1000 - 1.0) / 2.4) // hold the overview for a second, then glide down
+      const follow = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
+      camera.position.copy(OVERVIEW_POS).lerp(follow, a)
+      lookTarget.current.copy(OVERVIEW_LOOK).lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), a)
+      if (a >= 1) endIntro()
+    } else if (closeup) {
       camera.position.lerp(closeupPos((camera as THREE.PerspectiveCamera).aspect ?? 1), k)
-      lookTarget.current.lerp(CLOSEUP_LOOK, k)
+      lookTarget.current.lerp(closeupLook(), k)
     } else {
       const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
       camera.position.lerp(goal, k)
@@ -170,8 +200,8 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     const r = roomAt(pos.current[0], pos.current[1])
     playerState.pos = pos.current
     if (r) playerState.room = r
-    // The teacher turns to watch the student in the classroom, and looks at the camera during the lesson.
-    teacherBody.lookAt = closeup ? LESSON_LOOK : r === 'classroom' ? pos.current : null
+    // The student's teacher turns to watch them in her classroom, and looks at the camera during the lesson.
+    teacherBody.lookAt = closeup ? lessonLook() : r === stage.room ? pos.current : null
     if (r && r !== room.current) {
       if (room.current !== null && (r === 'courtyard' || room.current === 'courtyard')) playDoor()
       room.current = r

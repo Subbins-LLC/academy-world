@@ -20,7 +20,7 @@ export const PROFILES: Record<Level, LevelProfile> = {
   'Pre-A1': {
     label: 'Pre-A1 (starter)', maxWords: 7, sentences: '1 or 2 very short sentences',
     vocabulary: 'only very common, concrete words (colors, numbers, animals, family, food, toys); no idioms',
-    grammar: 'present simple, "I like", "I have", "It is"', questions: 'yes/no questions or "A or B?" choices, and give one short model answer in quotes to copy', rate: 0.82,
+    grammar: 'present simple, "I like", "I have", "It is"', questions: 'tiny yes/no questions or two-word choices (e.g. "Park or home?", "Pizza or rice?"), never a long question, then one short model answer in quotes to copy', rate: 0.82,
   },
   A1: {
     label: 'A1 (beginner)', maxWords: 10, sentences: '1 to 2 short sentences',

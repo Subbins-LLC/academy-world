@@ -32,7 +32,7 @@ function hold(start: Vec2, dir: Vec2, frames: number): Vec2 {
 }
 
 describe('campus movement (click to move)', () => {
-  for (const room of ['classroom', 'office', 'owner', 'teachers'] as const) {
+  for (const room of ['classroom', 'lunaRoom', 'maxRoom', 'library', 'lounge', 'office', 'owner', 'teachers'] as const) {
     it(`walks courtyard -> ${room} -> courtyard`, () => {
       const there = walk(SPAWN, ROOM_CENTER[room])
       expect(roomAt(...there.pos)).toBe(room)
@@ -43,6 +43,10 @@ describe('campus movement (click to move)', () => {
     })
   }
 
+  it('walks between the new rooms (library -> Mr. Max)', () => {
+    const start = walk(SPAWN, ROOM_CENTER.library).pos
+    expect(walk(start, ROOM_CENTER.maxRoom).visited).toEqual(['library', 'courtyard', 'maxRoom'])
+  })
   it('walks room to room through the courtyard (owner -> office)', () => {
     const start = walk(SPAWN, ROOM_CENTER.owner).pos
     const r = walk(start, ROOM_CENTER.office)
@@ -73,7 +77,7 @@ describe('campus movement (WASD)', () => {
     expect(roomAt(...inRoom)).toBe('teachers')
     expect(roomAt(...hold(inRoom, [0, -1], 90))).toBe('courtyard')
   })
-  it('walls stop the player (no walking through the south-east courtyard wall)', () => {
-    expect(roomAt(...hold([7, 6], [0, 1], 300))).toBe('courtyard')
+  it("walls stop the player (no walking through the courtyard's south wall)", () => {
+    expect(roomAt(...hold([4.5, 6], [0, 1], 300))).toBe('courtyard')
   })
 })

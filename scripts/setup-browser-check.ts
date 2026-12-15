@@ -91,6 +91,10 @@ try {
   check(totalS < 300, `from empty academy to a student's lesson in ${totalS.toFixed(0)} s (< 5 minutes)`)
 
   // ---- The parent joins and sees their child ----
+  // One person, one tab: close the owner's and student's campus pages first (several 3D pages at once starve
+  // headless software rendering of animation frames, which is not what a real parent's browser sees).
+  await owner.context().close()
+  await student.context().close()
   const parent = await fresh(browser, `${BASE}/join/${parentCode}?e2e=1`)
   await parent.locator('[data-testid=join-btn]').click({ timeout: 20000 })
   await parent.locator('[data-testid=hud-parent-view]').click({ timeout: 60000 })

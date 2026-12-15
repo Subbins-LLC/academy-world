@@ -43,9 +43,9 @@ async function openClassroom(browser: Browser, as: string, opts: { touch?: boole
     await until(page, async () => (await page.locator('[data-testid=start-lesson]').count()) > 0, 60000)
     await page.locator('[data-testid=pad-up]').dispatchEvent('pointerup')
   } else {
-    await page.keyboard.down('w')
+    // Each class's teacher has their own classroom: "Where to go" -> "Take me there" walks to the right one.
+    await page.locator('[data-testid=go-teacher]').click({ timeout: 60000 })
     await until(page, async () => (await page.locator('[data-testid=start-lesson]').count()) > 0, 60000)
-    await page.keyboard.up('w')
   }
   await page.waitForTimeout(1500)
   return { page, models, ctx }
@@ -72,11 +72,13 @@ try {
 
   // ---- Each teacher keeps the same name, look and voice every lesson ----
   const runs = [
-    { as: 's02@sunshine.demo', name: 'Ms. Luna', model: 'luna', kid: 'Dolphins' },
-    { as: 's03@sunshine.demo', name: 'Mr. Max', model: 'max', kid: 'Pandas' },
+    { as: 's02@sunshine.demo', name: 'Ms. Luna', model: 'luna', kid: 'Dolphins', room: 'lunaRoom' },
+    { as: 's03@sunshine.demo', name: 'Mr. Max', model: 'max', kid: 'Pandas', room: 'maxRoom' },
   ]
   for (const r of runs) {
     const a = await openClassroom(browser, r.as)
+    const inRoom = await a.page.evaluate('window.__academy.room()')
+    check(inRoom === r.room, `${r.kid} class: the lesson is in ${r.name}'s own classroom (${inRoom})`)
     await a.page.locator('[data-testid=start-lesson]').click()
     await a.page.locator('[data-testid=lt-unit]').click()
     await until(a.page, async () => (await teacherLines(a.page)).length >= 1 && (await phase(a.page)) !== 'starting')

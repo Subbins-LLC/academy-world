@@ -113,6 +113,7 @@ try {
   check(((await page.locator('[data-testid=certificate]').textContent()) ?? '').includes('성장 수료증'), 'the certificate is in Korean too')
   await page.screenshot({ path: `${OUT}/p12-certificate.png` })
   // The owner's board shows the skill progress too.
+  await page.close() // one 3D page at a time (headless software rendering), like one person per browser
   const owner = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   owner.on('pageerror', (e) => errors.push(e.message))
   await owner.goto(`${BASE}/?e2e=1&as=demo-owner@sunshine.demo`)
