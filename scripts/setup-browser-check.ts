@@ -77,7 +77,7 @@ try {
   const cardText = (await owner.locator('[data-testid=invite-card]').first().textContent()) ?? ''
   check(cardOk && cardText.includes('Jiho Park') && cardText.includes(`/join/${studentCode}`), "printable student card with a QR code for the student's own link")
   await owner.screenshot({ path: `${OUT}/p9-cards.png` })
-  await owner.getByRole('button', { name: 'Close', exact: true }).click()
+  await owner.locator('[data-testid=cards-close]').click()
 
   // ---- The student opens the invite link and takes a lesson ----
   const student = await fresh(browser, `${BASE}/join/${studentCode}?e2e=1`)

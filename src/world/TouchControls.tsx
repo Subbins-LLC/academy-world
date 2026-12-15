@@ -23,7 +23,7 @@ export function TouchControls() {
   })
   const btn = 'pointer-events-auto flex h-14 w-14 select-none items-center justify-center rounded-2xl bg-white/85 text-2xl shadow active:bg-white'
   return (
-    <div data-testid="touch-controls" className="pointer-events-none absolute bottom-20 left-4 grid grid-cols-3 gap-1">
+    <div data-testid="touch-controls" className="pointer-events-none absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 grid grid-cols-3 gap-1">
       <span />
       <button data-testid="pad-up" className={btn} {...press(0, -1)}>▲</button>
       <span />

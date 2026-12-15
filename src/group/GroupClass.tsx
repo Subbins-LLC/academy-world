@@ -1,3 +1,4 @@
+import { friendlyError } from '../lib/errors'
 import { collection, doc, onSnapshot, orderBy, query, Timestamp, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useRef, useState } from 'react'
@@ -33,7 +34,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
         joined.current = true
         setSessionId(r.data.sessionId)
       })
-      .catch((e: Error) => setErr(e.message))
+      .catch((e: Error) => setErr(friendlyError(e, t)))
     return () => {
       if (joined.current) void leaveFn({ sessionId }).catch(() => undefined)
     }
@@ -42,8 +43,8 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (!sessionId) return
-    const u1 = onSnapshot(doc(db, 'groupSessions', sessionId), (d) => setSess(d.exists() ? { id: d.id, ...d.data() } : null), (e) => setErr(e.message))
-    const u2 = onSnapshot(query(collection(db, 'groupSessions', sessionId, 'turns'), orderBy('at')), (s) => setTurns(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => setErr(e.message))
+    const u1 = onSnapshot(doc(db, 'groupSessions', sessionId), (d) => setSess(d.exists() ? { id: d.id, ...d.data() } : null), (e) => setErr(friendlyError(e, t)))
+    const u2 = onSnapshot(query(collection(db, 'groupSessions', sessionId, 'turns'), orderBy('at')), (s) => setTurns(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => setErr(friendlyError(e, t)))
     return () => (u1(), u2())
   }, [sessionId])
 
@@ -68,7 +69,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
       if (r.audio) teacher.speak({ text: r.reply, audio: r.audio })
       else teacher.speak(r.reply)
     } catch (e) {
-      setErr((e as Error).message.replace(/^Firebase: /, ''))
+      setErr(friendlyError(e, t))
     } finally {
       setBusy(false)
     }
@@ -83,7 +84,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex gap-1">
           <button data-testid="group-end" onClick={() => void endFn({ sessionId }).then(onClose, () => undefined)} className="rounded-lg bg-white/20 px-2 py-1 text-xs">{t('endClass')}</button>
-          <button onClick={() => void leaveFn({ sessionId }).then(onClose, () => undefined)} className="rounded-lg bg-white/20 px-2 py-1 text-xs">✕</button>
+          <button data-testid="panel-close" aria-label="Close" onClick={() => void leaveFn({ sessionId }).then(onClose, () => undefined)} className="rounded-lg bg-white/20 px-2.5 py-1.5 text-xs">✕</button>
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b px-3 py-2 text-xs">

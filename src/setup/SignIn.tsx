@@ -46,7 +46,7 @@ export function SignIn({ onCancel }: { onCancel: () => void }) {
       <div className="flex items-center justify-between gap-2 pt-1">
         <button type="button" onClick={() => void reset()} className="text-xs text-slate-500 underline">{t('forgotPassword')}</button>
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600">{t('cancel')}</button>
+          <button data-testid="si-cancel" type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600">{t('cancel')}</button>
           <button data-testid="si-submit" disabled={!emailOk || !f.password || busy} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? t('signingIn') : t('signIn')}</button>
         </div>
       </div>

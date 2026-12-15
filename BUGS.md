@@ -6,6 +6,14 @@ Example: Held Space and said "I go school" - Ms. Kim didn't correct it - expecte
 ## Open
 
 ## Fixed
+- (Device audit, Dec 15) Phones and upright tablets showed only a close-up of the courtyard floor -> Fixed: portrait screens step the camera back. The "Teacher's Room" label floated under the avatar like a name tag -> now sits on the door. Labels cut off at the screen edge or piled under the HUD -> clamped and hidden behind HUD cards.
+- (Device audit, Dec 15) Owner's HUD buttons wrapped onto a second row over the guide card on phones -> Fixed: sound, language and sign out fold into one ⋯ menu.
+- (Device audit, Dec 15) Lesson on a phone: the Send button ran off the screen and the board covered Ms. Kim's face -> Fixed: board as a bottom sheet, teacher raised, status pills moved, input bar fits.
+- (Device audit, Dec 15) Parent report's 한국어 button wrapped one letter per line on phones -> Fixed.
+- (Action audit, Dec 15) A class could be added with no days, so it never appeared on the schedule -> Fixed: "Add class" needs at least one day.
+- (Action audit, Dec 15) A bad invite link showed "This invite link is not valid. [404]"; sign-up showed raw Firebase errors -> Fixed: plain EN/KO messages everywhere (shared helper), with a way home.
+- (Action audit, Dec 15) A fresh demo parent saw "No report yet" -> Fixed: the demo family has last week's report seeded.
+- (Action audit, Dec 15) Escape didn't close panels -> Fixed: Escape closes the phone menu, the lesson chooser or the open panel.
 - (Chris, Dec 15) Ms. Kim still says "M - S" when saying "Ms." -> Fixed: the real cause was the streaming sentence splitter, which broke a reply after "Ms." (the period looked like the end of a sentence), so the voice got "I'm Ms." on its own and spelled it out while the screen showed the whole sentence. Titles (Mr, Ms, Mrs, Dr, St, Prof, Jr, Sr, vs, etc, e.g, i.e, a.m, p.m) no longer end a sentence, and `speakable` also maps a trailing "Ms." to "Miz". Unit tests cover it at chunk sizes 1, 3, 7 and 1000.
 - (Chris, Dec 15) Ms. Kim's arms cut off at the sleeve cuffs (open, jagged forearm cut visible from below in the lesson close-up) -> Fixed: the build deletes skin under clothes, which left each forearm ending in an open flat cut just below the cuff. New `tools/blender/fill_cuffs.py` extends the forearm skin up inside the sleeves (keeps weights, UVs, shape keys); applied to all 7 characters and checked with renders (idle, talking) and in the browser close-up.
 - (Nexus, Dec 15, feature audit) "Academy color" setting saved but nothing used it -> Fixed: the academy's sign on the 3D campus now uses the owner's color, with dark or white text picked by brightness so any color stays readable. Checked in `check:features` and by screenshot.

@@ -18,7 +18,7 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
     <div data-testid="lesson-chooser" className="absolute inset-x-0 bottom-16 mx-auto w-[min(640px,94vw)] rounded-2xl bg-white p-4 text-slate-800 shadow-2xl">
       <div className="mb-2 flex items-center justify-between">
         <div className="font-bold">{needsPlacement ? t('placementTitle') : t('chooseLesson')}</div>
-        <button onClick={onClose} className="rounded bg-slate-100 px-2 text-sm">✕</button>
+        <button data-testid="chooser-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm">✕</button>
       </div>
       {needsPlacement ? (
         <>

@@ -1,3 +1,4 @@
+import { friendlyError } from '../lib/errors'
 import { collection, doc, onSnapshot, query, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
@@ -115,7 +116,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
       setMsg(`${t('drafted')} ${((performance.now() - t0) / 1000).toFixed(1)}s. ${t('reviewThenPublish')}`)
     } catch (e) {
       console.error(e)
-      setMsg((e as Error).message)
+      setMsg(friendlyError(e, t))
     } finally {
       setBusy(null)
     }
@@ -131,7 +132,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
     <div data-testid="units-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
       <div className="flex items-center justify-between border-b bg-white px-4 py-3">
         <div className="text-xl font-extrabold">📚 {t('weeklyUnits')}</div>
-        <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+        <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
       <div className="flex gap-2 border-b bg-white px-4 py-2">
         {classes.map((c) => (
@@ -182,7 +183,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
             <div className="text-sm text-slate-400">{t('pickUnit')}</div>
           ) : (
             <div data-testid="unit-editor" className="grid gap-2 text-sm">
-              <label className="font-semibold">{t('unitTitle')}<input className={field} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+              <label className="font-semibold">{t('unitTitle')}<input data-testid="unit-title" className={field} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
               <label className="font-semibold">{t('grammarPoint')}<input data-testid="unit-grammar" className={field} value={form.grammarName} onChange={(e) => setForm({ ...form, grammarName: e.target.value })} /></label>
               <label className="font-semibold">{t('explanation')}<input className={field} value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} /></label>
               <label className="font-semibold">{t('examples')}<textarea rows={2} className={field} value={form.examples} onChange={(e) => setForm({ ...form, examples: e.target.value })} /></label>
@@ -190,7 +191,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
               <label className="font-semibold">{t('vocabulary')}<input data-testid="unit-vocab" className={field} value={form.vocabulary} onChange={(e) => setForm({ ...form, vocabulary: e.target.value })} /></label>
               <label className="font-semibold">{t('practicePrompts')}<textarea data-testid="unit-prompts" rows={3} className={field} value={form.prompts} onChange={(e) => setForm({ ...form, prompts: e.target.value })} /></label>
               <div className="mt-1 flex flex-wrap gap-2">
-                <button disabled={busy !== null} onClick={() => void save()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('save')}</button>
+                <button data-testid="save-unit" disabled={busy !== null} onClick={() => void save()} className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('save')}</button>
                 {unit.status === 'draft' && (
                   <button data-testid="publish-unit" disabled={busy !== null} onClick={() => void save({ status: 'published' })} className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{t('publish')}</button>
                 )}

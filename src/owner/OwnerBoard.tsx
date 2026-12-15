@@ -121,7 +121,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           <div className="text-xl font-extrabold">📋 {t('ownerBoard')}</div>
           <div className="text-xs text-slate-500">{academy.name} · {kstLabel(now).split(',')[0]} (KST) · {t('liveUpdates')}</div>
         </div>
-        <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+        <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -250,7 +250,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         {reports.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
             {reports.sort((x, y) => String(x.studentName).localeCompare(String(y.studentName))).map((r) => (
-              <button key={r.id} onClick={() => setOpenReport(r.id === openReport ? null : r.id)}
+              <button key={r.id} data-testid="report-chip" onClick={() => setOpenReport(r.id === openReport ? null : r.id)}
                 className={`rounded-full px-2 py-0.5 text-xs ${r.id === openReport ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}>
                 {r.studentName}
               </button>

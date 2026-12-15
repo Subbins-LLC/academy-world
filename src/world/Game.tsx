@@ -99,6 +99,17 @@ export function Game() {
     return () => window.removeEventListener('pointerdown', close)
   }, [menu])
   const [chooser, setChooser] = useState(false)
+  // Escape closes whatever is open on top of the campus: the phone menu, the lesson chooser, or a panel.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (menu) setMenu(false)
+      else if (chooser) setChooser(false)
+      else if (panel) setPanel(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menu, chooser, panel])
   const praise = useRef(0)
   const muted = useMuted()
   // Practice habits (Phase 13): the student's weakest point becomes today's mission focus; their cosmetic shows on the avatar.
@@ -345,7 +356,7 @@ export function Game() {
             <button onClick={toggle} aria-label={t('language')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {t('language')}
             </button>
-            <button onClick={leave} aria-label={t('signOut')} title={t('signOut')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+            <button data-testid="sign-out" onClick={leave} aria-label={t('signOut')} title={t('signOut')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {t('signOut')}
             </button>
           </div>
@@ -365,10 +376,10 @@ export function Game() {
                 <button data-testid="mute-phone" onClick={() => { setMuted(!muted); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
                   {muted ? `🔊 ${t('unmute')}` : `🔇 ${t('mute')}`}
                 </button>
-                <button onClick={() => { toggle(); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
+                <button data-testid="menu-lang" onClick={() => { toggle(); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
                   🌐 {lang === 'en' ? '한국어' : 'English'}
                 </button>
-                <button onClick={leave} className="block w-full px-4 py-3 text-left text-rose-600 hover:bg-rose-50">
+                <button data-testid="menu-signout" onClick={leave} className="block w-full px-4 py-3 text-left text-rose-600 hover:bg-rose-50">
                   🚪 {t('signOut')}
                 </button>
               </div>
@@ -407,7 +418,7 @@ export function Game() {
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && !chooser && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] text-center">
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t(touchScreen ? 'controlsTouch' : 'controls')}</span>
         </div>
       )}

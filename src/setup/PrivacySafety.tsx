@@ -101,7 +101,7 @@ export function PrivacySafety() {
               <div className="mt-1 flex gap-1">
                 <input data-testid="pv-confirm" className="flex-1 rounded border px-1 py-0.5" value={confirm.typed} onChange={(e) => setConfirm({ ...confirm, typed: e.target.value })} placeholder={confirm.name} />
                 <button data-testid="pv-confirm-btn" disabled={!confirm.name.toLowerCase().startsWith(confirm.typed.trim().toLowerCase()) || !confirm.typed.trim()} onClick={() => void doDelete()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">{t('deleteForever')}</button>
-                <button onClick={() => setConfirm(null)} className="rounded px-2 py-0.5">{t('cancel')}</button>
+                <button data-testid="pv-cancel" onClick={() => setConfirm(null)} className="rounded px-2 py-0.5">{t('cancel')}</button>
               </div>
             </div>
           )}

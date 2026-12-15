@@ -47,7 +47,7 @@ export function SetupPanel({ onClose, onOpenUnits }: { onClose: () => void; onOp
     <div data-testid="setup-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
       <div className="flex items-center justify-between border-b bg-white px-4 py-3">
         <div className="text-xl font-extrabold">⚙️ {t('academySetup')}</div>
-        <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+        <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
       <div className="flex gap-2 border-b bg-white px-4 py-2">
         {(['settings', 'classes', 'people', 'privacy'] as const).map((k) => (
@@ -102,20 +102,20 @@ function Settings() {
       </label>
       <div />
       <label className="font-semibold">{t('aiTeacherName')}<input data-testid="set-teacher-name" className={field} value={f.teacherName} onChange={(e) => (setF({ ...f, teacherName: e.target.value }), setSaved(false))} /></label>
-      <label className="font-semibold">{t('aiTeacherNameKo')}<input className={field} value={f.teacherNameKo} onChange={(e) => (setF({ ...f, teacherNameKo: e.target.value }), setSaved(false))} /></label>
+      <label className="font-semibold">{t('aiTeacherNameKo')}<input data-testid="set-teacher-name-ko" className={field} value={f.teacherNameKo} onChange={(e) => (setF({ ...f, teacherNameKo: e.target.value }), setSaved(false))} /></label>
       <label className="font-semibold">{t('aiTeacherLook')}
         <select data-testid="set-look" className={field} value={f.teacherLook} onChange={(e) => (setF({ ...f, teacherLook: e.target.value }), setSaved(false))}>
           {TEACHER_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
       </label>
       <label className="font-semibold">{t('aiTeacherVoice')}
-        <select className={field} value={f.teacherVoice} onChange={(e) => (setF({ ...f, teacherVoice: e.target.value }), setSaved(false))}>
+        <select data-testid="set-voice" className={field} value={f.teacherVoice} onChange={(e) => (setF({ ...f, teacherVoice: e.target.value }), setSaved(false))}>
           {TEACHER_VOICES.map((v) => <option key={v} value={v}>{v.split('-').pop()}</option>)}
         </select>
       </label>
       <label className="font-semibold">{t('dailyLimit')}<input data-testid="set-daily-limit" type="number" min={0} className={field} value={f.dailyPracticeLimit ?? 0} onChange={(e) => (setF({ ...f, dailyPracticeLimit: Number(e.target.value) }), setSaved(false))} /></label>
       <label className="flex items-center gap-2 font-semibold">
-        <input type="checkbox" checked={f.showPracticeBoard !== false} onChange={(e) => (setF({ ...f, showPracticeBoard: e.target.checked }), setSaved(false))} />
+        <input data-testid="set-practice-board" type="checkbox" checked={f.showPracticeBoard !== false} onChange={(e) => (setF({ ...f, showPracticeBoard: e.target.checked }), setSaved(false))} />
         {t('showPracticeBoard')}
       </label>
       <div className="flex items-center gap-3 md:col-span-2">
@@ -138,7 +138,7 @@ function Classes() {
     return onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
   }, [a])
   const add = async () => {
-    if (!f.name.trim()) return
+    if (!f.name.trim() || f.days.length === 0) return
     const ref = await addDoc(collection(db, 'classes'), { academyId: a, name: f.name.trim(), level: f.level, days: f.days, time: f.time, aiTeacherId: f.aiTeacherId, currentUnitId: null, createdAt: serverTimestamp() })
     for (const day of f.days) await addDoc(collection(db, 'schedule'), { type: 'class', academyId: a, classId: ref.id, className: f.name.trim(), day, time: f.time, minutes: 50 })
     setF({ ...f, name: '' })
@@ -150,16 +150,16 @@ function Classes() {
         <label className="font-semibold">{t('className')}<input data-testid="cls-name" className={`${field} block`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Starfish" /></label>
         <label className="font-semibold">{t('level')}<select data-testid="cls-level" className={`${field} block`} value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></label>
         <div className="font-semibold">{t('days')}<div className="flex gap-1">{DAYS.map((d, i) => (
-          <button key={d} type="button" onClick={() => setF({ ...f, days: f.days.includes(i) ? f.days.filter((x) => x !== i) : [...f.days, i].sort() })}
-            className={`rounded px-1.5 py-1 text-xs ${f.days.includes(i) ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{d}</button>
+          <button key={d} data-testid={`cls-day-${i}`} type="button" onClick={() => setF({ ...f, days: f.days.includes(i) ? f.days.filter((x) => x !== i) : [...f.days, i].sort() })}
+            className={`min-h-[32px] min-w-[32px] rounded px-1.5 py-1 text-xs ${f.days.includes(i) ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{d}</button>
         ))}</div></div>
-        <label className="font-semibold">{t('time')}<input type="time" className={`${field} block`} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
+        <label className="font-semibold">{t('time')}<input data-testid="cls-time" type="time" className={`${field} block`} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></label>
         <label className="font-semibold">{t('aiTeacher')}
           <select data-testid="cls-teacher" className={`${field} block`} value={f.aiTeacherId} onChange={(e) => setF({ ...f, aiTeacherId: e.target.value })}>
             {Object.values(TEACHERS).map((tch) => <option key={tch.id} value={tch.id}>{tch.name} — {tch.audience}</option>)}
           </select>
         </label>
-        <button data-testid="cls-add" onClick={() => void add()} disabled={!f.name.trim()} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-40">{t('addClass')}</button>
+        <button data-testid="cls-add" onClick={() => void add()} disabled={!f.name.trim() || f.days.length === 0} title={f.days.length === 0 ? t('pickADay') : undefined} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-40">{t('addClass')}</button>
       </div>
       <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
         {classes.length === 0 && <div className="text-slate-400">{t('noClassesYet')}</div>}

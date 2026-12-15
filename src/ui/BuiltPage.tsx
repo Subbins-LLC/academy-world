@@ -32,8 +32,8 @@ const CATCHES: [string, string][] = [
 ]
 
 const CHECKS: [string, string][] = [
-  ['21', 'done checks that drive the real app in headless Chrome, every phase, re-run before each commit'],
-  ['47', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance)'],
+  ['22', 'done checks that drive the real app in headless Chrome, every phase, re-run before each commit'],
+  ['50', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance)'],
   ['23', 'Firestore security-rule tests: one academy can never read another’s data'],
   ['31/31', 'safety prompts handled well: off-topic, unsafe, personal details'],
 ]
@@ -48,7 +48,7 @@ export function BuiltPage() {
           <a href="/" className="flex items-center gap-2 text-sm font-extrabold">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500">🏫</span> Academy World
           </a>
-          <button onClick={toggle} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">{ko ? 'English' : '한국어'}</button>
+          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20">{ko ? 'English' : '한국어'}</button>
         </div>
 
         <div className="text-xs font-bold uppercase tracking-widest text-orange-300">{ko ? '만든 과정' : 'How it was built'}</div>

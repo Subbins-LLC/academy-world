@@ -38,7 +38,7 @@ export function Landing() {
         <nav className="flex items-center gap-0.5 whitespace-nowrap text-sm sm:gap-2">
           <a href="/pricing" className="rounded-lg px-2 py-2 font-semibold text-slate-700 hover:bg-white/70 sm:px-3">{t('pricing')}</a>
           <button data-testid="open-signin" onClick={() => setForm(form === 'signin' ? null : 'signin')} className="rounded-lg px-2 py-2 font-semibold text-slate-700 hover:bg-white/70 sm:px-3">{t('signIn')}</button>
-          <button onClick={toggle} className="rounded-lg bg-white/80 px-3 py-2 shadow-sm hover:bg-white">{t('language')}</button>
+          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white/80 px-3 py-2 shadow-sm hover:bg-white">{t('language')}</button>
         </nav>
       </header>
 

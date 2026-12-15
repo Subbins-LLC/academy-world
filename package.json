@@ -29,6 +29,7 @@
     "check:progress": "tsx scripts/progress-browser-check.ts",
     "check:habits": "tsx scripts/habits-browser-check.ts",
     "check:devices": "tsx scripts/devices-browser-check.ts",
+    "check:actions": "tsx scripts/actions-browser-check.ts",
     "check:look": "tsx scripts/look-browser-check.ts",
     "check:group": "tsx scripts/group-browser-check.ts",
     "check:teachers": "tsx scripts/teachers-browser-check.ts",

@@ -92,7 +92,7 @@ export function PricingPage() {
           <a href="/" className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500 text-white">🏫</span> Academy World
           </a>
-          <button onClick={toggle} className="rounded-lg bg-white px-3 py-1.5 text-sm shadow">{lang === 'en' ? '한국어' : 'English'}</button>
+          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm shadow">{lang === 'en' ? '한국어' : 'English'}</button>
         </div>
         <h1 className="text-4xl font-extrabold">{c.title}</h1>
         <p className="mt-2 text-lg text-slate-600">{c.sub}</p>

@@ -79,7 +79,8 @@ npm run test:rules     # Firestore security rules: one academy can never see ano
 `check:all` runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
 timing and corrections, memory recall across lessons, front desk and billing, units (pasted list and textbook photo),
 the teacher's room, sign-up from empty, the safety suite, privacy export/delete, levels and placement, progress,
-habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, and wayfinding.
+habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, wayfinding, the
+feature audit, and a device check that lays out every main screen at phone, tablet and desktop sizes.
 Headless Chrome has no microphone or voices, so the checks type; voice needs a quick manual check in Chrome.
 
 ## Architecture

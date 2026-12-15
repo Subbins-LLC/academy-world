@@ -60,13 +60,13 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0 text-xl font-extrabold">👪 {t('parentView')}</div>
         <div className="flex shrink-0 gap-2">
-          <button onClick={onChat} className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white">💬 {t('chatFrontDesk')}</button>
-          <button onClick={onClose} aria-label="Close" className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
+          <button data-testid="parent-desk" onClick={onChat} className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white">💬 {t('chatFrontDesk')}</button>
+          <button data-testid="panel-close" onClick={onClose} aria-label="Close" className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
         </div>
       </div>
       <div className="mb-3 flex gap-2">
         {kids.map((k) => (
-          <button key={k.id} onClick={() => setSel(k.id)} className={`rounded-full px-3 py-1 text-sm font-semibold ${k.id === sel ? 'bg-orange-500 text-white' : 'bg-white text-slate-700 shadow-sm'}`}>
+          <button key={k.id} data-testid="parent-kid" onClick={() => setSel(k.id)} className={`rounded-full px-3 py-1 text-sm font-semibold ${k.id === sel ? 'bg-orange-500 text-white' : 'bg-white text-slate-700 shadow-sm'}`}>
             {k.name}
           </button>
         ))}
@@ -78,7 +78,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               <div className="min-w-0 font-bold">📨 {t('weeklyReport')} {report ? `· ${report.week}` : ''}</div>
               <div className="flex shrink-0 gap-1 text-xs">
                 {(['en', 'ko'] as const).map((l) => (
-                  <button key={l} onClick={() => setReportLang(l)} className={`whitespace-nowrap rounded px-2 py-1 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>
+                  <button key={l} data-testid={`report-lang-${l}`} onClick={() => setReportLang(l)} className={`whitespace-nowrap rounded px-2 py-1 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>
                 ))}
               </div>
             </div>
@@ -136,7 +136,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/60 p-6 print:static print:bg-white print:p-0">
           <div className="flex gap-2 print:hidden">
             <button data-testid="do-print" onClick={() => window.print()} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-bold text-white">{t('printCertificate')}</button>
-            <button onClick={() => setCert(false)} className="rounded-lg bg-white px-4 py-2 text-sm font-bold">{t('close')}</button>
+            <button data-testid="cert-close" onClick={() => setCert(false)} className="rounded-lg bg-white px-4 py-2 text-sm font-bold">{t('close')}</button>
             <div className="flex overflow-hidden rounded-lg">
               {(['en', 'ko'] as const).map((l) => (
                 <button key={l} data-testid={`cert-lang-${l}`} onClick={() => setReportLang(l)} className={`px-3 py-2 text-sm font-bold ${reportLang === l ? 'bg-amber-500 text-white' : 'bg-white'}`}>{l === 'en' ? 'English' : '한국어'}</button>

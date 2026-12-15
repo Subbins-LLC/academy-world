@@ -82,8 +82,11 @@ try {
       check(othersBlocked.every(Boolean), `only ${STUDENTS[i].name} can speak on their turn`)
       const before = await p.locator('[data-testid=group-class]').textContent()
       await p.locator('[data-testid=group-input]').fill(`${STUDENTS[i].line} (round ${round + 1})`)
-      await p.keyboard.press('Enter')
+      // Both ways of sending: the Send button on the first turn, Enter after that.
+      if (round === 0 && i === 0) await p.locator('[data-testid=group-send]').click()
+      else await p.keyboard.press('Enter')
       await until(p, async () => ((await p.locator('[data-testid=group-class]').textContent()) ?? '').length > (before ?? '').length + 20, 30000)
+      if (round === 0 && i === 0) check(((await p.locator('[data-testid=group-class]').textContent()) ?? '').length > (before ?? '').length + 20, 'the Send button sends a group-class turn')
     }
   }
   const board = (await pages[1].locator('[data-testid=group-class]').textContent()) ?? ''

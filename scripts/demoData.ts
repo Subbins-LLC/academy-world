@@ -1,7 +1,7 @@
 // Made-up demo data for "Sunshine English Academy". No real people.
 // Deterministic (seeded random) so every seed run gives the same academy.
 
-import { KST, kstAt, kstDayStart, kstDow, kstLabel, kstMonthId } from '../functions/src/kst'
+import { KST, kstAt, kstDayStart, kstDow, kstLabel, kstMonthId, kstWeekId } from '../functions/src/kst'
 import { CURRICULUM, unitId } from './curriculum'
 
 export const ACADEMY_ID = 'sunshine'
@@ -128,6 +128,19 @@ export function buildDemoData() {
     const base = { academyId: a, studentId: id, parentIds }
 
     docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00'), placedAt: new Date('2026-09-01T00:00:00+09:00') }])
+
+    // Last week's parent report for the demo family, so the parent demo opens on a real report (this week's are
+    // written by the owner's "Write reports" button). Written in the voice the AI teacher uses for these notes.
+    if (familyOf(i) === 0) {
+      const [m1] = mistakes
+      const hobby = interests[0]
+      docs.push([`reports/${id}_${kstWeekId(TODAY - 7 * KST.DAY)}`, {
+        ...base, studentName: `${first} ${family}`, week: kstWeekId(TODAY - 7 * KST.DAY), lessons: 3, minutes: 9,
+        en: `${first} had three short speaking lessons this week and talked happily about ${hobby}. We are still practising one thing: ${m1.text.toLowerCase()} — for example "${m1.said}" should be "${m1.better}" ${first} fixed it twice on the second try. At home, ask one question a day about ${hobby} and let ${first} answer in a full sentence. Ms. Kim (AI teacher)`,
+        ko: `${first} 학생은 이번 주 짧은 말하기 수업을 세 번 했고 ${hobby} 이야기를 즐겁게 했습니다. 아직 연습 중인 부분이 있습니다: 예를 들어 "${m1.said}"는 "${m1.better}"라고 해야 해요. 두 번째 시도에서는 두 번 스스로 고쳤습니다. 집에서 하루에 한 번 ${hobby}에 대해 질문하고 완전한 문장으로 대답하게 해 주세요. Ms. Kim (AI 교사)`,
+        writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true, seeded: true, createdAt: new Date(TODAY - 3 * KST.DAY), sentAt: null,
+      }])
+    }
 
     // Every student has a login (the demo student uses the one-click button; others are used by tests and the group class).
     {

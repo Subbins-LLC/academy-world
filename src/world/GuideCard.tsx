@@ -23,7 +23,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
   }
   return (
     <div data-testid="guide" data-hud-block className="pointer-events-auto absolute left-3 top-[78px] w-[min(300px,calc(100vw-1.5rem))] sm:left-4 sm:top-[92px] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
-      <button onClick={toggle} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-extrabold">
+      <button data-testid="guide-toggle" aria-expanded={open} onClick={toggle} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-extrabold">
         <span>🧭 {t('whereToGo')}</span>
         <span className="text-slate-400">{open ? '–' : '+'}</span>
       </button>
@@ -52,7 +52,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
             )
           })}
           {phone && all.length > 1 && (
-            <button onClick={() => setMore(!more)} className="w-full min-h-[36px] rounded-lg py-2 text-xs font-semibold text-slate-500">
+            <button data-testid="guide-more" onClick={() => setMore(!more)} className="w-full min-h-[36px] rounded-lg py-2 text-xs font-semibold text-slate-500">
               {more ? '−' : `+ ${t('morePlaces')} (${all.length - 1})`}
             </button>
           )}

@@ -54,7 +54,7 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
           <div className="font-bold">Sunny · {t('aiFrontDesk')}</div>
           <div className="text-xs opacity-90">{t('deskSubtitle')}</div>
         </div>
-        <button onClick={onClose} className="rounded-lg bg-white/20 px-2 py-1 text-sm hover:bg-white/30">✕</button>
+        <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-white/20 px-2.5 py-1.5 text-sm hover:bg-white/30">✕</button>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
         {msgs.map((m, i) => (
@@ -70,7 +70,7 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
       </div>
       <div className="flex flex-wrap gap-1 px-3">
         {samples.map((s) => (
-          <button key={s} disabled={busy} onClick={() => void send(s)} className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-800 hover:bg-sky-100 disabled:opacity-50">
+          <button key={s} data-testid="desk-suggest" disabled={busy} onClick={() => void send(s)} className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-800 hover:bg-sky-100 disabled:opacity-50">
             {s}
           </button>
         ))}
@@ -78,7 +78,7 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
       <form className="flex gap-2 p-3" onSubmit={(e) => (e.preventDefault(), void send(text))}>
         <input data-testid="desk-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('deskPlaceholder')}
           className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400" />
-        <button disabled={busy || !text.trim()} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t('send')}</button>
+        <button data-testid="desk-send" disabled={busy || !text.trim()} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t('send')}</button>
       </form>
     </div>
   )

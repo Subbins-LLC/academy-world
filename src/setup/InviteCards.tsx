@@ -33,7 +33,7 @@ export function InviteCards({ cards, link, onClose }: { cards: InviteCard[]; lin
     <div data-testid="invite-cards" className="fixed inset-0 z-[100] flex flex-col items-center gap-3 overflow-y-auto bg-slate-900/70 p-6 backdrop-blur-sm print:static print:bg-white print:p-0">
       <div className="flex gap-2 print:hidden">
         <button data-testid="print-cards" onClick={() => window.print()} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-bold text-white">🖨 {t('printCards')}</button>
-        <button onClick={onClose} className="rounded-lg bg-white px-4 py-2 text-sm font-bold">{t('close')}</button>
+        <button data-testid="cards-close" onClick={onClose} className="rounded-lg bg-white px-4 py-2 text-sm font-bold">{t('close')}</button>
       </div>
       <div className="print-cards grid w-full max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 print:max-w-none print:gap-3">
         {cards.map((c) => (

@@ -1,3 +1,4 @@
+import { friendlyError } from '../lib/errors'
 import { createUserWithEmailAndPassword } from 'firebase/auth'
 import { httpsCallable } from 'firebase/functions'
 import { useState } from 'react'
@@ -22,7 +23,7 @@ export function Signup({ onCancel }: { onCancel: () => void }) {
       await createAcademy({ academyName: f.academyName, ownerName: f.ownerName })
       await refresh()
     } catch (e) {
-      setErr((e as Error).message.replace('Firebase: ', ''))
+      setErr(friendlyError(e, t))
       setBusy(false)
     }
   }
@@ -38,7 +39,7 @@ export function Signup({ onCancel }: { onCancel: () => void }) {
       <input data-testid="su-password" className={field} type="password" placeholder={t('passwordMin')} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
       {err && <div className="text-sm text-red-600">{err}</div>}
       <div className="flex justify-end gap-2 pt-1">
-        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600">{t('cancel')}</button>
+        <button data-testid="su-cancel" type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600">{t('cancel')}</button>
         <button data-testid="su-submit" disabled={!ok || busy} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? t('creating') : t('createAcademy')}</button>
       </div>
     </form>
