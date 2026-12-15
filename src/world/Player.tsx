@@ -1,10 +1,23 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { teacherBody } from '../teacher/body'
+import { TEACHER_POS } from '../teacher/TeacherCharacter'
+import { WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
 
 const SPEED = 5
 const CAMERA_OFFSET = new THREE.Vector3(0, 9, 9)
+
+// Lesson close-up: like a video call with the teacher. Camera sits in front of her at head height,
+// shifted right so the teacher is on the left and the board panel fits on the right.
+const CLOSEUP_POS = new THREE.Vector3(TEACHER_POS[0] + 0.85, 1.45, TEACHER_POS[2] + 3.0)
+const CLOSEUP_LOOK = new THREE.Vector3(TEACHER_POS[0] + 0.85, 1.1, TEACHER_POS[2])
+/** Where the teacher looks during a lesson: at the camera. */
+export const LESSON_LOOK: [number, number] = [CLOSEUP_POS.x, CLOSEUP_POS.z]
+
+/** Shared player position, read by the scene (proximity to the teacher). */
+export const playerState = { pos: [...SPAWN] as Vec2, room: 'courtyard' as RoomId }
 
 const KEY_DIRS: Record<string, Vec2> = {
   KeyW: [0, -1], ArrowUp: [0, -1],
@@ -37,59 +50,7 @@ function useHeldKeys() {
   return held
 }
 
-/** Blockout avatar: plain shapes, with an idle bob and a leg/arm swing while walking. */
-function BlockAvatar({ walkRef }: { walkRef: React.RefObject<number> }) {
-  const legL = useRef<THREE.Mesh>(null)
-  const legR = useRef<THREE.Mesh>(null)
-  const armL = useRef<THREE.Mesh>(null)
-  const armR = useRef<THREE.Mesh>(null)
-  const body = useRef<THREE.Group>(null)
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    const walking = walkRef.current ?? 0
-    const swing = Math.sin(t * 10) * 0.6 * walking
-    if (legL.current) legL.current.rotation.x = swing
-    if (legR.current) legR.current.rotation.x = -swing
-    if (armL.current) armL.current.rotation.x = -swing
-    if (armR.current) armR.current.rotation.x = swing
-    if (body.current) body.current.position.y = walking ? Math.abs(Math.sin(t * 10)) * 0.06 : Math.sin(t * 2) * 0.02
-  })
-  return (
-    <group ref={body}>
-      <mesh ref={legL} position={[-0.13, 0.4, 0]} castShadow>
-        <boxGeometry args={[0.18, 0.7, 0.2]} />
-        <meshStandardMaterial color="#334c80" flatShading />
-      </mesh>
-      <mesh ref={legR} position={[0.13, 0.4, 0]} castShadow>
-        <boxGeometry args={[0.18, 0.7, 0.2]} />
-        <meshStandardMaterial color="#334c80" flatShading />
-      </mesh>
-      <mesh position={[0, 1.05, 0]} castShadow>
-        <boxGeometry args={[0.5, 0.65, 0.3]} />
-        <meshStandardMaterial color="#e8623a" flatShading />
-      </mesh>
-      <mesh ref={armL} position={[-0.33, 1.05, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.6, 0.15]} />
-        <meshStandardMaterial color="#e8623a" flatShading />
-      </mesh>
-      <mesh ref={armR} position={[0.33, 1.05, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.6, 0.15]} />
-        <meshStandardMaterial color="#e8623a" flatShading />
-      </mesh>
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <icosahedronGeometry args={[0.25, 0]} />
-        <meshStandardMaterial color="#f2c9a0" flatShading />
-      </mesh>
-      {/* nose so you can see which way the avatar faces */}
-      <mesh position={[0, 1.6, 0.24]}>
-        <boxGeometry args={[0.06, 0.06, 0.08]} />
-        <meshStandardMaterial color="#d9a77c" />
-      </mesh>
-    </group>
-  )
-}
-
-export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void }) {
+export function Player({ target, onRoomChange, closeup }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void; closeup: boolean }) {
   const group = useRef<THREE.Group>(null)
   const pos = useRef<Vec2>(SPAWN)
   const path = useRef<Vec2[]>([])
@@ -97,13 +58,17 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
   const room = useRef<RoomId | null>(null)
   const held = useHeldKeys()
   const { camera } = useThree()
+  const lookTarget = useRef(new THREE.Vector3(SPAWN[0], 0.8, SPAWN[1]))
 
-  // New click target -> new path through doorways
   useEffect(() => {
-    if (target) path.current = planPath(pos.current, target)
-  }, [target])
+    if (target && !closeup) path.current = planPath(pos.current, target)
+  }, [target, closeup])
 
-  // Dev-only hook for the automated browser check (scripts/browser-check.ts). Not in production builds.
+  useEffect(() => {
+    if (closeup) path.current = []
+  }, [closeup])
+
+  // Dev-only hook for the automated browser checks. Not in production builds.
   useEffect(() => {
     if (!import.meta.env.DEV) return
     ;(window as unknown as { __academy: unknown }).__academy = {
@@ -114,32 +79,34 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
 
   useEffect(() => {
     camera.position.set(SPAWN[0] + CAMERA_OFFSET.x, CAMERA_OFFSET.y, SPAWN[1] + CAMERA_OFFSET.z)
-    camera.lookAt(SPAWN[0], 0, SPAWN[1])
+    camera.lookAt(SPAWN[0], 0.8, SPAWN[1])
   }, [camera])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     let dx = 0
     let dz = 0
-    for (const code of held.current) {
-      dx += KEY_DIRS[code][0]
-      dz += KEY_DIRS[code][1]
-    }
-    if (dx || dz) {
-      path.current = [] // keyboard overrides click-to-move
-      const len = Math.hypot(dx, dz)
-      dx = (dx / len) * SPEED * dt
-      dz = (dz / len) * SPEED * dt
-    } else if (path.current.length) {
-      const [tx, tz] = path.current[0]
-      const ex = tx - pos.current[0]
-      const ez = tz - pos.current[1]
-      const d = Math.hypot(ex, ez)
-      if (d < 0.1) path.current.shift()
-      else {
-        const s = Math.min(SPEED * dt, d)
-        dx = (ex / d) * s
-        dz = (ez / d) * s
+    if (!closeup) {
+      for (const code of held.current) {
+        dx += KEY_DIRS[code][0]
+        dz += KEY_DIRS[code][1]
+      }
+      if (dx || dz) {
+        path.current = [] // keyboard overrides click-to-move
+        const len = Math.hypot(dx, dz)
+        dx = (dx / len) * SPEED * dt
+        dz = (dz / len) * SPEED * dt
+      } else if (path.current.length) {
+        const [tx, tz] = path.current[0]
+        const ex = tx - pos.current[0]
+        const ez = tz - pos.current[1]
+        const d = Math.hypot(ex, ez)
+        if (d < 0.1) path.current.shift()
+        else {
+          const s = Math.min(SPEED * dt, d)
+          dx = (ex / d) * s
+          dz = (ez / d) * s
+        }
       }
     }
 
@@ -152,6 +119,7 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
     const g = group.current
     if (g) {
       g.position.set(pos.current[0], 0, pos.current[1])
+      g.visible = !closeup
       if (moved > 1e-4) {
         const want = Math.atan2(pos.current[0] - before[0], pos.current[1] - before[1])
         let diff = want - g.rotation.y
@@ -160,12 +128,23 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
       }
     }
 
-    // Follow camera
-    const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
-    camera.position.lerp(goal, Math.min(1, dt * 4))
-    camera.lookAt(camera.position.x - CAMERA_OFFSET.x, 0.8, camera.position.z - CAMERA_OFFSET.z)
+    // Camera: follow, or move in to the lesson close-up
+    const k = Math.min(1, dt * (closeup ? 2.5 : 4))
+    if (closeup) {
+      camera.position.lerp(CLOSEUP_POS, k)
+      lookTarget.current.lerp(CLOSEUP_LOOK, k)
+    } else {
+      const goal = new THREE.Vector3(pos.current[0], 0, pos.current[1]).add(CAMERA_OFFSET)
+      camera.position.lerp(goal, k)
+      lookTarget.current.lerp(new THREE.Vector3(pos.current[0], 0.8, pos.current[1]), Math.min(1, dt * 8))
+    }
+    camera.lookAt(lookTarget.current)
 
     const r = roomAt(pos.current[0], pos.current[1])
+    playerState.pos = pos.current
+    if (r) playerState.room = r
+    // The teacher turns to watch the student in the classroom, and looks at the camera during the lesson.
+    teacherBody.lookAt = closeup ? LESSON_LOOK : r === 'classroom' ? pos.current : null
     if (r && r !== room.current) {
       room.current = r
       onRoomChange(r)
@@ -174,7 +153,7 @@ export function Player({ target, onRoomChange }: { target: Vec2 | null; onRoomCh
 
   return (
     <group ref={group}>
-      <BlockAvatar walkRef={walking} />
+      <WalkingCharacter name="male-a" height={1.5} walkRef={walking} />
     </group>
   )
 }

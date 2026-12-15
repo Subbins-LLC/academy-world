@@ -1,0 +1,189 @@
+// Lesson state and flow: talks to the teacherTurn Cloud Function (streaming) and drives the teacher.
+import { httpsCallable } from 'firebase/functions'
+import { useSyncExternalStore } from 'react'
+import { functions } from '../lib/firebase'
+import { createBrowserTeacher, type Teacher } from './teacher'
+
+export interface Turn {
+  who: 'teacher' | 'student'
+  text: string
+  fix?: { better: string; why: string }
+  ok?: boolean
+}
+
+export interface Correction {
+  said: string
+  better: string
+  why: string
+}
+
+export type Phase = 'idle' | 'starting' | 'listening' | 'recording' | 'thinking' | 'speaking' | 'done'
+
+export interface LessonState {
+  active: boolean
+  phase: Phase
+  turns: Turn[]
+  corrections: Correction[]
+  score: number
+  hints: string[]
+  interim: string
+  /** ms from sending to the first word of the teacher's voice */
+  lastLatency: number | null
+  /** ms from sending to the first streamed sentence from the server */
+  lastServerMs: number | null
+  latencies: number[]
+  end: boolean
+  error: string | null
+}
+
+const initial: LessonState = {
+  active: false, phase: 'idle', turns: [], corrections: [], score: 0, hints: [], interim: '',
+  lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null,
+}
+
+let state: LessonState = initial
+const listeners = new Set<() => void>()
+function set(patch: Partial<LessonState> | ((s: LessonState) => Partial<LessonState>)) {
+  state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }
+  listeners.forEach((l) => l())
+}
+export const getLesson = () => state
+export function useLesson<T>(select: (s: LessonState) => T): T {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => select(state),
+  )
+}
+
+type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string } | { type: 'hints'; items: string[] }
+interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number } }
+
+const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
+
+let teacher: Teacher | null = null
+export function getTeacher(): Teacher {
+  if (!teacher) {
+    teacher = createBrowserTeacher()
+    teacher.onIdle = () => {
+      if (!state.active) return
+      if (state.end) finish()
+      else if (state.phase === 'speaking') {
+        set({ phase: 'listening' })
+        teacher!.setMood('listening')
+      }
+    }
+  }
+  return teacher
+}
+
+/** Wake the teacher's server when the student walks into the classroom (SPEC section 7: speed). */
+let warmedAt = 0
+export function warmTeacher() {
+  if (Date.now() - warmedAt < 60_000) return
+  warmedAt = Date.now()
+  teacherTurn({ warm: true }).catch(() => (warmedAt = 0))
+}
+
+const history = () =>
+  state.turns.map((t) => ({ role: t.who, text: t.text }))
+
+async function runTurn(payload: object, isStudentTurn: boolean) {
+  const t = getTeacher()
+  const sentAt = performance.now()
+  let firstVoice = 0
+  t.onSpeechStart = () => {
+    if (!firstVoice) {
+      firstVoice = performance.now() - sentAt
+      set((s) => ({ lastLatency: Math.round(firstVoice), latencies: [...s.latencies, Math.round(firstVoice)], phase: 'speaking' }))
+    }
+  }
+  set((s) => ({ turns: [...s.turns, { who: 'teacher', text: '' }], hints: [] }))
+  const appendTeacher = (text: string) =>
+    set((s) => {
+      const turns = s.turns.slice()
+      const last = turns[turns.length - 1]
+      turns[turns.length - 1] = { ...last, text: last.text ? `${last.text} ${text}` : text }
+      return { turns }
+    })
+  const markStudent = (patch: Partial<Turn>) =>
+    set((s) => {
+      const turns = s.turns.slice()
+      const i = turns.length - 2
+      if (i >= 0 && turns[i].who === 'student') turns[i] = { ...turns[i], ...patch }
+      return { turns }
+    })
+
+  try {
+    const { stream, data } = await teacherTurn.stream(payload)
+    for await (const ev of stream) {
+      if (ev.type === 'say') {
+        if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
+        appendTeacher(ev.text)
+        t.speak(ev.text)
+      } else if (ev.type === 'fix' && isStudentTurn) {
+        const said = state.turns[state.turns.length - 2]?.text ?? ''
+        markStudent({ fix: { better: ev.better, why: ev.why } })
+        set((s) => ({ corrections: [...s.corrections, { said, better: ev.better, why: ev.why }], score: s.score + 4 }))
+        t.setMood('neutral')
+        t.gesture('point')
+      } else if (ev.type === 'ok' && isStudentTurn) {
+        markStudent({ ok: true })
+        set((s) => ({ score: s.score + 10 }))
+        t.setMood('happy')
+        t.gesture('nod')
+      } else if (ev.type === 'hints') {
+        set({ hints: ev.items })
+      }
+    }
+    const result = await data
+    set({ end: result.end })
+    if (result.end && t.idle) finish()
+  } catch (e) {
+    console.error(e)
+    set({ error: 'teacherError', phase: 'listening' })
+    t.setMood('neutral')
+  }
+}
+
+export async function startLesson() {
+  if (state.active) return
+  const t = getTeacher()
+  t.stop()
+  set({ ...initial, active: true, phase: 'starting' })
+  t.setMood('neutral')
+  t.gesture('wave')
+  await runTurn({ start: true }, false)
+}
+
+export async function sendStudentText(raw: string) {
+  const text = raw.trim()
+  if (!text || !state.active || state.phase === 'thinking' || state.phase === 'done') return
+  const t = getTeacher()
+  t.stop() // the student may interrupt
+  const past = history()
+  set((s) => ({ turns: [...s.turns, { who: 'student', text }], phase: 'thinking', interim: '', error: null, hints: [] }))
+  t.setMood('thinking')
+  await runTurn({ text, history: past }, true)
+}
+
+export function setRecording(on: boolean, interim = '') {
+  if (!state.active) return
+  set({ phase: on ? 'recording' : state.phase === 'recording' ? 'listening' : state.phase, interim })
+  getTeacher().setMood(on ? 'listening' : state.phase === 'recording' ? 'neutral' : 'neutral')
+}
+
+export function setInterim(interim: string) {
+  set({ interim })
+}
+
+function finish() {
+  set({ phase: 'done' })
+  getTeacher().setMood('happy')
+  getTeacher().gesture('wave')
+}
+
+export function leaveLesson() {
+  getTeacher().stop()
+  getTeacher().setMood('neutral')
+  set({ ...initial })
+}

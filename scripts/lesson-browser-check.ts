@@ -1,0 +1,95 @@
+// Phase 2 browser check: walk to Ms. Kim, start a lesson, say a sentence (typed: headless Chrome has no microphone),
+// and check that the teacher answers quickly with the transcript and a correction on the board.
+// Needs: npm run emulators, npm run seed, npm run dev. Then: npm run check:lesson [screenshot dir]
+import { mkdirSync } from 'node:fs'
+import { chromium, type Page } from 'playwright-core'
+
+const URL = process.env.APP_URL ?? 'http://localhost:5173'
+const OUT = process.argv[2] ?? 'screenshots'
+const SENTENCE = process.env.SENTENCE ?? 'i play soccer since two years'
+mkdirSync(OUT, { recursive: true })
+
+let failed = 0
+const check = (ok: boolean, label: string) => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`)
+  if (!ok) failed++
+}
+const until = async (p: Page, fn: () => Promise<boolean>, ms = 15000) => {
+  const t0 = Date.now()
+  while (!(await fn()) && Date.now() - t0 < ms) await p.waitForTimeout(50)
+  return fn()
+}
+const phase = (p: Page) => p.getAttribute('[data-testid=lesson-phase]', 'data-phase').catch(() => null)
+
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+})
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const errors: string[] = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()))
+
+try {
+  await page.goto(URL)
+  await page.getByRole('button', { name: 'Demo Student' }).click()
+  await page.locator('[data-testid=room]').waitFor({ timeout: 15000 })
+  await page.waitForTimeout(1500)
+
+  // Walk north into the classroom and up to the teacher's desk
+  await page.keyboard.down('w')
+  await until(page, async () => (await page.locator('[data-testid=start-lesson]').count()) > 0, 10000)
+  await page.waitForTimeout(500)
+  await page.keyboard.up('w')
+  await page.waitForTimeout(1200)
+  check(await page.locator('[data-testid=start-lesson]').isVisible(), 'walking up to Ms. Kim shows "Talk to Ms. Kim"')
+  await page.screenshot({ path: `${OUT}/p2-1-approach.png` })
+
+  // Start: camera moves in, teacher greets
+  const tStart = Date.now()
+  await page.locator('[data-testid=start-lesson]').click()
+  check(await until(page, async () => (await page.locator('[data-testid=transcript] div').first().textContent())?.includes('Ms. Kim:') === true &&
+    (await page.locator('[data-testid=transcript]').textContent())!.length > 30), 'teacher greets the student')
+  const greetMs = Date.now() - tStart
+  await page.waitForTimeout(1500)
+  const greeting = (await page.locator('[data-testid=transcript]').textContent()) ?? ''
+  console.log(`      greeting (${greetMs} ms): ${greeting.slice(0, 220)}`)
+  check(/Mina/.test(greeting), 'greeting uses the student\'s name')
+  check(/AI teacher/i.test(greeting), 'first lesson includes the "AI teacher" intro')
+  await page.screenshot({ path: `${OUT}/p2-2-closeup-greeting.png` })
+
+  // Wait for the teacher to finish talking (or a few seconds in headless with no voices)
+  await until(page, async () => (await phase(page)) === 'listening', 20000)
+
+  // Student sentence with a mistake
+  await page.locator('[data-testid=type-box]').fill(SENTENCE)
+  const t0 = Date.now()
+  await page.keyboard.press('Enter')
+  check(await until(page, async () => (await page.locator('[data-testid=latency]').count()) > 0 && (await phase(page)) !== 'thinking', 10000), 'teacher starts answering')
+  const firstMs = Date.now() - t0
+  const shown = await page.locator('[data-testid=latency]').textContent()
+  check(firstMs < 2500, `teacher's voice starts within about 2 s (measured ${firstMs} ms in the page; on-screen chip says "${shown?.trim()}")`)
+  check(await until(page, async () => (await page.locator('[data-testid=correction]').count()) > 0, 8000), 'a correction appears on the board')
+  await page.waitForTimeout(2500)
+  const board = (await page.locator('[data-testid=transcript]').textContent()) ?? ''
+  check(board.includes(SENTENCE), "the student's sentence is on the transcript")
+  console.log(`      correction: ${(await page.locator('[data-testid=correction]').first().textContent())?.trim()}`)
+  console.log(`      score: ${(await page.locator('[data-testid=score]').textContent())?.trim()}`)
+  check((await page.locator('[data-testid=hint]').count()) >= 2, 'one-click sample replies are offered')
+  await page.screenshot({ path: `${OUT}/p2-3-correction.png` })
+
+  // One-click sample reply works too
+  await until(page, async () => (await phase(page)) === 'listening', 20000)
+  const hint = await page.locator('[data-testid=hint]').first().textContent()
+  await page.locator('[data-testid=hint]').first().click()
+  check(await until(page, async () => ((await page.locator('[data-testid=transcript]').textContent()) ?? '').includes(hint ?? '###'), 5000), `sample reply sends: "${hint}"`)
+  await until(page, async () => (await phase(page)) === 'listening', 20000)
+  await page.screenshot({ path: `${OUT}/p2-4-after-hint.png` })
+
+  check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
+} finally {
+  await browser.close()
+}
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 2 browser checks passed')
+process.exit(failed ? 1 : 0)

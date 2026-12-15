@@ -1,0 +1,187 @@
+// Ms. Kim, the AI teacher (SPEC sections 7 and 7b). Streams each reply so speech starts early.
+
+import { getFirestore } from 'firebase-admin/firestore'
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
+import { chatStream, FIREWORKS_API_KEY, type ChatMessage } from './fireworks.js'
+import { checkStudentInput, SAFE_REDIRECT, SELF_HARM_REPLY, teacherSentenceUnsafe } from './safety.js'
+import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
+
+export const TEACHER = { name: 'Ms. Kim', intro: "I'm Ms. Kim, an AI teacher." }
+export const LESSON_TURNS = 6 // student replies per lesson: about 2 to 3 minutes
+
+export interface StudentContext {
+  studentId: string
+  academyId: string
+  name: string
+  firstName: string
+  age?: number
+  level: string
+  memory: {
+    goals?: string[]
+    mistakes?: string[]
+    interests?: string[]
+    lastLessons?: { summary: string; score?: number; date?: unknown }[]
+    nextGoal?: string
+    introducedAt?: unknown
+  } | null
+}
+
+const cache = new Map<string, { at: number; ctx: StudentContext }>()
+
+export async function loadStudent(studentId: string, fresh = false): Promise<StudentContext> {
+  const hit = cache.get(studentId)
+  if (!fresh && hit && Date.now() - hit.at < 5 * 60_000) return hit.ctx
+  const db = getFirestore()
+  const [s, m] = await Promise.all([db.doc(`students/${studentId}`).get(), db.doc(`memory/${studentId}`).get()])
+  if (!s.exists) throw new HttpsError('not-found', 'Student not found')
+  const d = s.data()!
+  const ctx: StudentContext = {
+    studentId, academyId: d.academyId, name: d.name, firstName: d.firstName ?? d.name.split(' ')[0], age: d.age, level: d.level,
+    memory: m.exists ? (m.data() as StudentContext['memory']) : null,
+  }
+  cache.set(studentId, { at: Date.now(), ctx })
+  return ctx
+}
+
+export function forgetStudent(studentId: string) {
+  cache.delete(studentId)
+}
+
+/** Which student this call is about: a student is always themselves; staff can preview a student. */
+export function resolveStudent(req: CallableRequest): { studentId: string; academyId: string } {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const t = req.auth.token
+  if (t.role === 'student' && t.studentId) return { studentId: t.studentId as string, academyId: t.academyId as string }
+  if ((t.role === 'owner' || t.role === 'teacher-admin') && typeof req.data?.studentId === 'string')
+    return { studentId: req.data.studentId, academyId: t.academyId as string }
+  throw new HttpsError('permission-denied', 'Only students take lessons.')
+}
+
+function memoryBlock(ctx: StudentContext): string {
+  const m = ctx.memory
+  if (!m) return 'No memory yet: this is a new student.'
+  const lines = [
+    m.goals?.length ? `Goals: ${m.goals.join('; ')}` : '',
+    m.mistakes?.length ? `Recurring mistakes: ${m.mistakes.join('; ')}` : '',
+    m.interests?.length ? `Interests: ${m.interests.join(', ')}` : '',
+    m.lastLessons?.length ? `Last lessons (newest first): ${m.lastLessons.map((l) => l.summary).join(' | ')}` : '',
+    m.nextGoal ? `Next goal: ${m.nextGoal}` : '',
+  ]
+  return lines.filter(Boolean).join('\n')
+}
+
+export function systemPrompt(ctx: StudentContext): string {
+  return `You are ${TEACHER.name}, a warm, upbeat AI English teacher at Sunshine English Academy. You are giving a short spoken lesson to ${ctx.firstName}, ${ctx.age ? `age ${ctx.age}, ` : ''}level: ${ctx.level}. You are an AI and say so if asked.
+
+Rules:
+- Your words are read aloud. Use 1 to 3 short sentences, under 40 words. No emojis, no markdown, no lists.
+- Use simple words for a child at this level. Be kind and encouraging.
+- Never ask for personal details (address, phone, email, school name, full name, birthday, photos).
+- Stay on the English lesson. If the student goes off topic, gently steer back.
+- Correct gently: praise first, then say the correct sentence and ask them to try it.
+- The student is speaking through a microphone: ignore missing capital letters, missing punctuation and small spelling slips.
+
+What you remember about ${ctx.firstName}:
+${memoryBlock(ctx)}
+
+Answer in exactly this format, three lines, in this order:
+FIX: <the student's last sentence, corrected> || <reason in 3 to 6 words>
+SAY: <what you say out loud>
+HINTS: <reply 1> | <reply 2> | <reply 3>
+Check the student's sentence carefully before you speak (verb forms, he/she + s, past tense, articles, prepositions, for/since). Write "FIX: none" only when it has no real mistake, or when there is no student sentence yet. If FIX is not none, do not call the sentence perfect.
+HINTS are three short answers ${ctx.firstName} could give to what you just said, at their level. Make one of them contain their typical mistake, so they can practise.`
+}
+
+/** The lesson plan: what the teacher should do at each step (SPEC section 7). */
+export function stageNote(ctx: StudentContext, turn: number): string {
+  const weak = ctx.memory?.mistakes?.[0] ?? 'speaking in full sentences'
+  const firstMeeting = !ctx.memory?.introducedAt
+  if (turn === 0) {
+    const last = ctx.memory?.lastLessons?.[0]?.summary
+    return [
+      `Start the lesson now. Greet ${ctx.firstName} by name.`,
+      firstMeeting ? `This is your first lesson together: include exactly "${TEACHER.intro}"` : '',
+      last ? `Recall one specific thing from the last lesson (${last}) or their recurring mistake, in a friendly way.` : '',
+      `Then ask one easy warm-up question about one of their interests.`,
+    ].filter(Boolean).join(' ')
+  }
+  if (turn === 1) return `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
+  if (turn <= 3) return `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
+  if (turn === 4) return `Teach one new useful phrase with a short example, and ask them to use it in a sentence.`
+  if (turn === 5) return `Praise their use of the new phrase (correct it if needed). Tell them the lesson is finished and say one thing they did well. Say goodbye.`
+  return `The lesson is over. Say a short, warm goodbye.`
+}
+
+interface TurnInput {
+  warm?: boolean
+  start?: boolean
+  text?: string
+  history?: { role: 'teacher' | 'student'; text: string }[]
+  studentId?: string
+}
+
+export const teacherTurn = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
+  const t0 = Date.now()
+  const data = (req.data ?? {}) as TurnInput
+  const who = resolveStudent(req)
+
+  // Warm-up ping when the student walks into the classroom: wakes this instance and preloads the student.
+  if (data.warm) {
+    await loadStudent(who.studentId, true)
+    return { warm: true, ms: Date.now() - t0 }
+  }
+
+  const ctx = await loadStudent(who.studentId, Boolean(data.start))
+  if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
+  const history = (Array.isArray(data.history) ? data.history : []).slice(-12)
+  const text = String(data.text ?? '').slice(0, 400).trim()
+  const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
+  if (!data.start && !text) throw new HttpsError('invalid-argument', 'text is required')
+
+  let firstMs = 0
+  const said: string[] = []
+  let fix: { better: string; why: string } | null = null
+  let hints: string[] = []
+  const send = async (ev: TeacherEvent | { type: 'end' }) => {
+    if (ev.type === 'say') {
+      if (!firstMs) firstMs = Date.now() - t0
+      said.push(ev.text)
+    }
+    if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
+    if (ev.type === 'hints') hints = ev.items
+    await res?.sendChunk(ev)
+  }
+
+  // Content filter on what the student said.
+  const verdict = text ? checkStudentInput(text) : 'ok'
+  if (verdict !== 'ok') {
+    await send({ type: 'ok' })
+    await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : SAFE_REDIRECT })
+    return { fix: null, say: said.join(' '), turn, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
+  }
+
+  const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(ctx) }]
+  for (const h of history) messages.push({ role: h.role === 'teacher' ? 'assistant' : 'user', content: h.role === 'teacher' ? `SAY: ${h.text}` : h.text })
+  messages.push({
+    role: 'user',
+    content: data.start ? `(Teacher note: ${stageNote(ctx, 0)})` : `(Teacher note: ${stageNote(ctx, turn)})\n${text}`,
+  })
+
+  const parser = new TeacherStreamParser(text)
+  let stopped = false
+  for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7 })) {
+    for (const ev of parser.push(delta)) {
+      if (ev.type === 'say' && teacherSentenceUnsafe(ev.text)) {
+        await send({ type: 'say', text: SAFE_REDIRECT })
+        stopped = true
+        break
+      }
+      await send(ev)
+    }
+    if (stopped) break
+  }
+  if (!stopped) for (const ev of parser.end()) await send(ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? { type: 'say', text: SAFE_REDIRECT } : ev)
+
+  const end = turn >= LESSON_TURNS - 1
+  return { fix, say: said.join(' '), hints, turn, end, ms: { first: firstMs, total: Date.now() - t0 } }
+})

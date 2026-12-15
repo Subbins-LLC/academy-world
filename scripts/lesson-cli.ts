@@ -1,0 +1,41 @@
+// Runs a full typed lesson through the teacherTurn Cloud Function on the emulators, as the demo student.
+// Prints each streamed event and timing. Usage: npm run lesson -- "reply 1" "reply 2" ...
+import { initializeApp } from 'firebase/app'
+import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../src/lib/demoAccounts'
+
+const app = initializeApp({ apiKey: 'demo-key', projectId: 'demo-academy-world', appId: 'demo-app' })
+const auth = getAuth(app)
+connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+const fns = getFunctions(app, 'us-central1')
+connectFunctionsEmulator(fns, '127.0.0.1', 5001)
+await signInWithEmailAndPassword(auth, DEMO_ACCOUNTS.student.email, DEMO_PASSWORD)
+
+const turn = httpsCallable(fns, 'teacherTurn')
+const replies = process.argv.slice(2)
+const history: { role: 'teacher' | 'student'; text: string }[] = []
+console.log('warm:', (await turn({ warm: true })).data)
+
+async function step(payload: object) {
+  const t0 = Date.now()
+  let first = 0
+  const { stream, data } = await turn.stream(payload)
+  const said: string[] = []
+  for await (const ev of stream as AsyncIterable<{ type: string; text?: string; better?: string; why?: string }>) {
+    if (ev.type === 'say') { if (!first) first = Date.now() - t0; said.push(ev.text!) }
+    if (ev.type === 'fix') console.log(`   FIX  -> "${ev.better}"  (${ev.why})`)
+  }
+  const r = (await data) as { end: boolean; turn: number }
+  console.log(`   TEACHER [first sentence ${first} ms, total ${Date.now() - t0} ms]: ${said.join(' ')}`)
+  return { ...r, said: said.join(' ') }
+}
+
+console.log('START')
+history.push({ role: 'teacher', text: (await step({ start: true })).said })
+for (const text of replies) {
+  console.log(`STUDENT: ${text}`)
+  const r = await step({ text, history })
+  history.push({ role: 'student', text }, { role: 'teacher', text: r.said })
+}
+process.exit(0)

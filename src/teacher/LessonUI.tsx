@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react'
+import { useT } from '../lib/i18n'
+import { getLesson, leaveLesson, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
+import { canListen, PushToTalk } from './voice'
+
+const ptt = new PushToTalk()
+
+/** Hold to talk (button or Space). Releasing sends right away. */
+function useTalk() {
+  const [micError, setMicError] = useState<string | null>(null)
+  const down = useRef(false)
+  const begin = () => {
+    if (down.current || !canListen()) return
+    const s = getLesson()
+    if (!s.active || s.phase === 'thinking' || s.phase === 'starting' || s.phase === 'done') return
+    down.current = true
+    setMicError(null)
+    ptt.onInterim = (t) => setInterim(t)
+    ptt.onError = (e) => setMicError(e)
+    if (ptt.start()) setRecording(true)
+  }
+  const end = () => {
+    if (!down.current) return
+    down.current = false
+    const text = ptt.finish()
+    setRecording(false)
+    if (text) void sendStudentText(text)
+  }
+  return { begin, end, micError }
+}
+
+export function LessonUI() {
+  const { t } = useT()
+  const s = useLesson((x) => x)
+  const talk = useTalk()
+  const [typed, setTyped] = useState('')
+  const boardEnd = useRef<HTMLDivElement>(null)
+  const voiceIn = canListen()
+
+  // Hold Space to talk (not while typing)
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest?.('input, textarea')
+    const kd = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || typing(e) || e.repeat) return
+      e.preventDefault()
+      talk.begin()
+    }
+    const ku = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || typing(e)) return
+      e.preventDefault()
+      talk.end()
+    }
+    window.addEventListener('keydown', kd)
+    window.addEventListener('keyup', ku)
+    return () => {
+      window.removeEventListener('keydown', kd)
+      window.removeEventListener('keyup', ku)
+    }
+  }, [talk])
+
+  useEffect(() => {
+    boardEnd.current?.scrollIntoView({ block: 'end' })
+  }, [s.turns, s.interim])
+
+  if (!s.active) return null
+  const busy = s.phase === 'thinking' || s.phase === 'starting'
+  const send = (text: string) => {
+    void sendStudentText(text)
+    setTyped('')
+  }
+
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {/* AI label in the close-up */}
+      <div className="absolute left-4 top-24 rounded-xl bg-indigo-600 px-4 py-2 text-white shadow-lg">
+        <div className="text-lg font-bold">Ms. Kim</div>
+        <div className="text-xs font-semibold uppercase tracking-wide opacity-90">🤖 {t('aiTeacherBadge')}</div>
+      </div>
+
+      {/* Status + speed */}
+      <div className="absolute left-4 top-48 flex flex-col gap-2">
+        <span data-testid="lesson-phase" data-phase={s.phase} className="w-fit rounded-full bg-black/60 px-3 py-1 text-sm text-white">
+          {t(`phase.${s.phase}`)}
+        </span>
+        {s.lastLatency !== null && (
+          <span data-testid="latency" className="w-fit rounded-full bg-emerald-600/90 px-3 py-1 text-sm font-semibold text-white">
+            ⚡ {t('replyIn')} {(s.lastLatency / 1000).toFixed(1)}s
+          </span>
+        )}
+      </div>
+
+      {/* The board: transcript, corrections, running score */}
+      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl">
+        <div className="mb-2 flex items-center justify-between">
+          <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
+          <div data-testid="score" className="rounded-lg bg-amber-300 px-3 py-1 font-extrabold text-slate-900">
+            {t('score')} {s.score}
+          </div>
+        </div>
+        <div data-testid="transcript" className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
+          {s.turns.map((turn, i) => (
+            <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
+              <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? 'Ms. Kim:' : `${t('you')}:`}</span>
+              {turn.text || <span className="animate-pulse opacity-60">…</span>}
+              {turn.ok && <span className="ml-1">✅</span>}
+              {turn.fix && (
+                <div data-testid="correction" className="mt-1 rounded-lg bg-amber-200/15 px-2 py-1 text-amber-100">
+                  ✏️ <span className="font-semibold">{turn.fix.better}</span>
+                  {turn.fix.why && <span className="ml-1 text-xs opacity-80">({turn.fix.why})</span>}
+                </div>
+              )}
+            </div>
+          ))}
+          {s.phase === 'recording' && <div className="italic text-sky-200/80">🎤 {s.interim || t('listeningDots')}</div>}
+          <div ref={boardEnd} />
+        </div>
+        {s.corrections.length > 0 && (
+          <div className="mt-2 border-t border-white/20 pt-2 text-sm">
+            <div className="mb-1 font-semibold text-amber-200">
+              {t('corrections')} ({s.corrections.length})
+            </div>
+            {s.corrections.slice(-3).map((c, i) => (
+              <div key={i} className="truncate">
+                <span className="text-red-300 line-through">{c.said}</span> → <span className="text-emerald-200">{c.better}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Controls */}
+      {s.phase !== 'done' && (
+        <div className="pointer-events-auto absolute inset-x-0 bottom-4 mx-auto flex w-[min(900px,95%)] flex-col items-center gap-2">
+          {s.hints.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {s.hints.map((h) => (
+                <button key={h} disabled={busy} onClick={() => send(h)} data-testid="hint"
+                  className="rounded-full bg-white/90 px-3 py-1.5 text-sm text-slate-800 shadow hover:bg-white disabled:opacity-50">
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex w-full items-center gap-2 rounded-2xl bg-white/90 p-2 shadow-lg">
+            <button
+              disabled={!voiceIn || busy}
+              title={voiceIn ? t('holdToTalk') : t('noVoiceInput')}
+              onPointerDown={talk.begin}
+              onPointerUp={talk.end}
+              onPointerLeave={talk.end}
+              className={`shrink-0 select-none rounded-xl px-5 py-3 font-bold text-white shadow ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
+            >
+              🎤 {s.phase === 'recording' ? t('release') : t('talk')}
+            </button>
+            <form className="flex flex-1 gap-2" onSubmit={(e) => (e.preventDefault(), send(typed))}>
+              <input
+                data-testid="type-box"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={voiceIn ? t('typeOrSpace') : t('typeHere')}
+                className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-orange-400"
+              />
+              <button disabled={busy || !typed.trim()} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white disabled:opacity-40">
+                {t('send')}
+              </button>
+            </form>
+          </div>
+          {(talk.micError || s.error) && <div className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : t('teacherError')}</div>}
+        </div>
+      )}
+
+      {/* Scorecard */}
+      {s.phase === 'done' && (
+        <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-1/2 w-[min(520px,92%)] -translate-x-1/2 rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
+          <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+            <Stat label={t('score')} value={s.score} />
+            <Stat label={t('goodSentences')} value={s.turns.filter((x) => x.ok).length} />
+            <Stat label={t('corrections')} value={s.corrections.length} />
+          </div>
+          {s.latencies.length > 0 && (
+            <div className="mt-2 text-center text-xs text-slate-500">
+              ⚡ {t('avgReply')} {(s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length / 1000).toFixed(1)}s
+            </div>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <button onClick={() => { leaveLesson(); void startLesson() }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white">{t('again')}</button>
+            <button onClick={leaveLesson} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white">{t('close')}</button>
+          </div>
+        </div>
+      )}
+
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl bg-slate-100 p-2">
+      <div className="text-2xl font-extrabold">{value}</div>
+      <div className="text-xs text-slate-500">{label}</div>
+    </div>
+  )
+}

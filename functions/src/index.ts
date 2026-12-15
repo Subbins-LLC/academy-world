@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
-import { chat, FIREWORKS_API_KEY, type ChatMessage } from './fireworks.js'
+import { chat, FIREWORKS_API_KEY } from './fireworks.js'
 
 initializeApp()
 
@@ -33,21 +33,8 @@ export const ping = onCall(withKey, async (req) => {
   return { ok: true, model: r.model, reply: r.text, ms: r.ms }
 })
 
-/** Phase 2 will use this to wake the teacher's server when the student walks into the classroom. */
-export const warmTeacher = onCall(async (req) => {
-  requireRole(req, ['student', 'owner', 'teacher-admin'])
-  return { ok: true, at: Date.now() }
-})
-
-/** Stub: teacher reply to one student turn (Phase 2 adds streaming, corrections and memory). */
-export const teacherReply = onCall(withKey, async (req) => {
-  requireRole(req, ['student', 'owner', 'teacher-admin'])
-  const text = String(req.data?.text ?? '').slice(0, 500)
-  if (!text) throw new HttpsError('invalid-argument', 'text is required')
-  const history = (Array.isArray(req.data?.history) ? req.data.history : []).slice(-8) as ChatMessage[]
-  const r = await chat('TEACHER_MODEL', [{ role: 'system', content: TEACHER_SYSTEM }, ...history, { role: 'user', content: text }])
-  return { reply: r.text, ms: r.ms }
-})
+// The teacher (streaming, with memory). Warm-up is teacherTurn({ warm: true }) so it wakes the same instance.
+export { teacherTurn } from './teacher.js'
 
 /** Stub: front desk / billing staff reply (Phase 4). */
 export const staffReply = onCall(withKey, async (req) => {

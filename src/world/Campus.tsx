@@ -1,6 +1,4 @@
-import { Html } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { useT } from '../lib/i18n'
 import { PROPS, ROOMS, WALL_HEIGHT, WALLS, type Rect, type RoomId } from './layout'
 
 const size = (r: Rect) => [r.maxX - r.minX, r.maxZ - r.minZ] as const
@@ -33,7 +31,6 @@ function Tree({ x, z }: { x: number; z: number }) {
 }
 
 export function Campus({ onGroundClick }: { onGroundClick: (x: number, z: number) => void }) {
-  const { t } = useT()
   const click = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     onGroundClick(e.point.x, e.point.z)
@@ -56,11 +53,6 @@ export function Campus({ onGroundClick }: { onGroundClick: (x: number, z: number
               <planeGeometry args={[w, d]} />
               <meshStandardMaterial color={floor} />
             </mesh>
-            <Html position={[x, WALL_HEIGHT + 0.8, id === 'courtyard' ? 8.5 : z]} center distanceFactor={18} zIndexRange={[10, 0]}>
-              <div className="pointer-events-none select-none whitespace-nowrap rounded-full bg-white/85 px-3 py-1 text-sm font-semibold text-slate-800 shadow">
-                {t(`room.${id}`)}
-              </div>
-            </Html>
           </group>
         )
       })}

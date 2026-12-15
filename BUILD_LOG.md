@@ -12,3 +12,12 @@ Times are Nampa time (MST).
 - 2026-12-14: Cloud Function stubs calling Fireworks (model names from env vars, key from Secret Manager), one-click demo login, rules tests (11 pass). Waiting on Chris for model choice + key to make the first live Fireworks call.
 - 2026-12-14: Done check in headless Chrome: Nexus drove the real app (one-click login, click and WASD into all four rooms both ways, Korean toggle) and caught its own wrong test click target by checking the live camera math.
 - 2026-12-14: First live Fireworks call through the Cloud Function (deepseek-v4p1-flash, Chris's pick): 0.5 to 0.9 s. Nexus spotted empty replies, traced them to hidden reasoning eating the token budget, and set reasoning_effort=none.
+
+## Phase 2: The teacher talks
+- Started: 2026-12-14 19:59 MST
+- Done check passed: 2026-12-14 20:33 MST (3 of 3 runs: voice starts 0.77 to 1.38 s after the student's sentence, correction on the board)
+
+- 2026-12-14: Downloaded Kenney Mini Characters and Furniture Kit (CC0, listed in CREDITS.md). Ms. Kim is a rigged Kenney character; Nexus added blinking, a talking mouth, nods, a wave and a point in code, reusing the head's own material and palette texel so the eyelids shade like the face.
+- 2026-12-14: Streaming teacher Cloud Function: correction first, then speech one sentence at a time, then one-click sample replies (one with the student's typical mistake). Browser voice in and out, hold Space or Talk, type-to-talk, transcript board, running score, close-up camera, reply-speed chip.
+- 2026-12-14: Nexus measured latency and tried a speech-first format (~200 ms faster) but caught it praising wrong sentences, so it kept correction-first and tightened the prompt: 9 of 9 test mistakes corrected.
+- 2026-12-14: Nexus replaced drei Html labels with its own label layer after the browser check flagged React root warnings.

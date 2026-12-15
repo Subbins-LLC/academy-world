@@ -55,3 +55,47 @@ export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { 
   const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: ChatResult['usage'] }
   return { model, text: json.choices[0]?.message?.content ?? '', ms: Date.now() - started, usage: json.usage }
 }
+
+/** Streams the reply text as it is generated (server-sent events from Fireworks). */
+export async function* chatStream(
+  modelVar: ModelVar,
+  messages: ChatMessage[],
+  opts: { maxTokens?: number; temperature?: number; signal?: AbortSignal } = {},
+): AsyncGenerator<string> {
+  const model = modelFor(modelVar)
+  const key = FIREWORKS_API_KEY.value()
+  if (!key) throw new HttpsError('failed-precondition', 'FIREWORKS_API_KEY is not set.')
+  const res = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify({
+      model, messages, stream: true,
+      max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
+    }),
+    signal: opts.signal,
+  })
+  if (!res.ok || !res.body) {
+    const detail = (await res.text()).slice(0, 300)
+    console.error(`Fireworks stream ${res.status} for ${modelVar}: ${detail}`)
+    throw new HttpsError('unavailable', `Fireworks returned ${res.status}`)
+  }
+  const decoder = new TextDecoder()
+  let buf = ''
+  for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
+    buf += decoder.decode(part, { stream: true })
+    let nl: number
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim()
+      buf = buf.slice(nl + 1)
+      if (!line.startsWith('data:')) continue
+      const data = line.slice(5).trim()
+      if (data === '[DONE]') return
+      try {
+        const delta = JSON.parse(data).choices?.[0]?.delta?.content
+        if (delta) yield delta as string
+      } catch {
+        /* ignore keep-alive or partial lines */
+      }
+    }
+  }
+}

@@ -82,13 +82,50 @@ export const WALLS: Rect[] = [
 // Solid furniture blocks (also collide). Kept small: this is a blockout.
 export const PROPS: { rect: Rect; height: number; color: string }[] = [
   { rect: { minX: -3, maxX: 3, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#2f5d50' }, // classroom board
-  { rect: { minX: -1, maxX: 1, minZ: -15, maxZ: -14 }, height: 0.9, color: '#a0703c' }, // teacher's desk
   { rect: { minX: 14, maxX: 18, minZ: -2.5, maxZ: -1.5 }, height: 1, color: '#7a8fa6' }, // front desk counter
   { rect: { minX: -16.5, maxX: -13.5, minZ: -2.5, maxZ: -1.5 }, height: 0.9, color: '#6b4c7a' }, // owner's desk
   { rect: { minX: -19.6, maxX: -19.3, minZ: -2, maxZ: 4 }, height: 2, color: '#333a44' }, // owner's board
 ]
 
-export const COLLIDERS: Rect[] = [...WALLS, ...PROPS.map((p) => p.rect)]
+// Kenney Furniture Kit pieces (CC0). `rect` is the floor footprint (also the collider when solid);
+// the model is centred on it, rotated by rotY and scaled by `scale`.
+export interface Furniture {
+  model: string
+  rect: Rect
+  rotY?: number
+  scale?: number
+  y?: number
+  solid?: boolean
+}
+const F = 2.2 // Kenney furniture units to our metres
+const at = (x: number, z: number, w: number, d: number): Rect => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 })
+
+const studentDesks: Furniture[] = []
+for (const z of [-11.6, -9.0]) {
+  for (const x of [-4.3, -2.3, 2.3, 4.3]) {
+    studentDesks.push({ model: 'desk', rect: at(x, z, 0.73 * F, 0.56 * F), rotY: Math.PI, scale: F, solid: true })
+    studentDesks.push({ model: 'chairDesk', rect: at(x, z + 0.95, 0.5 * F, 0.45 * F), rotY: 0, scale: F })
+  }
+}
+
+export const FURNITURE: Furniture[] = [
+  // Classroom
+  ...studentDesks,
+  { model: 'desk', rect: at(-2.5, -15.4, 0.73 * F, 0.56 * F), rotY: 0, scale: F, solid: true }, // teacher's desk, beside her
+  { model: 'laptop', rect: at(-2.6, -15.45, 0.6 * 0.44 * F, 0.55 * 0.44 * F), rotY: 0.3, scale: F, y: 0.38 * F },
+  { model: 'books', rect: at(-1.95, -15.3, 0.15 * F, 0.09 * F), rotY: -0.4, scale: F, y: 0.38 * F },
+  { model: 'bookcaseOpen', rect: at(-5.5, -15.0, 0.25 * F, 0.4 * F), rotY: Math.PI / 2, scale: F, solid: true },
+  { model: 'bookcaseOpen', rect: at(-5.5, -13.9, 0.25 * F, 0.4 * F), rotY: Math.PI / 2, scale: F, solid: true },
+  { model: 'pottedPlant', rect: at(5.3, -17.2, 0.5, 0.5), scale: F, solid: true },
+  { model: 'pottedPlant', rect: at(5.3, -6.8, 0.5, 0.5), scale: F, solid: true },
+  { model: 'rugRectangle', rect: at(0, -10.3, 1.57 * F * 2.2, 0.92 * F * 2.2), scale: F * 2.2 },
+  { model: 'trashcan', rect: at(-5.4, -7.0, 0.45, 0.45), scale: F, solid: true },
+]
+
+// Where Ms. Kim stands (behind her desk): solid, but not drawn as a block.
+export const TEACHER_SPOT: Rect = { minX: -0.45, maxX: 0.45, minZ: -16.5, maxZ: -15.7 }
+
+export const COLLIDERS: Rect[] = [...WALLS, ...PROPS.map((p) => p.rect), ...FURNITURE.filter((f) => f.solid).map((f) => f.rect), TEACHER_SPOT]
 
 const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ
 
