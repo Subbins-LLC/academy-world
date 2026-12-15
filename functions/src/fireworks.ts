@@ -29,6 +29,12 @@ export interface ChatResult {
   usage?: { prompt_tokens: number; completion_tokens: number }
 }
 
+// The chosen model reasons by default and can spend the whole token budget thinking (empty reply).
+// Per-role override, e.g. TEACHER_REASONING=low. Default "none" keeps replies fast.
+export function reasoningFor(v: ModelVar): string {
+  return process.env[v.replace('_MODEL', '_REASONING')]?.trim() || 'none'
+}
+
 export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<ChatResult> {
   const model = modelFor(modelVar)
   const key = FIREWORKS_API_KEY.value()
@@ -38,7 +44,7 @@ export async function chat(modelVar: ModelVar, messages: ChatMessage[], opts: { 
   const res = await fetch(ENDPOINT, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ model, messages, max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6 }),
+    body: JSON.stringify({ model, messages, max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar) }),
   })
   if (!res.ok) {
     // Log status and the API's error message only; never the request headers.
