@@ -8,7 +8,7 @@ const PHASES: [string, string, string][] = [
   ['2', 'The teacher talks: streaming voice, live corrections', '34 min'],
   ['3', 'The teacher remembers: memory across lessons', '4 min'],
   ['4', 'Front office and owner’s board, 20 reports in seconds', '15 min'],
-  ['5', 'Performance pass: 3D lazy-loaded, landing page 238 KB', '≈40 min'],
+  ['5', 'Performance pass: 3D lazy-loaded, landing page 238 KB (deploy waited on Chris)', '42 min*'],
   ['6', 'Live on Firebase, natural voice chosen from 20 samples', '36 min'],
   ['7', 'Weekly units, drafted by AI from a word list', '20 min'],
   ['8', 'The human teacher’s room and notes the AI follows', '13 min'],
