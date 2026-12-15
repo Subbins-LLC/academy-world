@@ -71,7 +71,10 @@ Times are Nampa time (MST).
 
 ## Phase 9: Academy setup and accounts
 - Started: 2026-12-14 23:13 MST
-- Done check passed: 2026-12-15 23:31 MST (empty academy -> student's lesson in 49 s, greeted by the academy's own AI teacher "Ms. Rivera"; rules sweep: another academy can read or write none of 15 kinds of data)
+- Done check passed: 2026-12-14 23:31 MST (empty academy -> student's lesson in 49 s, greeted by the academy's own AI teacher "Ms. Rivera"; rules sweep: another academy can read or write none of 15 kinds of data)
 
-- 2026-12-15: Sign-up from empty ("Start your own academy"), academy settings (name, color, lesson length short/normal/long, AI teacher's name in English and Korean, look, voice), classes, people by form or CSV, and an invite link per person to copy (no email is sent). Invite links sign people in with one click; parents are attached to their children's records.
-- 2026-12-15: The AI teacher's name, look, voice and lesson length now come from each academy's settings everywhere: prompts, lesson plan, reports, front desk, voice and every UI string. A second teacher look (hair in buns, burgundy outfit) built with the same Blender script.
+- 2026-12-14: Sign-up from empty ("Start your own academy"), academy settings (name, color, lesson length short/normal/long, AI teacher's name in English and Korean, look, voice), classes, people by form or CSV, and an invite link per person to copy (no email is sent). Invite links sign people in with one click; parents are attached to their children's records.
+- 2026-12-14: The AI teacher's name, look, voice and lesson length now come from each academy's settings everywhere: prompts, lesson plan, reports, front desk, voice and every UI string. A second teacher look (hair in buns, burgundy outfit) built with the same Blender script.
+
+## Phase 10: Trust and safety
+- Started: 2026-12-14 23:31 MST
