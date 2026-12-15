@@ -45,6 +45,10 @@ beforeAll(async () => {
     await setDoc(doc(db, 'staffLog', 'l2'), { academyId: A, who: 'teacher', what: 'x' })
     await setDoc(doc(db, 'invites', 'ABC123'), { academyId: A, role: 'student', name: 'x' })
     await setDoc(doc(db, 'users', 'ownerA'), { academyId: A, role: 'owner' })
+    await setDoc(doc(db, 'streaks', 's01'), { academyId: A, parentIds: ['parent1'], current: 3, days: [], badges: [], cosmetic: 'none' })
+    await setDoc(doc(db, 'streaks', 's03'), { academyId: A, parentIds: ['parent2'], current: 1, days: [], badges: [] })
+    await setDoc(doc(db, 'skills', 's01'), { academyId: A, studentId: 's01', parentIds: ['parent1'], items: [] })
+    await setDoc(doc(db, 'skills', 's03'), { academyId: A, studentId: 's03', parentIds: ['parent2'], items: [] })
     await setDoc(doc(db, 'safetyLog', 'sf1'), { academyId: A, studentId: 's01', kind: 'personal-info', excerpt: 'x' })
     await setDoc(doc(db, 'usage', 'sunshine_2026-12'), { academyId: A, costUsd: 1 })
     await setDoc(doc(db, 'teacherNotes', 'n1'), { academyId: A, studentId: 's01', text: 'Focus on past tense', active: true })
@@ -158,6 +162,28 @@ describe("teacher notes for Ms. Kim", () => {
   })
   it('the teacher can correct Ms. Kim\'s notes (memory)', async () => {
     await assertSucceeds(updateDoc(doc(as('teacher'), 'memory/s01'), { nextGoal: 'Past tense with -ed and irregular verbs' }))
+  })
+})
+
+describe('streaks and cosmetics', () => {
+  it('family reads their own streak; a student may change only their own cosmetic', async () => {
+    await assertSucceeds(getDoc(doc(as('parent1'), 'streaks/s01')))
+    await assertFails(getDoc(doc(as('parent1'), 'streaks/s03')))
+    await assertSucceeds(updateDoc(doc(as('student1'), 'streaks/s01'), { cosmetic: 'cap-red' }))
+    await assertFails(updateDoc(doc(as('student1'), 'streaks/s01'), { current: 99 }))
+    await assertFails(updateDoc(doc(as('parent1'), 'streaks/s01'), { cosmetic: 'star' }))
+    await assertFails(setDoc(doc(as('student1'), 'streaks/s01'), { academyId: A, parentIds: ['parent1'], current: 99, cosmetic: 'none' }))
+  })
+})
+
+describe('skill map', () => {
+  it('family reads their own child\'s skills; others cannot', async () => {
+    await assertSucceeds(getDoc(doc(as('parent1'), 'skills/s01')))
+    await assertSucceeds(getDoc(doc(as('student1'), 'skills/s01')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'skills/s03')))
+    await assertFails(getDoc(doc(as('parent1'), 'skills/s03')))
+    await assertFails(getDoc(doc(as('otherOwner'), 'skills/s01')))
+    await assertFails(setDoc(doc(as('parent1'), 'skills/s01'), { academyId: A, studentId: 's01', items: [] }))
   })
 })
 

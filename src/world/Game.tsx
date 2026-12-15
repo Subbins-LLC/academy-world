@@ -16,6 +16,7 @@ import { SetupPanel } from '../setup/SetupPanel'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
+import { MissionCard, setCosmetic } from '../habits/Habits'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus } from './Campus'
 import { FurnitureView } from './FurnitureView'
@@ -60,6 +61,18 @@ export function Game() {
   const bubbles = useOffice((s) => s.bubbles)
   const canLesson = role === 'student'
   const [chooser, setChooser] = useState(false)
+  // Practice habits (Phase 13): the student's weakest point becomes today's mission focus; their cosmetic shows on the avatar.
+  const [focus, setFocus] = useState<string>('')
+  const [cosmetic, setCosmeticState] = useState<string>('none')
+  useEffect(() => {
+    if (!canLesson || !profile?.studentId) return
+    const un1 = onSnapshot(doc(db, 'skills', profile.studentId), (d) => {
+      const items = ((d.get('items') ?? []) as { label: string; status: string; attempts: number }[]).filter((i) => i.attempts > 0 && i.status !== 'mastered')
+      if (items.length) setFocus(items[items.length - 1].label)
+    })
+    const un2 = onSnapshot(doc(db, 'streaks', profile.studentId), (d) => setCosmeticState(String(d.get('cosmetic') ?? 'none')))
+    return () => (un1(), un2())
+  }, [canLesson, profile?.studentId])
   // A student who hasn't had a placement chat yet does that first (Phase 11).
   const [needsPlacement, setNeedsPlacement] = useState(false)
   useEffect(() => {
@@ -68,7 +81,7 @@ export function Game() {
   }, [canLesson, profile?.studentId])
   const begin = (type: string, pictureId: string | null) => {
     setChooser(false)
-    void startLesson(type, pictureId)
+    void startLesson(type, pictureId, type === 'mission' ? focus || null : null)
   }
 
   // Wake the teacher's server as soon as the student walks into the classroom.
@@ -181,7 +194,7 @@ export function Game() {
           <FurnitureView />
           <TeacherCharacter />
           <OfficeStaff />
-          <Player target={target} onRoomChange={setRoom} closeup={lessonActive} />
+          <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
         </Suspense>
         <Proximity onChange={setSpot} />
         <LabelProjector />
@@ -253,6 +266,9 @@ export function Game() {
         </div>
       )}
 
+      {canLesson && !lessonActive && !panel && !chooser && profile?.studentId && (
+        <MissionCard studentId={profile.studentId} focus={focus || t('lt.unit')} onStart={() => begin('mission', null)} onCosmetic={(id) => void setCosmetic(profile.studentId!, id)} />
+      )}
       {chooser && !lessonActive && <LessonChooser needsPlacement={needsPlacement} onPick={begin} onClose={() => setChooser(false)} />}
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}

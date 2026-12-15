@@ -4,6 +4,7 @@ import { KST, kstDayStart, kstLabel, kstWeekStart } from '../../functions/src/ks
 import { db } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
+import { ScoreChart, SkillMap } from '../progress/SkillMap'
 import { useSession } from '../lib/session'
 
 type Doc = DocumentData & { id: string }
@@ -120,6 +121,11 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
           ) : (
             <>
               <NoteForKim studentId={student.id} firstName={student.firstName} notes={studentNotes} authorName={profile?.displayName ?? 'Teacher'} academyId={a} />
+              {student && <SkillMap studentId={student.id} />}
+              <div className="rounded-xl bg-white p-3 shadow-sm">
+                <div className="mb-1 text-sm font-bold">📈 {t('progress')}</div>
+                <ScoreChart lessons={[...student.lessons].reverse()} />
+              </div>
               {memory && <KimNotesEditor memory={memory} />}
               <div className="rounded-xl bg-white p-3 shadow-sm">
                 <div className="mb-2 text-sm font-bold">📚 {t('aiLessons')} · {student.name}</div>

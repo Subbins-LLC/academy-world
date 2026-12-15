@@ -78,6 +78,8 @@ function Settings() {
       'settings.teacherVoice': f.teacherVoice,
       'settings.lessonLength': f.lessonLength,
       'settings.color': f.color,
+      'settings.dailyPracticeLimit': Math.max(0, Math.floor(Number(f.dailyPracticeLimit) || 0)),
+      'settings.showPracticeBoard': f.showPracticeBoard !== false,
     })
     setSaved(true)
   }
@@ -103,6 +105,11 @@ function Settings() {
         <select className={field} value={f.teacherVoice} onChange={(e) => (setF({ ...f, teacherVoice: e.target.value }), setSaved(false))}>
           {TEACHER_VOICES.map((v) => <option key={v} value={v}>{v.split('-').pop()}</option>)}
         </select>
+      </label>
+      <label className="font-semibold">{t('dailyLimit')}<input data-testid="set-daily-limit" type="number" min={0} className={field} value={f.dailyPracticeLimit ?? 0} onChange={(e) => (setF({ ...f, dailyPracticeLimit: Number(e.target.value) }), setSaved(false))} /></label>
+      <label className="flex items-center gap-2 font-semibold">
+        <input type="checkbox" checked={f.showPracticeBoard !== false} onChange={(e) => (setF({ ...f, showPracticeBoard: e.target.checked }), setSaved(false))} />
+        {t('showPracticeBoard')}
       </label>
       <div className="flex items-center gap-3 md:col-span-2">
         <button data-testid="set-save" onClick={() => void save()} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white">{t('save')}</button>

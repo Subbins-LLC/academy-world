@@ -6,6 +6,7 @@ import { db, functions } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
+import { PracticeBoard } from '../habits/Habits'
 
 type Doc = DocumentData & { id: string }
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
@@ -40,6 +41,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const log = useLive(a ? query(collection(db, 'staffLog'), where('academyId', '==', a), orderBy('at', 'desc'), limit(14)) : null, [a])
   const reports = useLive(a ? query(collection(db, 'reports'), where('academyId', '==', a), where('week', '==', week)) : null, [a, week])
   const invoices = useLive(a ? query(collection(db, 'invoices'), where('academyId', '==', a), where('month', '==', kstMonthId(now))) : null, [a])
+  const skills = useLive(a ? query(collection(db, 'skills'), where('academyId', '==', a)) : null, [a])
 
   const [busy, setBusy] = useState<'reports' | 'billing' | null>(null)
   const [result, setResult] = useState<string | null>(null)
@@ -181,6 +183,40 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
                 {l.handoff ? '📄 ' : ''}{l.what}
               </div>
             ))}
+          </div>
+        </Card>
+
+        <Card title={`🏃 ${t('practiceBoard')}`}>
+          {academy.showPracticeBoard === false ? (
+            <Empty>{t('practiceBoardOff')}</Empty>
+          ) : (
+            <PracticeBoard enabled title={t('practiceBoard')} rows={(() => {
+              const by = new Map<string, number>()
+              for (const l of thisWeek) by.set(l.studentId, (by.get(l.studentId) ?? 0) + (Number(l.minutes) || 0))
+              return [...by.entries()].map(([id, minutes]) => ({ name: names.get(id) ?? id, minutes })).sort((x, y) => y.minutes - x.minutes)
+            })()} />
+          )}
+        </Card>
+
+        <Card title={`🗺️ ${t('skillProgress')}`}>
+          <div data-testid="skills-summary" className="space-y-1 text-sm">
+            {skills.length === 0 && <Empty>{t('noSkillsYet')}</Empty>}
+            {(() => {
+              const all = skills.flatMap((s) => (s.items ?? []) as { status: string; label: string }[])
+              const mastered = all.filter((i) => i.status === 'mastered').length
+              const practising = all.filter((i) => i.status === 'practising').length
+              const near = skills
+                .map((s) => ({ name: names.get(s.studentId) ?? s.studentId, n: ((s.items ?? []) as { status: string }[]).filter((i) => i.status === 'mastered').length }))
+                .filter((x) => x.n > 0)
+                .sort((x, y) => y.n - x.n)
+                .slice(0, 4)
+              return (
+                <>
+                  <div className="text-2xl font-extrabold">{mastered} <span className="text-sm font-semibold text-slate-500">{t('skill.mastered').toLowerCase()}</span> · {practising} {t('skill.practising').toLowerCase()}</div>
+                  {near.map((x) => <div key={x.name} className="flex justify-between text-xs"><span>{x.name}</span><span>✅ {x.n}</span></div>)}
+                </>
+              )
+            })()}
           </div>
         </Card>
 

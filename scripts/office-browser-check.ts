@@ -108,7 +108,7 @@ try {
   await owner.locator('[data-testid=owner-board] button', { hasText: 'Mina Park' }).first().click()
   await owner.waitForTimeout(500)
   const shownReport = await text(owner, '[data-testid=owner-board]')
-  check((shownReport.match(/[가-힣]/g)?.length ?? 0) >= 20 && /Ms\. Kim \(AI teacher\)/i.test(shownReport), 'a report shows in English and Korean, signed by the AI teacher')
+  check((shownReport.match(/[가-힣]/g)?.length ?? 0) >= 20 && /Ms\. Kim[^.]{0,20}AI teacher/i.test(shownReport), 'a report shows in English and Korean, signed by the AI teacher')
   await owner.screenshot({ path: `${OUT}/p4-5-reports.png` })
 
   // The parent sees their child's report

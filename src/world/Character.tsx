@@ -114,13 +114,37 @@ export function rotateBoneWorld(bone: THREE.Object3D | undefined, axis: THREE.Ve
 }
 
 /** A character that idles, and walks while walkRef > 0 (player and office staff). */
-export function WalkingCharacter({ name, height, walkRef, talkingRef }: {
+export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic }: {
   name: CharacterName
   height: number
   walkRef?: React.RefObject<number>
   talkingRef?: React.RefObject<boolean>
+  /** Phase 13: a cosmetic item chosen by the student (purely visual) */
+  cosmetic?: string | null
 }) {
   const rig = useCharacter(name)
+  // A cap sits on the head bone; a star badge on the chest (spine_03).
+  useEffect(() => {
+    const head = rig.bone('Head')
+    const chest = rig.bone('spine_03') ?? rig.bone('spine_02')
+    if (!head || !chest || !cosmetic || cosmetic === 'none') return
+    const added: THREE.Object3D[] = []
+    if (cosmetic.startsWith('cap-')) {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: cosmetic === 'cap-red' ? '#d32f2f' : '#1e63d8' }))
+      cap.position.set(0, 0.115, 0.005)
+      cap.scale.set(1, 0.85, 1.1)
+      cap.castShadow = true
+      head.add(cap); added.push(cap)
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 16, 1, false, 0, Math.PI), cap.material)
+      brim.position.set(0, 0.112, 0.06); brim.rotation.x = -0.15
+      head.add(brim); added.push(brim)
+    } else if (cosmetic === 'star') {
+      const star = new THREE.Mesh(new THREE.CircleGeometry(0.03, 5), new THREE.MeshStandardMaterial({ color: '#ffd400', emissive: '#a07800', emissiveIntensity: 0.4 }))
+      star.position.set(0.06, 0.08, 0.09); star.rotation.z = Math.PI
+      chest.add(star); added.push(star)
+    }
+    return () => added.forEach((o) => o.removeFromParent())
+  }, [rig, cosmetic])
   const scale = rig.scaleFor(height)
   const state = useRef('')
   useEffect(() => {

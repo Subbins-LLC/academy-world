@@ -178,7 +178,7 @@ export function LessonUI() {
               </button>
             </form>
           </div>
-          {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.error === 'capReached' ? t('capReached') : t('teacherError')}</div>}
+          {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : t('teacherError'))}</div>}
         </div>
       )}
 
@@ -186,6 +186,12 @@ export function LessonUI() {
       {s.phase === 'done' && (
         <div data-testid="scorecard" className="pointer-events-auto absolute bottom-6 left-4 w-[min(560px,55%)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl">
           <div className="text-xl font-extrabold">{t('lessonDone')} 🎉</div>
+          {s.habit && (
+            <div data-testid="habit-result" className="mt-2 rounded-xl bg-orange-50 p-2 text-sm">
+              🔥 {s.habit.streak} {t('streakLabel')}
+              {s.habit.newBadges.length > 0 && <span className="ml-2">{s.habit.newBadges.map((b) => t(`badge.${b}` as 'badge.first-mission')).join(' · ')}</span>}
+            </div>
+          )}
           {s.placement && (
             <div data-testid="placement-result" className="mt-2 rounded-xl bg-indigo-600 p-3 text-white">
               <div className="text-xs uppercase tracking-wide opacity-80">{t('yourLevel')}</div>
@@ -223,7 +229,7 @@ export function LessonUI() {
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <button data-testid="new-lesson" disabled={s.saving} onClick={() => { const lt = s.lessonType === 'placement' ? 'unit' : s.lessonType; const pic = s.pictureId; leaveLesson(); void startLesson(lt, pic) }} className="rounded-xl bg-orange-500 px-4 py-2 font-semibold text-white disabled:opacity-50">{t('again')}</button>
-            <button onClick={leaveLesson} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white">{t('close')}</button>
+            <button data-testid="close-scorecard" onClick={leaveLesson} className="rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white">{t('close')}</button>
           </div>
         </div>
       )}

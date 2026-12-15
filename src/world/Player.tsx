@@ -50,7 +50,7 @@ function useHeldKeys() {
   return held
 }
 
-export function Player({ target, onRoomChange, closeup }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void; closeup: boolean }) {
+export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void; closeup: boolean; cosmetic?: string | null }) {
   const group = useRef<THREE.Group>(null)
   const pos = useRef<Vec2>(SPAWN)
   const path = useRef<Vec2[]>([])
@@ -153,7 +153,7 @@ export function Player({ target, onRoomChange, closeup }: { target: Vec2 | null;
 
   return (
     <group ref={group}>
-      <WalkingCharacter name="student" height={1.55} walkRef={walking} />
+      <WalkingCharacter name="student" height={1.55} walkRef={walking} cosmetic={cosmetic} />
     </group>
   )
 }

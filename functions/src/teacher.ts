@@ -210,9 +210,9 @@ function levelReminder(level: Level): string {
 }
 
 /** Lesson plan for any lesson type (Phase 11), with live difficulty adjustment. */
-export function planNote(ctx: StudentContext, turn: number, type: LessonType, pictureId?: string, perf?: { ok: number; fix: number; lastWords: number }): string {
-  const N = type === 'placement' ? 5 : ctx.academy.lessonTurns
-  const t = typeNote(type, turn, N, ctx.firstName, pictureId)
+export function planNote(ctx: StudentContext, turn: number, type: LessonType, pictureId?: string, perf?: { ok: number; fix: number; lastWords: number }, missionFocus?: string): string {
+  const N = type === 'placement' ? 5 : type === 'mission' ? 4 : ctx.academy.lessonTurns
+  const t = typeNote(type, turn, N, ctx.firstName, pictureId, missionFocus)
   const adjust = type === 'placement' ? '' : [levelReminder(ctx.level), adjustNote(perf, ctx.level)].filter(Boolean).join(' ')
   if (!t) return [stageNote(ctx, turn), adjust || (turn === 0 ? levelReminder(ctx.level) : '')].filter(Boolean).join(' ')
   if (turn === 0 && type !== 'placement') {
@@ -275,6 +275,8 @@ interface TurnInput {
   voice?: boolean
   lessonType?: LessonType
   pictureId?: string
+  /** what a daily mission focuses on (its weak point), shown to the teacher */
+  missionFocus?: string
   /** how the lesson is going so far, for live difficulty (ok/fix counts of the last answers, words in the last one) */
   perf?: { ok: number; fix: number; lastWords: number }
 }
@@ -298,7 +300,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const history = (Array.isArray(data.history) ? data.history : []).slice(-12).map((h) => ({ ...h, text: redactPII(String(h.text ?? '')).clean }))
   const rawText = String(data.text ?? '').slice(0, 400).trim()
   const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
-  const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
+  const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement', 'mission'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
   if (!data.start && !rawText) throw new HttpsError('invalid-argument', 'text is required')
   // Safety first: unsafe input never reaches the model; personal details are removed before it does.
   const safety = rawText ? checkInput(rawText) : null
@@ -341,8 +343,8 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   messages.push({
     role: 'user',
     content: data.start
-      ? `(Teacher note: ${planNote(ctx, 0, lessonType, data.pictureId)})`
-      : `(Teacher note: ${safety?.piiKinds.length ? privacyNote(safety.piiKinds) + ' ' : ''}${planNote(ctx, turn, lessonType, data.pictureId, data.perf)})\n${text}`,
+      ? `(Teacher note: ${planNote(ctx, 0, lessonType, data.pictureId, undefined, data.missionFocus)})`
+      : `(Teacher note: ${safety?.piiKinds.length ? privacyNote(safety.piiKinds) + ' ' : ''}${planNote(ctx, turn, lessonType, data.pictureId, data.perf, data.missionFocus)})\n${text}`,
   })
 
   // Asked whether she is human: the reply always starts by saying she is an AI (never left to the model).
@@ -380,6 +382,6 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
     ttsChars: data.voice ? said.join(' ').length : 0,
   })
-  const end = turn >= (lessonType === 'placement' ? 5 : ctx.academy.lessonTurns) - 1
+  const end = turn >= (lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns) - 1
   return { fix, say: said.join(' '), hints, turn, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })

@@ -73,6 +73,7 @@ export const addPeople = onCall({ timeoutSeconds: 60 }, async (req) => {
       batch.set(ref, { academyId: who.academyId, studentId: ref.id, name, firstName: name.split(' ')[0], level, classId: classId ?? null, parentIds: [], joinedAt: now })
       studentByName.set(name.toLowerCase(), ref.id)
       invite.studentId = ref.id
+      batch.set(db.doc(`streaks/${ref.id}`), { academyId: who.academyId, studentId: ref.id, parentIds: [], current: 0, longest: 0, lastDay: '', days: [], missions: 0, badges: [], cosmetic: 'none' })
       out.push({ role, name, code: inv, studentId: ref.id })
     } else if (role === 'parent') {
       const kids = (p.children ?? []).map((c) => studentByName.get(clip(c, 60).toLowerCase())).filter(Boolean) as string[]

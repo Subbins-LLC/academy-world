@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { kstLabel } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { Certificate, ScoreChart, SkillMap } from '../progress/SkillMap'
 import { useSession } from '../lib/session'
 
 type Doc = DocumentData & { id: string }
@@ -21,6 +22,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   const [reports, setReports] = useState<Doc[]>([])
   const [trials, setTrials] = useState<Doc[]>([])
   const [reportLang, setReportLang] = useState<'en' | 'ko'>(lang)
+  const [cert, setCert] = useState(false)
 
   useEffect(() => {
     if (!a || !uid) return
@@ -41,6 +43,12 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   useEffect(() => {
     if (!sel) return
     return onSnapshot(doc(db, 'memory', sel), (d) => setMemory(d.exists() ? { id: d.id, ...d.data() } : null))
+  }, [sel])
+  // The skill map feeds the certificate.
+  const [skills, setSkills] = useState<Doc | null>(null)
+  useEffect(() => {
+    if (!sel) return
+    return onSnapshot(doc(db, 'skills', sel), (d) => setSkills(d.exists() ? { id: d.id, ...d.data() } : null))
   }, [sel])
 
   const kid = kids.find((k) => k.id === sel)
@@ -88,6 +96,16 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
             <Stat label={t('practiceTotal')} value={`${memory?.practiceMinutesTotal ?? 0} min`} />
             <Stat label={t('lastScore')} value={kidLessons[0]?.score ?? '—'} />
           </div>
+          {sel && <HabitsLine studentId={sel} />}
+          {sel && <SkillMap studentId={sel} />}
+          <div className="rounded-xl bg-white p-3 shadow-sm">
+            <div className="mb-1 text-sm font-bold">📈 {t('progress')}</div>
+            <ScoreChart lessons={[...kidLessons].reverse()} />
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xs text-slate-500">{t('recentLessons')}</span>
+              <button data-testid="print-certificate" onClick={() => setCert(true)} className="rounded-lg bg-amber-500 px-2 py-1 text-xs font-semibold text-white">🎓 {t('certificate')}</button>
+            </div>
+          </div>
           {memory && (
             <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
               <div className="mb-1 font-bold">📝 {t('teacherNotes')}</div>
@@ -114,6 +132,23 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
           )}
         </div>
       )}
+      {cert && sel && kid && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/60 p-6 print:static print:bg-white print:p-0">
+          <div className="flex gap-2 print:hidden">
+            <button data-testid="do-print" onClick={() => window.print()} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-bold text-white">{t('printCertificate')}</button>
+            <button onClick={() => setCert(false)} className="rounded-lg bg-white px-4 py-2 text-sm font-bold">{t('close')}</button>
+            <div className="flex overflow-hidden rounded-lg">
+              {(['en', 'ko'] as const).map((l) => (
+                <button key={l} data-testid={`cert-lang-${l}`} onClick={() => setReportLang(l)} className={`px-3 py-2 text-sm font-bold ${reportLang === l ? 'bg-amber-500 text-white' : 'bg-white'}`}>{l === 'en' ? 'English' : '한국어'}</button>
+              ))}
+            </div>
+          </div>
+          <Certificate name={String(kid.name)} level={String(kid.level)} minutes={Number(memory?.practiceMinutesTotal ?? 0)}
+            skills={((skills?.items ?? []) as { key: string; label: string; status: string; attempts: number }[])
+              .filter((i) => i.attempts > 0 && !i.key.startsWith('mistake:')) // achievements, not the mistake list
+              .map((i) => i.label)} lang={reportLang} />
+        </div>
+      )}
     </div>
   )
 }
@@ -123,6 +158,23 @@ function Stat({ label, value }: { label: string; value: string | number }) {
     <div className="rounded-xl bg-white p-2 shadow-sm">
       <div className="text-lg font-extrabold">{value}</div>
       <div className="text-xs text-slate-500">{label}</div>
+    </div>
+  )
+}
+
+/** Streak and badges for the parent view (Phase 13). */
+function HabitsLine({ studentId }: { studentId: string }) {
+  const { t } = useT()
+  const [s, setS] = useState<DocumentData | null>(null)
+  useEffect(() => onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? d.data() : null)), [studentId])
+  if (!s) return null
+  const badges: { id: string }[] = s.badges ?? []
+  return (
+    <div data-testid="parent-habits" className="rounded-xl bg-white p-3 text-sm shadow-sm">
+      <div className="font-bold">🔥 {Number(s.current ?? 0)} {t('streakLabel')} · {Number(s.missions ?? 0)} {t('todaysMission').toLowerCase()}</div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {badges.map((b) => <span key={b.id} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs">{t(`badge.${b.id}` as 'badge.first-mission')}</span>)}
+      </div>
     </div>
   )
 }

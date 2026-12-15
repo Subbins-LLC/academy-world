@@ -183,6 +183,8 @@ export function buildDemoData() {
       lessonCount++
     }
 
+    // Practice habits start empty (Phase 13): the student's own cosmetic choice lives here.
+    docs.push([`streaks/${id}`, { academyId: a, studentId: id, parentIds, current: 0, longest: 0, lastDay: '', days: [], missions: 0, badges: [], cosmetic: 'none' }])
     const last = lessons[lessons.length - 1]
     docs.push([
       `memory/${id}`,

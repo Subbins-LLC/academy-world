@@ -70,6 +70,26 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Skill map: each student's grammar points and phrases (Phase 12). Server-written; family and staff read.
+    match /skills/{studentId} {
+      // A student may look up their own (possibly not-yet-created) map; a missing doc has no data to check.
+      allow read: if (resource == null && signedIn() && role() == 'student' && request.auth.token.studentId == studentId)
+        || (resource != null && canReadStudentRecord(resource.data));
+      allow write: if staffCanWrite();
+    }
+
+    // Streaks, badges and cosmetics (Phase 13): family and staff read; only the student sets their own cosmetic.
+    match /streaks/{studentId} {
+      allow read: if (resource == null && signedIn() && role() == 'student' && request.auth.token.studentId == studentId)
+        || (resource != null && (isStaff(resource.data.academyId)
+          || (inAcademy(resource.data.academyId) && (
+            (role() == 'student' && request.auth.token.studentId == studentId)
+            || (role() == 'parent' && request.auth.uid in resource.data.parentIds)))));
+      allow update: if signedIn() && role() == 'student' && request.auth.token.studentId == studentId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cosmetic', 'updatedAt']);
+      allow create, delete: if false;
+    }
+
     // Safety log and AI usage: the academy's staff can read them; only the server writes them.
     match /safetyLog/{id} {
       allow read: if isStaff(resource.data.academyId);

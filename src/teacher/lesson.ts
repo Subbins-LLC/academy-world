@@ -37,6 +37,8 @@ export interface LessonState {
   latencies: number[]
   end: boolean
   error: string | null
+  /** the server's own message when it stopped a lesson (e.g. today's mission already done) */
+  errorMessage: string | null
   startedAt: number
   /** Ms. Kim's notes, written back to memory after the lesson */
   notes: LessonNotes | null
@@ -47,6 +49,10 @@ export interface LessonState {
   pictureId: string | null
   level: string | null
   placement: { level: string; reason: string } | null
+  /** what a daily mission practises (Phase 13) */
+  missionFocus: string | null
+  /** streak/badges awarded by the lesson just finished */
+  habit: { streak: number; newBadges: string[] } | null
 }
 
 export interface LessonNotes {
@@ -59,9 +65,9 @@ export interface LessonNotes {
 
 const initial: LessonState = {
   active: false, phase: 'idle', turns: [], corrections: [], score: 0, hints: [], interim: '',
-  lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null,
+  lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null, errorMessage: null,
   startedAt: 0, notes: null, saving: false, saveError: false,
-  lessonType: 'unit', pictureId: null, level: null, placement: null,
+  lessonType: 'unit', pictureId: null, level: null, placement: null, missionFocus: null, habit: null,
 }
 
 let state: LessonState = initial
@@ -82,7 +88,7 @@ type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' }
 interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
-const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes; placement: { level: string; reason: string } | null }>(functions, 'finishLesson')
+const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes; placement: { level: string; reason: string } | null; habit: { streak: number; newBadges: string[] } | null }>(functions, 'finishLesson')
 
 /** How the last answers went, for live difficulty (Phase 11). */
 function perf() {
@@ -133,6 +139,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     set((s) => {
       const turns = s.turns.slice()
       const last = turns[turns.length - 1]
+      if (!last) return {} // the lesson was left while a reply was still arriving
       turns[turns.length - 1] = { ...last, text: last.text ? `${last.text} ${text}` : text }
       return { turns }
     })
@@ -145,7 +152,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     })
 
   try {
-    const { stream, data } = await teacherTurn.stream({ ...payload, voice: true, lessonType: state.lessonType, pictureId: state.pictureId, perf: perf() })
+    const { stream, data } = await teacherTurn.stream({ ...payload, voice: true, lessonType: state.lessonType, pictureId: state.pictureId, missionFocus: state.missionFocus, perf: perf() })
     data.catch(() => undefined) // errors surface through the stream below; don't leave this promise unhandled
     for await (const ev of stream) {
       if (ev.type === 'say') {
@@ -173,18 +180,20 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     if (result.end && t.idle) finish()
   } catch (e) {
     console.error(e)
-    const capped = (e as { code?: string }).code === 'functions/resource-exhausted'
-    set({ error: capped ? 'capReached' : 'teacherError', phase: 'listening' })
+    const err = e as { code?: string; message?: string }
+    const stopped = err.code === 'functions/resource-exhausted'
+    // The server's message already says it clearly ("used this month's AI allowance", "today's mission is done").
+    set({ error: stopped ? 'capReached' : 'teacherError', errorMessage: stopped ? err.message?.replace(/^Firebase: /, '') ?? null : null, phase: 'listening' })
     t.setMood('neutral')
   }
 }
 
-export async function startLesson(lessonType = 'unit', pictureId: string | null = null) {
+export async function startLesson(lessonType = 'unit', pictureId: string | null = null, missionFocus: string | null = null) {
   if (state.active) return
   unlockAudio() // called from the click / key press that starts the lesson
   const t = getTeacher()
   t.stop()
-  set({ ...initial, active: true, phase: 'starting', startedAt: Date.now(), lessonType, pictureId })
+  set({ ...initial, active: true, phase: 'starting', startedAt: Date.now(), lessonType, pictureId, missionFocus })
   t.setMood('neutral')
   t.gesture('wave')
   await runTurn({ start: true }, false)
@@ -233,7 +242,7 @@ async function saveLesson() {
       lessonType: state.lessonType,
       latencies: state.latencies,
     })
-    set({ notes: r.data.notes, placement: r.data.placement ?? null, level: r.data.placement?.level ?? state.level, saving: false })
+    set({ notes: r.data.notes, placement: r.data.placement ?? null, level: r.data.placement?.level ?? state.level, habit: r.data.habit ?? null, saving: false })
   } catch (e) {
     console.error(e)
     set({ saving: false, saveError: true })

@@ -75,8 +75,8 @@ export function adjustNote(perf: { ok: number; fix: number; lastWords: number } 
 
 // ---------- Lesson types ----------
 
-export type LessonType = 'unit' | 'free' | 'roleplay-cafe' | 'roleplay-doctor' | 'roleplay-club' | 'picture' | 'story' | 'placement'
-export const LESSON_TYPES: LessonType[] = ['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story']
+export type LessonType = 'unit' | 'free' | 'roleplay-cafe' | 'roleplay-doctor' | 'roleplay-club' | 'picture' | 'story' | 'placement' | 'mission'
+export const LESSON_TYPES: LessonType[] = ['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'mission']
 
 export const ROLEPLAYS: Record<string, { scene: string; you: string; student: string; opener: string; moves: string }> = {
   'roleplay-cafe': { scene: 'ordering at a café', you: 'the friendly person working at the café counter', student: 'a customer ordering a drink and a snack', opener: 'Welcome to Sunny Café! What would you like today?', moves: 'size (small or large), hot or cold, a snack, eat here or take away, the price, paying, saying thank you' },
@@ -100,8 +100,14 @@ export const PICTURES: Record<string, { title: string; description: string }> = 
   },
 }
 
-export function typeNote(type: LessonType, turn: number, N: number, firstName: string, pictureId?: string): string | null {
+export function typeNote(type: LessonType, turn: number, N: number, firstName: string, pictureId?: string, missionFocus?: string): string | null {
   if (type === 'unit') return null
+  if (type === 'mission') {
+    const focus = missionFocus || 'their weakest point'
+    if (turn === 0) return `This is a short 5-minute daily mission, focused on one thing: ${focus}. Say in one short, fun sentence what today's mission is (use the word "mission"), then start with one easy question.`
+    if (turn >= N - 1) return `Finish the mission warmly: say they completed today's mission, praise one specific thing, and say goodbye.`
+    return `Mission (${focus}): keep every question on this one focus, with 1 to 2 short sentences.`
+  }
   if (type === 'free') {
     if (turn === 0) return 'This is a free conversation lesson: ask about anything they enjoy. Keep correcting gently.'
     return 'Free conversation: respond to what they said with real interest, then ask a natural follow-up question.'

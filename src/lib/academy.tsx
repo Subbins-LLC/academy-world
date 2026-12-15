@@ -14,6 +14,9 @@ export interface AcademyInfo {
   teacherVoice: string
   lessonLength: 'short' | 'normal' | 'long'
   color: string
+  /** Phase 13: 0 or missing = no daily limit; whether the class practice board is shown */
+  dailyPracticeLimit?: number
+  showPracticeBoard?: boolean
 }
 
 export const DEFAULT_ACADEMY: AcademyInfo = {

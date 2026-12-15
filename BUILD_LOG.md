@@ -87,3 +87,14 @@ Times are Nampa time (MST).
 
 - 2026-12-15: Levels Pre-A1 to B2 set sentence length, vocabulary, grammar, question style and voice speed; live difficulty adjustment (easier when they struggle, a step up when they do well); CEFR levels across the seed. Lesson types: this week's unit, free talk, three role-plays (café, doctor, club interview), picture talk with three pictures drawn for this project (SVG, on the board) and story retell; a lesson chooser when you walk up to Ms. Kim.
 - 2026-12-15: Placement chat for students who haven't been placed: five steps of increasing difficulty, graded afterwards by the memory model, saved on the student and shown on the scorecard. Nexus found the level was only partly showing because Ms. Kim read unit prompts word for word, and switched them to rephrased-by-level ideas with a level reminder every turn; also kept role-plays in character.
+
+## Phase 12: Progress you can see
+- Done check passed: 2026-12-15 02:48 MST (three lessons on one grammar point with improving accuracy -> mastered; the parent sees the skill map and chart; certificate in English and Korean; owner's board shows skill progress)
+
+- 2026-12-15: Skill map: each grammar point and target phrase moves new -> practising -> mastered from lesson evidence (improvement trend over the last three lessons, not the average). Score chart in the parent view, teacher's room and owner's board; skill summary card on the owner's board; printable monthly certificate in English and Korean.
+- 2026-12-15: Nexus traced two quiet failures: the skill map was saved without parentIds (parents couldn't read it) and the certificate listed mistake labels as achievements.
+
+## Phase 13: Practice habits
+- Done check passed: 2026-12-15 02:48 MST (finishing a mission updated the streak, the first badge and the parent view the same day; optional daily limit and the practice-board toggle work)
+
+- 2026-12-15: Daily 5-minute missions built from the student's weakest skill (a mission lesson type: 4 turns, one focus), streaks, six badges, cosmetic items for the avatar (caps, star), a class practice board the academy can turn off, and an optional daily practice limit (off by default). Nexus fixed three integration bugs: a server module leaking into the browser, a missing string that crashed the lesson, and parentIds dropped on streak writes.

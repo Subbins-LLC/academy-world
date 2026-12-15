@@ -7,6 +7,8 @@ import { chat, LLM_SECRETS, provider } from './llm.js'
 import { redactPII } from './safety.js'
 import { LEVELS, toLevel, type Level } from './levels.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
+import { updateSkills } from './skills.js'
+import { checkDailyLimit, recordMission } from './habits.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
 
 export interface LessonNotes {
@@ -130,6 +132,7 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
   if (studentTurns.length === 0) throw new HttpsError('failed-precondition', 'Nothing to save yet')
 
   await checkCap(who.academyId)
+  if (data.lessonType === 'mission') await checkDailyLimit(who.academyId, who.studentId)
   const ctx = await loadStudent(who.studentId, true)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   const score = Math.max(0, Math.min(1000, Math.round(Number(data.score) || 0)))
@@ -187,10 +190,17 @@ export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, m
       what: `Finished a ${minutes}-minute lesson with ${ctx.firstName} (score ${score}, ${corrections.length} corrections) and updated memory`,
     })
   })
+  // Skill map (Phase 12): from this lesson's evidence.
+  void updateSkills(who.academyId, who.studentId, lessonRef.id, {
+    corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
+    turns, unit: ctx.unit, memoryMistakes: ctx.memory?.mistakes,
+  }, placement?.level ?? ctx.level)
   forgetStudent(who.studentId)
   void meter(who.academyId, {
     kind: 'memory', provider: provider('MEMORY_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale',
     tokensIn: estimateTokens(transcript) + 400, tokensOut: 250, lessonMinutes: minutes,
   })
-  return { lessonId: lessonRef.id, notes, minutes, placement }
+  // Practice habits (Phase 13): a finished mission counts for today's streak.
+  const habit = data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId) : null
+  return { lessonId: lessonRef.id, notes, minutes, placement, habit }
 })
