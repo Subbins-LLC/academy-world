@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useT } from '../lib/i18n'
+import { usePhone } from '../lib/useMedia'
 import { ROLE_PLACES, type Place, type PlaceId } from './guide'
 
 /**
@@ -9,14 +10,19 @@ import { ROLE_PLACES, type Place, type PlaceId } from './guide'
 export function GuideCard({ role, goal, here, places, onGo }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void }) {
   const { t } = useT()
   const [open, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
-  const ids = ROLE_PLACES[role] ?? []
-  if (!ids.length) return null
+  const phone = usePhone()
+  const [more, setMore] = useState(false)
+  const all = ROLE_PLACES[role] ?? []
+  // On a phone: just the place to go now (the goal, or the first one), and "More" for the rest.
+  const first = all.find((id) => id === goal) ?? all[0]
+  const ids = phone && !more ? all.filter((id) => id === first) : all
+  if (!all.length) return null
   const toggle = () => {
     localStorage.setItem('guideClosed', open ? '1' : '0')
     setOpen(!open)
   }
   return (
-    <div data-testid="guide" className="pointer-events-auto absolute left-4 top-[92px] w-[min(300px,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
+    <div data-testid="guide" className="pointer-events-auto absolute left-3 top-[78px] w-[min(300px,calc(100vw-1.5rem))] sm:left-4 sm:top-[92px] overflow-hidden rounded-2xl bg-white/95 text-slate-800 shadow-xl ring-1 ring-black/5">
       <button onClick={toggle} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-extrabold">
         <span>🧭 {t('whereToGo')}</span>
         <span className="text-slate-400">{open ? '–' : '+'}</span>
@@ -45,6 +51,11 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
               </div>
             )
           })}
+          {phone && all.length > 1 && (
+            <button onClick={() => setMore(!more)} className="w-full rounded-lg py-1 text-xs font-semibold text-slate-500">
+              {more ? '−' : `+ ${t('morePlaces')} (${all.length - 1})`}
+            </button>
+          )}
         </div>
       )}
     </div>

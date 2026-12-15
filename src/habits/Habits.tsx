@@ -1,3 +1,4 @@
+import { usePhone } from '../lib/useMedia'
 import { doc, onSnapshot, Timestamp, updateDoc, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { kstDateId } from '../../functions/src/kst'
@@ -17,6 +18,8 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
 }) {
   const { t, lang } = useT()
   const [s, setS] = useState<Doc | null>(null)
+  const phone = usePhone()
+  const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     if (!studentId) return
     return onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? { id: d.id, ...d.data() } : null))
@@ -26,8 +29,16 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
   const current = Number(s?.current ?? 0)
   const badges: { id: string }[] = s?.badges ?? []
   const unlocked = Math.max(1, Math.floor((current + Number(s?.missions ?? 0)) / 1)) // cosmetic unlock steps
+  if (phone && !expanded)
+    return (
+      <button data-testid="mission-chip" onClick={() => setExpanded(true)}
+        className="pointer-events-auto absolute bottom-[200px] right-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
+        🎯 {doneToday ? '✅' : t('todaysMission')} <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>
+      </button>
+    )
   return (
-    <div data-testid="mission-card" className="pointer-events-auto absolute right-4 top-24 w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl">
+    <div data-testid="mission-card" className="pointer-events-auto absolute right-3 top-auto bottom-[200px] w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
+      {phone && <button onClick={() => setExpanded(false)} aria-label="Close" className="absolute right-2 top-1 text-slate-400">✕</button>}
       <div className="flex items-center justify-between">
         <div className="font-bold">🎯 {t('todaysMission')}</div>
         <div data-testid="streak" className="rounded-full bg-orange-100 px-2 py-0.5 text-sm font-bold text-orange-700">🔥 {current}</div>

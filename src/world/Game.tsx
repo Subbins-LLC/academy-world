@@ -15,6 +15,7 @@ import { UnitsPanel } from '../units/UnitsPanel'
 import { TeacherRoom } from '../teacher-room/TeacherRoom'
 import { SetupPanel } from '../setup/SetupPanel'
 import { useLaunchSteps } from '../setup/LaunchChecklist'
+import { useTouch } from '../lib/useMedia'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
@@ -71,6 +72,7 @@ export function Game() {
   const [room, setRoom] = useState<RoomId>('courtyard')
   const [spot, setSpot] = useState<Spot>(null)
   const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
+  const touchScreen = useTouch()
   const launch = useLaunchSteps() // a new academy's setup progress (null for the demo academy)
   const launchLeft = launch ? launch.filter((s) => !s.done).length : 0
   // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
@@ -271,19 +273,19 @@ export function Game() {
       {sceneReady && <WelcomeCaption name={academy.name || 'Academy World'} />}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
-        <div data-testid="room" data-room={room} className="rounded-xl bg-white/90 px-4 py-2 shadow">
-          <div className="text-xs text-slate-500">{t('youAreIn')}</div>
-          <div className="text-lg font-bold text-slate-800">{roomName(room)}</div>
+        <div data-testid="room" data-room={room} className="shrink-0 rounded-xl bg-white/90 px-3 py-1.5 shadow sm:px-4 sm:py-2">
+          <div className="text-[11px] text-slate-500 sm:text-xs">{t('youAreIn')}</div>
+          <div className="text-base font-bold text-slate-800 sm:text-lg">{roomName(room)}</div>
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {lessonActive && !lessonDone && (
             <button data-testid="end-lesson" onClick={endLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
               {t('endLesson')}
             </button>
           )}
           {role === 'owner' && (
-            <button data-testid="hud-setup" onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
-              ⚙️ {t('setupBtn')}
+            <button data-testid="hud-setup" aria-label={t('setupBtn')} title={t('setupBtn')} onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
+              ⚙️<span className="hidden sm:inline"> {t('setupBtn')}</span>
               {launchLeft > 0 && launch && (
                 <span data-testid="setup-progress" className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                   {launch.length - launchLeft}/{launch.length}
@@ -292,32 +294,32 @@ export function Game() {
             </button>
           )}
           {role === 'owner' && (
-            <button data-testid="hud-owner-board" onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
-              📋 {t('ownerBoard')}
+            <button data-testid="hud-owner-board" aria-label={t('ownerBoard')} title={t('ownerBoard')} onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
+              📋<span className="hidden sm:inline"> {t('ownerBoard')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
-            <button data-testid="hud-teacher-room" onClick={() => setPanel(panel === 'teacherRoom' ? null : 'teacherRoom')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              🧑‍🏫 {t('teacherRoom')}
+            <button data-testid="hud-teacher-room" aria-label={t('teacherRoom')} title={t('teacherRoom')} onClick={() => setPanel(panel === 'teacherRoom' ? null : 'teacherRoom')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow">
+              🧑‍🏫<span className="hidden sm:inline"> {t('teacherRoom')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
-            <button data-testid="hud-units" onClick={() => setPanel(panel === 'units' ? null : 'units')} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              📚 {t('weeklyUnits')}
+            <button data-testid="hud-units" aria-label={t('weeklyUnits')} title={t('weeklyUnits')} onClick={() => setPanel(panel === 'units' ? null : 'units')} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
+              📚<span className="hidden sm:inline"> {t('weeklyUnits')}</span>
             </button>
           )}
           {role === 'parent' && (
             <>
-              <button data-testid="hud-parent-view" onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
-                👪 {t('myChild')}
+              <button data-testid="hud-parent-view" aria-label={t('myChild')} title={t('myChild')} onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
+                👪<span className="hidden sm:inline"> {t('myChild')}</span>
               </button>
-              <button data-testid="hud-front-desk" onClick={() => setPanel(panel === 'desk' ? null : 'desk')} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow">
-                💬 {t('chatFrontDesk')}
+              <button data-testid="hud-front-desk" aria-label={t('chatFrontDesk')} title={t('chatFrontDesk')} onClick={() => setPanel(panel === 'desk' ? null : 'desk')} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow">
+                💬<span className="hidden sm:inline"> {t('chatFrontDesk')}</span>
               </button>
             </>
           )}
           {profile && (
-            <div className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow">
+            <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow sm:block">
               <span className="font-semibold">{profile.displayName}</span>
               <span className="ml-2 text-slate-500">{t(`role.${profile.role}`)}</span>
             </div>
@@ -325,11 +327,13 @@ export function Game() {
           <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
             {muted ? '🔇' : '🔊'}
           </button>
-          <button onClick={toggle} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
-            {t('language')}
+          <button onClick={toggle} aria-label={t('language')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+            <span className="sm:hidden">{lang === 'en' ? '한' : 'EN'}</span>
+            <span className="hidden sm:inline">{t('language')}</span>
           </button>
-          <button onClick={leave} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
-            {t('signOut')}
+          <button onClick={leave} aria-label={t('signOut')} title={t('signOut')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
+            <span className="sm:hidden">🚪</span>
+            <span className="hidden sm:inline">{t('signOut')}</span>
           </button>
         </div>
       </div>
@@ -365,7 +369,7 @@ export function Game() {
 
       {!lessonActive && !panel && (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center">
-          <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t('controls')}</span>
+          <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t(touchScreen ? 'controlsTouch' : 'controls')}</span>
         </div>
       )}
     </div>
