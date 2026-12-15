@@ -27,7 +27,8 @@ trusting a black box."
 a clip of Claude Code on Nexus working (a check running in the terminal is a good clip).
 
 **Say:**
-"I built this in one week with Claude Code on Fireworks Nexus, working phase by phase from a written spec.
+"I built this in one week with Claude Code on Fireworks Nexus, on Nexus Auto, working phase by phase from a written spec.
+Every line is new this week.
 Seventeen phases, each one finished only when an automated check drove the real app in a real browser and passed.
 Nexus caught its own mistakes: it measured a faster reply format that praised wrong sentences and rejected it, and
 when Fireworks had an outage mid-test it added a fallback and proved the lesson still works."
@@ -66,9 +67,10 @@ when Fireworks had an outage mid-test it added a fallback and proved the lesson 
 
 Two options with a real example from the build, if you want a suggestion:
 
-- **The model picker and speed.** "I picked DeepSeek V4.1 Flash on Fireworks after Nexus measured it: the first
-  spoken word of a lesson arrives in about one second, and Nexus proved it was faster than the alternative it tried.
-  In a product where kids wait for a reply, that is the whole experience."
+- **The model option and speed.** "I ran Nexus Auto and chose DeepSeek V4.1 Flash on Fireworks for the teachers.
+  Nexus measured it against an alternative: the first spoken word of a lesson arrives in about one second, and the
+  live lesson feels like a conversation instead of a wait. In a product where kids wait for a reply, that is the
+  whole experience."
 - **Working with the coding agent end to end.** "Nexus ran the whole build: it wrote every phase, drove the real app
   in a browser to prove each one, and when Fireworks had an outage during a test it noticed, added a fallback, and
   kept going. In a week it shipped a live product a customer could sign up for today."
