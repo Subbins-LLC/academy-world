@@ -1,27 +1,40 @@
 import { Canvas, useFrame } from '@react-three/fiber'
+import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useEffect, useRef, useState } from 'react'
+import { db } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
+import { FrontDeskChat } from '../office/FrontDeskChat'
+import { handoff, useOffice } from '../office/officeBus'
+import { OfficeStaff, STAFF_HEIGHT } from '../office/OfficeStaff'
+import { OwnerBoard } from '../owner/OwnerBoard'
+import { ParentView } from '../parent/ParentView'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { TEACHER_HEIGHT, TEACHER_POS, TeacherCharacter } from '../teacher/TeacherCharacter'
 import { Campus } from './Campus'
 import { FurnitureView } from './FurnitureView'
 import { LabelLayer, LabelProjector, type LabelSpec } from './labels'
-import { DOORS, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
+import { DOORS, STAFF, WALL_HEIGHT, type RoomId, type Vec2 } from './layout'
 import { Player, playerState } from './Player'
 
-const TALK_DISTANCE = 4.2
+type Spot = 'teacher' | 'desk' | 'ownerBoard' | null
+type Panel = 'desk' | 'owner' | 'parent' | null
 
-/** Inside the Canvas: reports when the student is close enough to the teacher to start a lesson. */
-function Proximity({ onChange }: { onChange: (near: boolean) => void }) {
-  const near = useRef(false)
+/** Inside the Canvas: reports which interactive spot (teacher, front desk, owner's board) the player is standing at. */
+function Proximity({ onChange }: { onChange: (s: Spot) => void }) {
+  const cur = useRef<Spot>(null)
   useFrame(() => {
     const [x, z] = playerState.pos
-    const n = playerState.room === 'classroom' && Math.hypot(x - TEACHER_POS[0], z - TEACHER_POS[2]) < TALK_DISTANCE
-    if (n !== near.current) {
-      near.current = n
-      onChange(n)
+    const r = playerState.room
+    const s: Spot =
+      r === 'classroom' && Math.hypot(x - TEACHER_POS[0], z - TEACHER_POS[2]) < 4.2 ? 'teacher'
+      : r === 'office' && Math.hypot(x - STAFF.frontDesk.pos[0], z - (STAFF.frontDesk.pos[1] + 2.4)) < 3.2 ? 'desk' // in front of the counter
+      : r === 'owner' && x < -16.2 ? 'ownerBoard'
+      : null
+    if (s !== cur.current) {
+      cur.current = s
+      onChange(s)
     }
   })
   return null
@@ -30,12 +43,15 @@ function Proximity({ onChange }: { onChange: (near: boolean) => void }) {
 export function Game() {
   const { t, toggle } = useT()
   const { profile, leave } = useSession()
+  const role = profile?.role
   const [target, setTarget] = useState<Vec2 | null>(null)
   const [room, setRoom] = useState<RoomId>('courtyard')
-  const [nearTeacher, setNearTeacher] = useState(false)
+  const [spot, setSpot] = useState<Spot>(null)
+  const [panel, setPanel] = useState<Panel>(null)
   const lessonActive = useLesson((s) => s.active)
   const lessonDone = useLesson((s) => s.phase === 'done')
-  const canLesson = profile?.role === 'student'
+  const bubbles = useOffice((s) => s.bubbles)
+  const canLesson = role === 'student'
 
   // Wake the teacher's server as soon as the student walks into the classroom.
   useEffect(() => {
@@ -44,7 +60,7 @@ export function Game() {
 
   // Press Space near the teacher to start the lesson.
   useEffect(() => {
-    if (!nearTeacher || lessonActive || !canLesson) return
+    if (spot !== 'teacher' || lessonActive || !canLesson) return
     const kd = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !(e.target as HTMLElement)?.closest?.('input, textarea')) {
         e.preventDefault()
@@ -53,11 +69,44 @@ export function Game() {
     }
     window.addEventListener('keydown', kd)
     return () => window.removeEventListener('keydown', kd)
-  }, [nearTeacher, lessonActive, canLesson])
+  }, [spot, lessonActive, canLesson])
+
+  // The owner watches hand-offs happen in the office as they are logged.
+  useEffect(() => {
+    if (role !== 'owner' || !profile) return
+    const mountedAt = Date.now()
+    const seen = new Set<string>()
+    return onSnapshot(
+      query(collection(db, 'staffLog'), where('academyId', '==', profile.academyId), orderBy('at', 'desc'), limit(3)),
+      (s) => {
+        for (const d of s.docs) {
+          const v = d.data()
+          if (seen.has(d.id) || v.at?.toMillis?.() < mountedAt - 2000) continue
+          seen.add(d.id)
+          if (v.handoff === 'billing') handoff(String(v.what).replace(/^Handed off to billing: /, ''), 'Done (test mode)')
+        }
+      },
+    )
+  }, [role, profile])
 
   useEffect(() => () => leaveLesson(), [])
 
   const pill = 'rounded-full bg-white/85 px-3 py-1 text-sm font-semibold text-slate-800 shadow'
+  const staffLabel = (id: 'frontDesk' | 'billing', name: string, title: string, color: string): LabelSpec => ({
+    id: `staff-${id}`,
+    at: [STAFF[id].pos[0], STAFF_HEIGHT + 0.4, STAFF[id].pos[1]],
+    maxDistance: 26,
+    content: (
+      <div className="flex flex-col items-center gap-1">
+        {bubbles[id] && (
+          <div data-testid={`bubble-${id}`} className="max-w-[260px] whitespace-normal rounded-2xl bg-white px-3 py-1.5 text-center text-xs text-slate-800 shadow-lg">
+            {bubbles[id]!.text}
+          </div>
+        )}
+        <div className={`rounded-full px-2.5 py-0.5 text-xs font-bold text-white shadow ${color}`}>🤖 {name} · {title}</div>
+      </div>
+    ),
+  })
   const labels: LabelSpec[] = [
     { id: 'room-courtyard', at: [0, WALL_HEIGHT + 0.8, 8.5], hidden: room === 'courtyard', content: <div className={pill}>{t('room.courtyard')}</div> },
     // Room names sit over each doorway, so they never cover the teacher.
@@ -75,7 +124,16 @@ export function Game() {
       maxDistance: 30,
       content: <div className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-bold text-white shadow-lg">🤖 Ms. Kim · {t('aiTeacherBadge')}</div>,
     },
+    staffLabel('frontDesk', 'Sunny', t('aiFrontDesk'), 'bg-sky-600'),
+    staffLabel('billing', 'Ben', t('aiBilling'), 'bg-violet-600'),
   ]
+
+  const prompt =
+    lessonActive || panel ? null
+    : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: t('pressToStart'), go: () => void startLesson(), color: 'bg-indigo-600 hover:bg-indigo-700' }
+    : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
+    : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
+    : null
 
   return (
     <div className="relative h-full w-full">
@@ -89,9 +147,10 @@ export function Game() {
         <Suspense fallback={null}>
           <FurnitureView />
           <TeacherCharacter />
+          <OfficeStaff />
           <Player target={target} onRoomChange={setRoom} closeup={lessonActive} />
         </Suspense>
-        <Proximity onChange={setNearTeacher} />
+        <Proximity onChange={setSpot} />
         <LabelProjector />
       </Canvas>
       <LabelLayer labels={labels} />
@@ -101,11 +160,26 @@ export function Game() {
           <div className="text-xs text-slate-500">{t('youAreIn')}</div>
           <div className="text-lg font-bold text-slate-800">{t(`room.${room}`)}</div>
         </div>
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
           {lessonActive && !lessonDone && (
             <button data-testid="end-lesson" onClick={endLesson} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow hover:bg-slate-700">
               {t('endLesson')}
             </button>
+          )}
+          {role === 'owner' && (
+            <button data-testid="hud-owner-board" onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
+              📋 {t('ownerBoard')}
+            </button>
+          )}
+          {role === 'parent' && (
+            <>
+              <button data-testid="hud-parent-view" onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
+                👪 {t('myChild')}
+              </button>
+              <button data-testid="hud-front-desk" onClick={() => setPanel(panel === 'desk' ? null : 'desk')} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow">
+                💬 {t('chatFrontDesk')}
+              </button>
+            </>
           )}
           {profile && (
             <div className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow">
@@ -122,22 +196,21 @@ export function Game() {
         </div>
       </div>
 
-      {!lessonActive && nearTeacher && canLesson && (
+      {prompt && (
         <div className="absolute inset-x-0 bottom-16 flex flex-col items-center gap-2">
-          <button
-            data-testid="start-lesson"
-            onClick={() => void startLesson()}
-            className="rounded-2xl bg-indigo-600 px-6 py-3 text-lg font-bold text-white shadow-xl hover:bg-indigo-700"
-          >
-            🎤 {t('talkToTeacher')}
+          <button data-testid={prompt.id} onClick={prompt.go} className={`rounded-2xl px-6 py-3 text-lg font-bold text-white shadow-xl ${prompt.color}`}>
+            {prompt.text}
           </button>
-          <span className="rounded-full bg-black/50 px-3 py-1 text-sm text-white">{t('pressToStart')}</span>
+          {prompt.hint && <span className="rounded-full bg-black/50 px-3 py-1 text-sm text-white">{prompt.hint}</span>}
         </div>
       )}
 
       <LessonUI />
+      {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
+      {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
+      {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
-      {!lessonActive && (
+      {!lessonActive && !panel && (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center">
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t('controls')}</span>
         </div>

@@ -1,5 +1,10 @@
-// Academy World Cloud Functions. Phase 1: stubs that prove the Fireworks call path works.
-// Real prompts, streaming and memory updates come in Phases 2 to 4.
+// Academy World Cloud Functions. All Fireworks calls happen here (never in the browser); model names come from env vars.
+//   ping           one quick call to check the Fireworks connection
+//   teacherTurn    Ms. Kim's lesson replies, streamed (also the classroom warm-up)
+//   finishLesson   save a lesson and write notes back to the student's memory
+//   frontDesk      the AI front desk chat: questions, trial bookings, moving/cancelling classes, hand-off to billing
+//   billingRun     the AI billing clerk: next month's invoice drafts (test mode), unpaid flags, reminder drafts
+//   writeReports   one click: every student's weekly parent report in English and Korean
 
 import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
@@ -36,37 +41,5 @@ export const ping = onCall(withKey, async (req) => {
 // The teacher (streaming, with memory). Warm-up is teacherTurn({ warm: true }) so it wakes the same instance.
 export { teacherTurn } from './teacher.js'
 export { finishLesson } from './memory.js'
-
-/** Stub: front desk / billing staff reply (Phase 4). */
-export const staffReply = onCall(withKey, async (req) => {
-  requireRole(req, ['parent', 'owner', 'teacher-admin'])
-  const text = String(req.data?.text ?? '').slice(0, 500)
-  if (!text) throw new HttpsError('invalid-argument', 'text is required')
-  const r = await chat('STAFF_MODEL', [
-    { role: 'system', content: 'You are the AI front desk at Sunshine English Academy. Answer briefly and politely. You are an AI.' },
-    { role: 'user', content: text },
-  ])
-  return { reply: r.text, ms: r.ms }
-})
-
-/** Stub: summarize a finished lesson into memory notes (Phase 3 writes them to memory/{studentId}). */
-export const summarizeLesson = onCall(withKey, async (req) => {
-  requireRole(req, ['student', 'owner', 'teacher-admin'])
-  const transcript = String(req.data?.transcript ?? '').slice(0, 4000)
-  const r = await chat('MEMORY_MODEL', [
-    { role: 'system', content: 'Summarize this English lesson in 3 short lines: what improved, what still needs work, next goal.' },
-    { role: 'user', content: transcript },
-  ])
-  return { summary: r.text, ms: r.ms }
-})
-
-/** Stub: one parent report (Phase 4 writes all 20, English and Korean). */
-export const writeReport = onCall(withKey, async (req) => {
-  requireRole(req, ['owner', 'teacher-admin'])
-  const notes = String(req.data?.notes ?? '').slice(0, 4000)
-  const r = await chat('REPORT_MODEL', [
-    { role: 'system', content: "Write a short, kind weekly progress note for a parent from these lesson notes. Sign it 'Ms. Kim (AI teacher)'." },
-    { role: 'user', content: notes },
-  ], { maxTokens: 300 })
-  return { report: r.text, ms: r.ms }
-})
+export { billingRun, frontDesk } from './office.js'
+export { writeReports } from './reports.js'

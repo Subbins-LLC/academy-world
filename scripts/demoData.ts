@@ -1,6 +1,8 @@
 // Made-up demo data for "Sunshine English Academy". No real people.
 // Deterministic (seeded random) so every seed run gives the same academy.
 
+import { KST, kstAt, kstDayStart, kstDow, kstLabel, kstMonthId } from '../functions/src/kst'
+
 export const ACADEMY_ID = 'sunshine'
 
 function rng(seed: number) {
@@ -61,9 +63,11 @@ const CLASSES = [
   { id: 'class-d', name: 'Tigers', days: [2, 4], time: '17:30' },
 ]
 
-// Lessons are at 16:00 KST = 07:00 UTC, so UTC day-of-week matches the Korean calendar day.
-const HISTORY_START = new Date('2026-11-30T07:00:00Z') // Monday, two weeks before build week
-const HISTORY_END = new Date('2026-12-12T07:00:00Z')
+// History is anchored to the day the seed runs (Korean time): the two weeks before today.
+// Re-seed before a demo and the history is always fresh.
+const TODAY = kstDayStart(Date.now())
+const HISTORY_START = TODAY - 14 * KST.DAY
+const HISTORY_END = TODAY
 
 export interface AuthUser {
   uid: string
@@ -134,19 +138,19 @@ export function buildDemoData() {
     // Lesson history: every class day in the two weeks before build week.
     const lessons: { date: Date; summary: string; score: number }[] = []
     let score = 58 + Math.floor(rand() * 15)
-    for (let d = new Date(HISTORY_START); d < HISTORY_END; d = new Date(d.getTime() + 86400000)) {
-      if (!cls.days.includes(d.getUTCDay())) continue
+    for (let day = HISTORY_START; day < HISTORY_END; day += KST.DAY) {
+      if (!cls.days.includes(kstDow(day))) continue
       // A few students have been skipping (the owner's "students slipping" list).
       const slipping = i % 7 === 6
-      if (slipping && d.getTime() > HISTORY_START.getTime() + 5 * 86400000) continue
-      const date = new Date(d)
+      if (slipping && day > HISTORY_START + 5 * KST.DAY) continue
+      const date = new Date(kstAt(day, cls.time))
       const m = mistakes[lessons.length % mistakes.length]
       const topic = pick(interests)
       const phrase = pick(PHRASES)
       score = Math.min(96, score + Math.floor(rand() * 7) - 1)
       const minutes = 2 + Math.floor(rand() * 3)
       const summary = `Talked about ${topic}. Practised: ${m.text.toLowerCase()}. New phrase: "${phrase}"`
-      const lessonId = `${id}-${date.toISOString().slice(0, 10)}`
+      const lessonId = `${id}-${date.getTime()}`
       docs.push([
         `lessons/${lessonId}`,
         {
@@ -183,33 +187,38 @@ export function buildDemoData() {
         lastLessons: lessons.slice(-3).reverse(),
         nextGoal: i === 0 ? "Use 'for' with a length of time and 'since' with a starting point" : `Work on: ${mistakes[0].text.toLowerCase()}`,
         practiceMinutesTotal: lessons.length * 3,
-        updatedAt: last?.date ?? HISTORY_START,
+        updatedAt: last?.date ?? new Date(HISTORY_START),
       },
     ])
 
     // December tuition, test mode only. A few unpaid.
+    const month = kstMonthId(TODAY)
     docs.push([
-      `invoices/${id}-2026-12`,
-      { ...base, month: '2026-12', amount: 280000, currency: 'KRW', status: i % 5 === 3 ? 'unpaid' : 'paid', testMode: true, createdAt: new Date('2026-12-01T09:00:00+09:00') },
+      `invoices/${id}-${month}`,
+      { ...base, month, amount: 280000, currency: 'KRW', status: i % 5 === 3 ? 'unpaid' : 'paid', testMode: true, createdAt: new Date(kstAt(TODAY - 13 * KST.DAY, '09:00')) },
     ])
   })
 
   for (const c of CLASSES) {
     for (const day of c.days) {
-      docs.push([`schedule/${c.id}-${day}`, { academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: 'Ms. Kim (AI teacher)' }])
+      docs.push([`schedule/${c.id}-${day}`, { type: 'class', academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: 'Ms. Kim (AI teacher)' }])
     }
   }
 
+  // One trial already booked by the front desk, two days from today.
+  const trialAt = kstAt(TODAY + 2 * KST.DAY, '16:00')
   docs.push([
     'trialBookings/trial-001',
-    { academyId: a, parentUid: null, parentName: 'Made-up Visitor', childName: 'Sam', childAge: 9, slot: '2026-12-16T16:00:00+09:00', status: 'booked', bookedBy: 'front-desk', createdAt: new Date('2026-12-12T10:15:00+09:00') },
+    { academyId: a, parentUid: null, parentName: 'Made-up Visitor', childName: 'Sam', childAge: 9, slotAt: new Date(trialAt), slotLabel: kstLabel(trialAt), status: 'booked', bookedBy: 'front-desk', createdAt: new Date(TODAY - 2 * KST.DAY + 10 * KST.H) },
   ])
+  docs.push(['schedule/trial-001', { type: 'trial', academyId: a, at: new Date(trialAt), label: `Free trial: Sam (9)`, trialId: 'trial-001' }])
 
+  const ago = (days: number, hhmm: string) => kstAt(TODAY - days * KST.DAY, hhmm)
   const log = [
-    ['2026-12-11T18:20:00+09:00', 'teacher', 'Finished 9 lessons and updated student memory'],
-    ['2026-12-12T10:15:00+09:00', 'front-desk', 'Booked a trial class for Sam (age 9), Wed 16:00'],
-    ['2026-12-12T10:16:00+09:00', 'front-desk', 'Handed off to billing: trial-class welcome pack'],
-    ['2026-12-12T10:16:30+09:00', 'billing', 'Flagged 4 unpaid December invoices'],
+    [ago(3, '18:20'), 'teacher', 'Finished 9 lessons and updated student memory'],
+    [ago(2, '10:15'), 'front-desk', `Booked a free trial for Sam (age 9), ${kstLabel(trialAt)}`],
+    [ago(2, '10:16'), 'front-desk', 'Handed off to billing: trial welcome pack for Sam'],
+    [ago(2, '10:16') + 30_000, 'billing', 'Drafted a trial welcome pack (test mode) and flagged 4 unpaid invoices'],
   ] as const
   log.forEach(([at, who, what], k) => docs.push([`staffLog/log-${k + 1}`, { academyId: a, at: new Date(at), who, what }]))
 

@@ -1,0 +1,85 @@
+import { httpsCallable } from 'firebase/functions'
+import { useEffect, useRef, useState } from 'react'
+import { functions } from '../lib/firebase'
+import { useT } from '../lib/i18n'
+import { handoff, say } from './officeBus'
+
+interface Msg { from: 'parent' | 'desk'; text: string; done?: string }
+interface DeskResult {
+  reply: string
+  done: { type: string; summary: string } | null
+  handoff: { task: string; result: string } | null
+  ms: number
+}
+const frontDesk = httpsCallable<object, DeskResult>(functions, 'frontDesk')
+
+/** The parent chat window with the AI front desk (in place of SMS for the demo, SPEC section 8). */
+export function FrontDeskChat({ onClose }: { onClose: () => void }) {
+  const { t } = useT()
+  const [msgs, setMsgs] = useState<Msg[]>([{ from: 'desk', text: t('deskHello') }])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
+  // Block body on purpose: scrollIntoView returns a Promise in new Chrome, and an effect must not return one.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [msgs, busy])
+
+  const send = async (raw: string) => {
+    const q = raw.trim()
+    if (!q || busy) return
+    setText('')
+    const history = msgs.slice(1).map((m) => ({ from: m.from, text: m.text }))
+    setMsgs((m) => [...m, { from: 'parent', text: q }])
+    setBusy(true)
+    try {
+      const r = (await frontDesk({ text: q, history })).data
+      setMsgs((m) => [...m, { from: 'desk', text: r.reply, done: r.done?.summary }])
+      say('frontDesk', r.reply)
+      if (r.handoff) handoff(r.handoff.task, r.handoff.result)
+    } catch (e) {
+      console.error(e)
+      setMsgs((m) => [...m, { from: 'desk', text: t('deskError') }])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const samples = [t('deskSample1'), t('deskSample2'), t('deskSample3')]
+
+  return (
+    <div data-testid="desk-chat" className="pointer-events-auto absolute bottom-4 right-4 top-20 flex w-[min(420px,92vw)] flex-col rounded-2xl bg-white shadow-2xl">
+      <div className="flex items-center justify-between rounded-t-2xl bg-sky-600 px-4 py-3 text-white">
+        <div>
+          <div className="font-bold">Sunny · {t('aiFrontDesk')}</div>
+          <div className="text-xs opacity-90">{t('deskSubtitle')}</div>
+        </div>
+        <button onClick={onClose} className="rounded-lg bg-white/20 px-2 py-1 text-sm hover:bg-white/30">✕</button>
+      </div>
+      <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
+        {msgs.map((m, i) => (
+          <div key={i} className={m.from === 'parent' ? 'flex justify-end' : 'flex justify-start'}>
+            <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${m.from === 'parent' ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-800'}`}>
+              {m.text}
+              {m.done && <div data-testid="desk-done" className="mt-1 rounded-lg bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">✅ {m.done}</div>}
+            </div>
+          </div>
+        ))}
+        {busy && <div className="w-fit animate-pulse rounded-2xl bg-slate-100 px-3 py-2 text-slate-400">Sunny {t('isTyping')}</div>}
+        <div ref={end} />
+      </div>
+      <div className="flex flex-wrap gap-1 px-3">
+        {samples.map((s) => (
+          <button key={s} disabled={busy} onClick={() => void send(s)} className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-800 hover:bg-sky-100 disabled:opacity-50">
+            {s}
+          </button>
+        ))}
+      </div>
+      <form className="flex gap-2 p-3" onSubmit={(e) => (e.preventDefault(), void send(text))}>
+        <input data-testid="desk-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('deskPlaceholder')}
+          className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400" />
+        <button disabled={busy || !text.trim()} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t('send')}</button>
+      </form>
+    </div>
+  )
+}

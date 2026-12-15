@@ -1,0 +1,91 @@
+// "Write this week's parent reports" (SPEC section 8): one click writes every student's weekly report in English and Korean.
+// Reports are always labelled as written by the AI teacher.
+
+import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { HttpsError, onCall } from 'firebase-functions/v2/https'
+import { chat, FIREWORKS_API_KEY } from './fireworks.js'
+import { KST, kstWeekId, kstWeekStart } from './kst.js'
+import { logStaff } from './office.js'
+
+const CONCURRENCY = 20
+const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++
+        out[i] = await fn(items[i])
+      }
+    }),
+  )
+  return out
+}
+
+export const writeReports = onCall({ secrets: [FIREWORKS_API_KEY], timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
+  const t0 = Date.now()
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+  const role = req.auth.token.role as string
+  if (role !== 'owner' && role !== 'teacher-admin') throw new HttpsError('permission-denied', 'Only staff can write reports.')
+  const academyId = req.auth.token.academyId as string
+  const db = getFirestore()
+  const now = Date.now()
+  const week = kstWeekId(now)
+  const since = Timestamp.fromMillis(kstWeekStart(now) - 7 * KST.DAY) // this week and last week
+
+  const [students, memories, lessons] = await Promise.all([
+    db.collection('students').where('academyId', '==', academyId).get(),
+    db.collection('memory').where('academyId', '==', academyId).get(),
+    db.collection('lessons').where('academyId', '==', academyId).where('date', '>=', since).get(),
+  ])
+  const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))
+  const lessonsBy = new Map<string, FirebaseFirestore.DocumentData[]>()
+  for (const l of lessons.docs) {
+    const k = l.get('studentId') as string
+    lessonsBy.set(k, [...(lessonsBy.get(k) ?? []), l.data()])
+  }
+
+  let failed = 0
+  const results = await pool(students.docs, CONCURRENCY, async (s) => {
+    const st = s.data()
+    const m = memBy.get(s.id) ?? {}
+    const ls = (lessonsBy.get(s.id) ?? []).sort((a, b) => a.date.toMillis() - b.date.toMillis())
+    const minutes = ls.reduce((a, l) => a + (Number(l.minutes) || 0), 0)
+    const scores = ls.map((l) => l.score).filter((x) => typeof x === 'number')
+    const facts = `Child: ${st.firstName ?? st.name}, level ${st.level}.
+Lessons in the last two weeks: ${ls.length} (${minutes} minutes of speaking practice). Scores in order: ${scores.join(', ') || 'none'}.
+Lesson summaries: ${ls.slice(-4).map((l) => clip(l.summary, 200)).join(' | ') || 'none'}
+Recurring mistakes: ${(m.mistakes ?? []).slice(0, 3).join('; ')}
+Interests: ${(m.interests ?? []).join(', ')}
+Next goal: ${m.nextGoal ?? ''}`
+    try {
+      const r = await chat(
+        'REPORT_MODEL',
+        [
+          { role: 'system', content: "You are Ms. Kim, the AI teacher at Sunshine English Academy, writing a short weekly progress note to a child's parent. Warm, specific, honest, no jargon. 3 to 4 sentences: one thing that went well (with a concrete example), one thing to keep practising, and one tip for home. If the child had few or no lessons, gently say so and encourage them. Sign as \"Ms. Kim (AI teacher)\". Reply with JSON only." },
+          { role: 'user', content: `${facts}\n\nReturn {"en": "the note in English", "ko": "the same note in natural, polite Korean (존댓말), signed \\"김 선생님 (AI 선생님)\\""}` },
+        ],
+        { maxTokens: 700, temperature: 0.4, json: true },
+      )
+      const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
+      const en = clip(j.en, 1200)
+      const ko = clip(j.ko, 1200)
+      if (!en || !ko) throw new Error('empty report')
+      await db.doc(`reports/${s.id}_${week}`).set({
+        academyId, studentId: s.id, parentIds: st.parentIds ?? [], studentName: st.name, week,
+        en, ko, lessons: ls.length, minutes, writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true,
+        createdAt: Timestamp.now(), sentAt: null,
+      })
+      return true
+    } catch (e) {
+      failed++
+      console.error(`report failed for ${s.id}: ${(e as Error).message}`)
+      return false
+    }
+  })
+  const written = results.filter(Boolean).length
+  await logStaff(academyId, 'teacher', `Wrote ${written} parent reports for ${week} in English and Korean${failed ? ` (${failed} failed)` : ''}`)
+  return { written, failed, week, ms: Date.now() - t0 }
+})

@@ -1,0 +1,234 @@
+import { collection, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+import { useEffect, useMemo, useState } from 'react'
+import { KST, kstDayStart, kstDow, kstLabel, kstMonthId, kstWeekId, kstWeekStart } from '../../functions/src/kst'
+import { db, functions } from '../lib/firebase'
+import { useT } from '../lib/i18n'
+import { useSession } from '../lib/session'
+
+type Doc = DocumentData & { id: string }
+const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
+
+function useLive(q: ReturnType<typeof query> | null, deps: unknown[]): Doc[] {
+  const [docs, setDocs] = useState<Doc[]>([])
+  useEffect(() => {
+    if (!q) return
+    return onSnapshot(q, (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...(d.data() as DocumentData) }))), (e) => console.error(e))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return docs
+}
+
+const writeReportsFn = httpsCallable<object, { written: number; failed: number; ms: number }>(functions, 'writeReports', { timeout: 180000 })
+const billingRunFn = httpsCallable<object, { drafted: number; flagged: number; month: string; ms: number }>(functions, 'billingRun')
+
+/** The owner's board (SPEC section 8): everything the AI staff did, live. */
+export function OwnerBoard({ onClose }: { onClose: () => void }) {
+  const { t, lang } = useT()
+  const { profile } = useSession()
+  const a = profile?.academyId ?? ''
+  const now = Date.now()
+  const week = kstWeekId(now)
+  const twoWeeksAgo = Timestamp.fromMillis(kstDayStart(now) - 14 * KST.DAY)
+
+  const students = useLive(a ? query(collection(db, 'students'), where('academyId', '==', a)) : null, [a])
+  const schedule = useLive(a ? query(collection(db, 'schedule'), where('academyId', '==', a)) : null, [a])
+  const lessons = useLive(a ? query(collection(db, 'lessons'), where('academyId', '==', a), where('date', '>=', twoWeeksAgo)) : null, [a])
+  const trials = useLive(a ? query(collection(db, 'trialBookings'), where('academyId', '==', a), orderBy('createdAt', 'desc'), limit(8)) : null, [a])
+  const log = useLive(a ? query(collection(db, 'staffLog'), where('academyId', '==', a), orderBy('at', 'desc'), limit(14)) : null, [a])
+  const reports = useLive(a ? query(collection(db, 'reports'), where('academyId', '==', a), where('week', '==', week)) : null, [a, week])
+  const invoices = useLive(a ? query(collection(db, 'invoices'), where('academyId', '==', a), where('month', '==', kstMonthId(now))) : null, [a])
+
+  const [busy, setBusy] = useState<'reports' | 'billing' | null>(null)
+  const [result, setResult] = useState<string | null>(null)
+  const [openReport, setOpenReport] = useState<string | null>(null)
+
+  const names = useMemo(() => new Map(students.map((s) => [s.id, s.name as string])), [students])
+
+  // Today's classes (Korean time) plus one-off entries today
+  const today = kstDayStart(now)
+  const todayItems = useMemo(() => {
+    const dow = kstDow(now)
+    const classes = schedule.filter((s) => s.type === 'class' && s.day === dow).map((s) => ({ key: s.id, time: s.time as string, text: `${s.className} class · Ms. Kim (AI)`, kind: 'class' }))
+    const oneOffs = schedule
+      .filter((s) => s.type !== 'class' && ms(s.at) >= today && ms(s.at) < today + KST.DAY)
+      .map((s) => ({ key: s.id, time: kstLabel(ms(s.at)).split(', ')[1], text: s.label as string, kind: s.type as string }))
+    return [...classes, ...oneOffs].sort((x, y) => x.time.localeCompare(y.time))
+  }, [schedule, now, today])
+  const changes = schedule.filter((s) => s.type !== 'class' && ms(s.at) >= today).sort((x, y) => ms(x.at) - ms(y.at)).slice(0, 6)
+
+  // Practice minutes this week and students slipping
+  const weekStart = kstWeekStart(now)
+  const thisWeek = lessons.filter((l) => ms(l.date) >= weekStart)
+  const minutesWeek = thisWeek.reduce((s, l) => s + (Number(l.minutes) || 0), 0)
+  const lastWeekMinutes = lessons.filter((l) => ms(l.date) < weekStart && ms(l.date) >= weekStart - 7 * KST.DAY).reduce((s, l) => s + (Number(l.minutes) || 0), 0)
+  const slipping = useMemo(() => {
+    return students
+      .map((s) => {
+        const ls = lessons.filter((l) => l.studentId === s.id).sort((x, y) => ms(x.date) - ms(y.date))
+        const last = ls[ls.length - 1]
+        const daysSince = last ? Math.floor((now - ms(last.date)) / KST.DAY) : 99
+        const drop = ls.length >= 2 ? (ls[ls.length - 2].score ?? 0) - (last.score ?? 0) : 0
+        const reason = daysSince >= 6 ? (lang === 'ko' ? `${daysSince}일째 수업 없음` : `no lesson for ${daysSince} days`) : drop >= 5 ? (lang === 'ko' ? `점수 ${drop}점 하락` : `score down ${drop}`) : ''
+        return { id: s.id, name: s.name as string, reason, daysSince }
+      })
+      .filter((x) => x.reason)
+      .sort((x, y) => y.daysSince - x.daysSince)
+  }, [students, lessons, now, lang])
+
+  const unpaid = invoices.filter((i) => i.status === 'unpaid')
+  const recent = (v: unknown) => now - ms(v) < 30 * 60_000
+
+  const runReports = async () => {
+    setBusy('reports')
+    setResult(null)
+    const t0 = performance.now()
+    try {
+      const r = (await writeReportsFn()).data
+      setResult(`${t('reportsDone')}: ${r.written}/20 · ${((performance.now() - t0) / 1000).toFixed(1)}s`)
+    } catch (e) {
+      console.error(e)
+      setResult(t('somethingWrong'))
+    } finally {
+      setBusy(null)
+    }
+  }
+  const runBilling = async () => {
+    setBusy('billing')
+    setResult(null)
+    try {
+      const r = (await billingRunFn()).data
+      setResult(`Ben: ${r.drafted} ${t('invoicesDrafted')} (${r.month}, test) · ${r.flagged} ${t('flaggedUnpaid')}`)
+    } catch (e) {
+      console.error(e)
+      setResult(t('somethingWrong'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const shown = reports.find((r) => r.id === openReport)
+
+  return (
+    <div data-testid="owner-board" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 overflow-y-auto rounded-2xl bg-slate-50 p-4 text-slate-800 shadow-2xl">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <div className="text-xl font-extrabold">📋 {t('ownerBoard')}</div>
+          <div className="text-xs text-slate-500">Sunshine English Academy · {kstLabel(now).split(',')[0]} (KST) · {t('liveUpdates')}</div>
+        </div>
+        <button onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1 text-sm hover:bg-slate-300">✕</button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <Card title={`🗓️ ${t('todaysClasses')}`}>
+          {todayItems.length === 0 && <Empty>{t('noClassesToday')}</Empty>}
+          {todayItems.map((c) => (
+            <div key={c.key} className="flex gap-2 py-0.5 text-sm">
+              <span className="w-12 font-mono text-slate-500">{c.time}</span>
+              <span className={c.kind === 'trial' ? 'font-semibold text-emerald-700' : c.kind === 'class' ? '' : 'text-amber-700'}>{c.text}</span>
+            </div>
+          ))}
+          {changes.length > 0 && (
+            <div className="mt-2 border-t pt-2">
+              <div className="mb-1 text-xs font-semibold text-slate-500">{t('upcomingChanges')}</div>
+              {changes.map((c) => (
+                <div key={c.id} data-testid="schedule-change" className={`text-xs ${c.type === 'trial' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {kstLabel(ms(c.at))} · {c.label}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card title={`⏱️ ${t('practiceMinutes')}`}>
+          <div data-testid="practice-minutes" className="text-3xl font-extrabold">{minutesWeek}<span className="ml-1 text-base font-semibold text-slate-500">{t('minThisWeek')}</span></div>
+          <div className="text-xs text-slate-500">{t('lastWeek')}: {lastWeekMinutes} · {thisWeek.length} {t('lessonsThisWeek')}</div>
+          <div className="mt-2 max-h-28 overflow-y-auto text-xs">
+            {[...new Set(thisWeek.map((l) => l.studentId as string))].slice(0, 8).map((id) => (
+              <div key={id} className="flex justify-between"><span>{names.get(id)}</span><span>{thisWeek.filter((l) => l.studentId === id).reduce((s, l) => s + (l.minutes || 0), 0)} min</span></div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title={`⚠️ ${t('studentsSlipping')} (${slipping.length})`}>
+          {slipping.length === 0 && <Empty>{t('nobodySlipping')}</Empty>}
+          {slipping.slice(0, 6).map((s) => (
+            <div key={s.id} className="flex justify-between py-0.5 text-sm"><span>{s.name}</span><span className="text-xs text-red-600">{s.reason}</span></div>
+          ))}
+        </Card>
+
+        <Card title={`🎉 ${t('trialBookings')}`}>
+          {trials.length === 0 && <Empty>—</Empty>}
+          {trials.map((tr) => (
+            <div key={tr.id} data-testid="trial-row" className="py-0.5 text-sm">
+              {recent(tr.createdAt) && <span className="mr-1 rounded bg-emerald-500 px-1 text-[10px] font-bold text-white">NEW</span>}
+              <span className="font-semibold">{tr.childName}</span>{tr.childAge ? ` (${tr.childAge})` : ''} · <span className="text-slate-600">{tr.slotLabel}</span>
+              <div className="text-[11px] text-slate-400">{t('bookedBy')} Sunny (AI) · {tr.parentName}</div>
+            </div>
+          ))}
+        </Card>
+
+        <Card title={`🤖 ${t('staffLog')}`}>
+          <div data-testid="staff-log" className="max-h-48 space-y-1 overflow-y-auto text-xs">
+            {log.map((l) => (
+              <div key={l.id} className={recent(l.at) ? 'rounded bg-yellow-50' : ''}>
+                <span className="font-mono text-slate-400">{kstLabel(ms(l.at)).split(', ')[1]}</span>{' '}
+                <span className={`font-semibold ${l.who === 'billing' ? 'text-violet-700' : l.who === 'front-desk' ? 'text-sky-700' : 'text-indigo-700'}`}>
+                  {l.who === 'billing' ? 'Ben' : l.who === 'front-desk' ? 'Sunny' : l.who === 'teacher' ? 'Ms. Kim' : l.who}
+                </span>{' '}
+                {l.handoff ? '📄 ' : ''}{l.what}
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title={`💳 ${t('billing')}`}>
+          <div className="text-sm">{unpaid.length} {t('unpaidThisMonth')}{unpaid.some((u) => u.flagged) ? ` · ${t('flagged')}` : ''}</div>
+          <div className="mt-1 max-h-20 overflow-y-auto text-xs text-slate-600">{unpaid.map((u) => names.get(u.studentId)).join(', ')}</div>
+          <button disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+            {busy === 'billing' ? '…' : t('askBilling')}
+          </button>
+          <div className="mt-1 text-[11px] text-slate-400">{t('testModeNote')}</div>
+        </Card>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-indigo-200 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button data-testid="write-reports" disabled={busy !== null} onClick={runReports}
+            className="rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white shadow hover:bg-indigo-700 disabled:opacity-50">
+            ✍️ {busy === 'reports' ? t('writingReports') : t('writeReports')}
+          </button>
+          <span data-testid="reports-count" className="text-sm text-slate-600">{reports.length}/{students.length || 20} {t('reportsForWeek')} {week}</span>
+          {result && <span data-testid="board-result" className="text-sm font-semibold text-emerald-700">{result}</span>}
+        </div>
+        {reports.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {reports.sort((x, y) => String(x.studentName).localeCompare(String(y.studentName))).map((r) => (
+              <button key={r.id} onClick={() => setOpenReport(r.id === openReport ? null : r.id)}
+                className={`rounded-full px-2 py-0.5 text-xs ${r.id === openReport ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}>
+                {r.studentName}
+              </button>
+            ))}
+          </div>
+        )}
+        {shown && (
+          <div className="mt-2 grid gap-2 text-sm md:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-2"><div className="mb-1 text-xs font-bold text-slate-500">English</div>{shown.en}</div>
+            <div className="rounded-lg bg-slate-50 p-2"><div className="mb-1 text-xs font-bold text-slate-500">한국어</div>{shown.ko}</div>
+            <div className="text-[11px] text-slate-400 md:col-span-2">🤖 {t('writtenByAi')}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl bg-white p-3 shadow-sm">
+      <div className="mb-2 text-sm font-bold">{title}</div>
+      {children}
+    </div>
+  )
+}
+const Empty = ({ children }: { children: React.ReactNode }) => <div className="text-sm text-slate-400">{children}</div>

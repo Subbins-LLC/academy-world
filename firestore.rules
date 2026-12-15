@@ -58,8 +58,14 @@ service cloud.firestore {
       allow write: if staffCanWrite();
     }
 
+    // Class times are for everyone in the academy; a child's moved/cancelled/make-up entries only for their family and staff;
+    // trial entries only for staff and the parent who booked.
     match /schedule/{id} {
-      allow read: if inAcademy(resource.data.academyId);
+      allow read: if inAcademy(resource.data.academyId) && (
+        resource.data.type == 'class'
+        || isStaff(resource.data.academyId)
+        || (resource.data.type == 'trial' && resource.data.parentUid == request.auth.uid)
+        || (resource.data.type in ['moved', 'cancelled', 'makeup'] && canReadStudentRecord(resource.data)));
       allow write: if staffCanWrite();
     }
 

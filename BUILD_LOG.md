@@ -28,3 +28,12 @@ Times are Nampa time (MST).
 
 - 2026-12-14: finishLesson Cloud Function: saves the lesson, the memory model writes short notes (summary with a specific detail, improved, needs work, next goal, updated mistakes and interests) in JSON mode, and updates memory in one transaction with a staff-log line for the owner's board. Scorecard shows "Ms. Kim's notes" as they are saved.
 - 2026-12-14: Nexus wrote the done check as a browser script that uses a lesson topic absent from the seed (aquarium, shark, grandma), so a recall in lesson 2 can only come from lesson 1's memory.
+
+## Phase 4: Office and owner
+- Started: 2026-12-14 20:37 MST
+- Done check passed: 2026-12-14 20:52 MST (parent booked a trial in chat; it appeared on the owner's live board and schedule within ~3 s including test pauses; one click wrote 20/20 reports in English and Korean in 4.4 s)
+
+- 2026-12-14: Front desk Cloud Function (Sunny, AI): answers questions, books free trials, moves or cancels a child's class, only from real open slots the server lists; every action is validated server-side before writing. A trial booking hands billing a job: welcome pack + first-month invoice draft (test mode), all logged.
+- 2026-12-14: Billing clerk (Ben, AI): next month's invoice drafts for all 20 students, unpaid flags, EN/KO reminder drafts (nothing is sent). Parent reports: 20 students in parallel, English + Korean, labelled as written by the AI teacher.
+- 2026-12-14: Owner's board (live Firestore listeners), parent view, front-desk chat window, office characters with speech bubbles and a paper that flies from the front desk to billing on hand-off. Seed history now anchored to the day it runs, so "students slipping" stays meaningful during judging.
+- 2026-12-14: Nexus wrote a two-browser done check (owner watching while the parent chats) and raised report concurrency after measuring 7.9 s -> 4.4 s.

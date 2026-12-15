@@ -16,7 +16,9 @@
     "check:browser": "tsx scripts/browser-check.ts",
     "lesson": "tsx scripts/lesson-cli.ts",
     "check:lesson": "tsx scripts/lesson-browser-check.ts",
-    "check:memory": "tsx scripts/memory-browser-check.ts"
+    "check:memory": "tsx scripts/memory-browser-check.ts",
+    "office": "tsx scripts/office-cli.ts",
+    "check:office": "tsx scripts/office-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

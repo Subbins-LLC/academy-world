@@ -83,7 +83,6 @@ export const WALLS: Rect[] = [
 export const PROPS: { rect: Rect; height: number; color: string }[] = [
   { rect: { minX: -3, maxX: 3, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#2f5d50' }, // classroom board
   { rect: { minX: 14, maxX: 18, minZ: -2.5, maxZ: -1.5 }, height: 1, color: '#7a8fa6' }, // front desk counter
-  { rect: { minX: -16.5, maxX: -13.5, minZ: -2.5, maxZ: -1.5 }, height: 0.9, color: '#6b4c7a' }, // owner's desk
   { rect: { minX: -19.6, maxX: -19.3, minZ: -2, maxZ: 4 }, height: 2, color: '#333a44' }, // owner's board
 ]
 
@@ -120,12 +119,42 @@ export const FURNITURE: Furniture[] = [
   { model: 'pottedPlant', rect: at(5.3, -6.8, 0.5, 0.5), scale: F, solid: true },
   { model: 'rugRectangle', rect: at(0, -10.3, 1.57 * F * 2.2, 0.92 * F * 2.2), scale: F * 2.2 },
   { model: 'trashcan', rect: at(-5.4, -7.0, 0.45, 0.45), scale: F, solid: true },
+
+  // Front office: billing desk with a computer, plants, a coat rack
+  { model: 'desk', rect: at(18.6, 3.4, 0.56 * F, 0.73 * F), rotY: -Math.PI / 2, scale: F, solid: true },
+  { model: 'computerScreen', rect: at(18.75, 3.4, 0.1 * F, 0.39 * F), rotY: -Math.PI / 2, scale: F, y: 0.38 * F },
+  { model: 'pottedPlant', rect: at(19.3, -3.3, 0.5, 0.5), scale: F, solid: true },
+  { model: 'pottedPlant', rect: at(10.9, 5.3, 0.5, 0.5), scale: F, solid: true },
+  { model: 'coatRackStanding', rect: at(10.9, -3.2, 0.5, 0.5), scale: F, solid: true },
+  { model: 'loungeSofa', rect: at(13.2, 5.3, 0.98 * F, 0.41 * F), rotY: Math.PI, scale: F, solid: true },
+
+  // Owner's room: corner desk, sofa, bookcase, plant
+  { model: 'deskCorner', rect: at(-14.6, -2.6, 0.97 * F, 1.15 * F), rotY: 0, scale: F, solid: true },
+  { model: 'computerScreen', rect: at(-14.4, -3.1, 0.39 * F, 0.1 * F), rotY: 0, scale: F, y: 0.38 * F },
+  { model: 'loungeSofa', rect: at(-14.5, 5.2, 0.98 * F, 0.41 * F), rotY: Math.PI, scale: F, solid: true },
+  { model: 'bookcaseClosedWide', rect: at(-11.6, -3.4, 0.8 * F, 0.25 * F), rotY: 0, scale: F, solid: true },
+  { model: 'pottedPlant', rect: at(-19.2, 5.3, 0.5, 0.5), scale: F, solid: true },
+  { model: 'lampSquareFloor', rect: at(-10.9, 5.3, 0.3, 0.3), scale: F, solid: true },
 ]
+
+// AI office staff: where they stand and which way they face.
+export const STAFF = {
+  frontDesk: { pos: [16, -3.2] as Vec2, rotY: 0 },
+  billing: { pos: [19.3, 3.4] as Vec2, rotY: -Math.PI / 2 },
+}
+const staffSpot = ([x, z]: Vec2): Rect => ({ minX: x - 0.4, maxX: x + 0.4, minZ: z - 0.4, maxZ: z + 0.4 })
 
 // Where Ms. Kim stands (behind her desk): solid, but not drawn as a block.
 export const TEACHER_SPOT: Rect = { minX: -0.45, maxX: 0.45, minZ: -16.5, maxZ: -15.7 }
 
-export const COLLIDERS: Rect[] = [...WALLS, ...PROPS.map((p) => p.rect), ...FURNITURE.filter((f) => f.solid).map((f) => f.rect), TEACHER_SPOT]
+export const COLLIDERS: Rect[] = [
+  ...WALLS,
+  ...PROPS.map((p) => p.rect),
+  ...FURNITURE.filter((f) => f.solid).map((f) => f.rect),
+  TEACHER_SPOT,
+  staffSpot(STAFF.frontDesk.pos),
+  staffSpot(STAFF.billing.pos),
+]
 
 const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ
 

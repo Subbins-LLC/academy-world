@@ -39,10 +39,10 @@ export function LabelProjector() {
   return null
 }
 
-/** Outside the Canvas: the label elements. */
+/** Outside the Canvas: the label elements. `isolate` keeps their z-index inside this layer, so panels and the HUD stay on top. */
 export function LabelLayer({ labels }: { labels: LabelSpec[] }) {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div className="pointer-events-none absolute inset-0 isolate overflow-hidden">
       {labels.map((l) => {
         positions.set(l.id, { v: new THREE.Vector3(...l.at), max: l.maxDistance ?? 60 })
         return (

@@ -39,7 +39,12 @@ beforeAll(async () => {
     }
     await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
     await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
-    await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a' })
+    await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a', type: 'class' })
+    await setDoc(doc(db, 'schedule', 'moved-s03'), { academyId: A, type: 'moved', studentId: 's03', parentIds: ['parent2'] })
+    await setDoc(doc(db, 'schedule', 'moved-s01'), { academyId: A, type: 'moved', studentId: 's01', parentIds: ['parent1'] })
+    await setDoc(doc(db, 'schedule', 'trial-x'), { academyId: A, type: 'trial', parentUid: 'parent2' })
+    await setDoc(doc(db, 'reports', 's03_2026-W51'), { academyId: A, studentId: 's03', parentIds: ['parent2'], en: 'x', ko: 'x' })
+    await setDoc(doc(db, 'reports', 's01_2026-W51'), { academyId: A, studentId: 's01', parentIds: ['parent1'], en: 'x', ko: 'x' })
   })
 })
 
@@ -81,6 +86,23 @@ describe('parents see only their own children', () => {
   })
   it("parent can't read the staff log", async () => {
     await assertFails(getDoc(doc(as('parent1'), 'staffLog/l1')))
+  })
+})
+
+describe('schedule changes, trials and reports stay within the family', () => {
+  it("parent sees their own child's moved class and report, not another family's", async () => {
+    const db = as('parent1')
+    await assertSucceeds(getDoc(doc(db, 'schedule/c1')))
+    await assertSucceeds(getDoc(doc(db, 'schedule/moved-s01')))
+    await assertFails(getDoc(doc(db, 'schedule/moved-s03')))
+    await assertFails(getDoc(doc(db, 'schedule/trial-x')))
+    await assertSucceeds(getDoc(doc(db, 'reports/s01_2026-W51')))
+    await assertFails(getDoc(doc(db, 'reports/s03_2026-W51')))
+  })
+  it('the parent who booked a trial can see it; staff see everything', async () => {
+    await assertSucceeds(getDoc(doc(as('parent2'), 'schedule/trial-x')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'schedule/trial-x')))
+    await assertSucceeds(getDoc(doc(as('owner'), 'reports/s03_2026-W51')))
   })
 })
 
