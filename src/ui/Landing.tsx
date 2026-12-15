@@ -13,7 +13,8 @@ export function Landing() {
   const { enterAsDemo } = useSession()
   const [busy, setBusy] = useState<DemoRole | null>(null)
   const [error, setError] = useState(false)
-  const [form, setForm] = useState<'signup' | 'signin' | null>(null)
+  // /?start=1 (from the pricing page) opens the free-pilot sign-up straight away.
+  const [form, setForm] = useState<'signup' | 'signin' | null>(() => (new URLSearchParams(location.search).has('start') ? 'signup' : null))
 
   const enter = async (r: DemoRole) => {
     setBusy(r)

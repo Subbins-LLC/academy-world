@@ -7,6 +7,11 @@ cd "$(dirname "$0")/.." || exit 1
 OUT=${1:-screenshots/all}
 mkdir -p "$OUT/logs"
 FAILED=""
+# After many hours of runs the Firestore emulator (Java) can bog down and starve the browser checks: warn first.
+JAVA_CPU=$(ps -Ao pcpu,comm | awk '/java/ {s+=$1} END {print int(s)}')
+if [ "${JAVA_CPU:-0}" -gt 150 ]; then
+  echo "Warning: the Firestore emulator is using ${JAVA_CPU}% CPU. Restart it (npm run emulators) for reliable timings."
+fi
 T0=$(date +%s)
 
 run() {

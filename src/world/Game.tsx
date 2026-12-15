@@ -41,6 +41,8 @@ import { useMuted, setMuted } from '../sound/sound'
 
 type Spot = PlaceId | null
 type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | 'group' | null
+// Panels that cover the whole campus (the front desk chat and group class sit beside it, so the scene keeps moving).
+const COVERING: Panel[] = ['owner', 'parent', 'units', 'teacherRoom', 'setup']
 
 /** Inside the Canvas: reports which place the player is standing at, and another class's teacher they're next to. */
 function Proximity({ onChange, onOther }: { onChange: (s: Spot) => void; onOther: (t: TeacherId | null) => void }) {
@@ -229,7 +231,8 @@ export function Game() {
 
   return (
     <div className="relative h-full w-full">
-      <Canvas shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.05 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
+      {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
+      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.05 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
         <SceneStats />
         <Sky />
         <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.15]} />
