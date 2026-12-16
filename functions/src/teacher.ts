@@ -3,7 +3,7 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
-import { synthesize, VOICE_SECRETS } from './voice.js'
+import { canStreamVoice, synthesize, synthesizeStream, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
@@ -323,9 +323,20 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const said: string[] = []
   let fix: { better: string; why: string } | null = null
   let hints: string[] = []
-  // Events go out in order through this chain. A spoken sentence starts its voice synthesis the moment it is parsed,
-  // while the model keeps writing; it is sent (text + audio) as soon as its audio is ready and everything before it is out.
-  let chain: Promise<void> = Promise.resolve()
+  // Events go out in order through emit(). Each spoken sentence is announced at once (its text shows on the board),
+  // then its audio is generated in parallel with the sentences after it: chunks carry the sentence's id, and the
+  // browser plays them one sentence after another. Board events (fix, ok, hints) go out as soon as they are parsed.
+  let outChain: Promise<void> = Promise.resolve()
+  const emit = (ev: object): Promise<void> => {
+    outChain = outChain
+      .then(async () => {
+        await res?.sendChunk(ev)
+      })
+      .catch(() => undefined)
+    return outChain
+  }
+  const audioTasks: Promise<void>[] = []
+  let sayId = 0
   const send = async (ev: TeacherEvent) => {
     if (ev.type === 'say') {
       if (!firstTextMs) firstTextMs = Date.now() - t0
@@ -333,21 +344,62 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
+    if (ev.type !== 'say' || !data.voice) {
+      if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
+      await emit(ev)
+      return
+    }
     // Each teacher keeps their own voice (Phase 16); the default teacher may use the academy's chosen voice.
     const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
-    const audio = ev.type === 'say' && data.voice ? synthesize(ev.text, voice, PROFILES[ctx.level].rate * ctx.teacher.rate) : null
-    chain = chain.then(async () => {
-      const out = ev.type === 'say' && audio ? { ...ev, audio: (await audio)?.toString('base64') ?? null } : ev
-      if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
-      await res?.sendChunk(out)
-    })
+    const rate = PROFILES[ctx.level].rate * ctx.teacher.rate
+    const voiceStyle = ctx.teacher.voiceStyle
+    if (!canStreamVoice()) {
+      // Non-streaming voice (Chirp 3 HD / Polly): one complete clip per sentence.
+      const audio = synthesize(ev.text, voice, rate, voiceStyle)
+      audioTasks.push(
+        (async () => {
+          const clip = (await audio)?.toString('base64') ?? null
+          if (!firstMs) firstMs = Date.now() - t0
+          await emit({ ...ev, audio: clip })
+        })(),
+      )
+      return
+    }
+    // Streaming voice (Gemini TTS): announce the sentence, then stream its audio chunks.
+    const id = ++sayId
+    await emit({ type: 'say', id, text: ev.text, stream: true })
+    audioTasks.push(
+      (async () => {
+        let streaming = false
+        try {
+          for await (const chunk of synthesizeStream(ev.text, voice, rate, voiceStyle)) {
+            if (!streaming) {
+              streaming = true
+              if (!firstMs) firstMs = Date.now() - t0
+            }
+            await emit({ type: 'sayChunk', id, audio: chunk })
+          }
+        } catch (e) {
+          console.error(`TTS stream failed: ${(e as Error).message}`)
+        }
+        if (streaming) {
+          await emit({ type: 'sayEnd', id })
+          return
+        }
+        // The stream failed before any audio: try a complete clip (Chirp 3 HD fallback), else the browser voice.
+        const clip = (await synthesize(ev.text, voice, rate, voiceStyle))?.toString('base64') ?? null
+        await emit({ type: 'sayClip', id, audio: clip })
+        await emit({ type: 'sayEnd', id })
+      })(),
+    )
   }
 
   const verdict = safety?.verdict ?? 'ok'
   if (verdict !== 'ok') {
     // No "ok"/score for a filtered message; the browser marks the turn as flagged.
     await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : verdict === 'violence' ? VIOLENCE_REPLY : SAFE_REDIRECT })
-    await chain
+    await Promise.all(audioTasks)
+    await outChain
     return { fix: null, say: said.join(' '), turn, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
   }
 
@@ -388,7 +440,8 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   }
   if (!stopped) for (const ev of parser.end()) (ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? await blocked(ev.text) : await send(ev))
 
-  await chain
+  await Promise.all(audioTasks)
+  await outChain
   const u = usage as { prompt_tokens: number; completion_tokens: number } | null
   void meter(who.academyId, {
     kind: 'lesson', provider: answeredBy,

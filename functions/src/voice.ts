@@ -1,8 +1,10 @@
-// Ms. Kim's voice. Server-side only.
-//   TTS_PROVIDER=google (default): Google Cloud Text-to-Speech, Chirp 3 HD voices (natural, ~0.35 s per sentence).
+// The AI teachers' voice. Server-side only.
+//   TTS_PROVIDER=gemini (default): Google Gemini TTS on Vertex AI (gemini-2.5-flash-tts), chosen by Chris 2026-12-15
+//     for its natural, expressive English. Audio is streamed to the browser as raw PCM (first sound ~0.7 s).
 //     Uses the function's own service account; no key needed. Locally (emulator) it falls back to the operator's gcloud login.
+//     If Vertex AI is unreachable it falls back to Google Cloud Text-to-Speech (Chirp 3 HD), then the browser voice.
+//   TTS_PROVIDER=google: Google Cloud Text-to-Speech, Chirp 3 HD voices (~0.35 s per sentence, MP3).
 //   TTS_PROVIDER=polly: Amazon Polly (AWS keys in Secret Manager: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).
-// Chosen 2026-12-14 after comparing samples (voice-samples/index.html): Chirp 3 HD "Sulafat" (warm).
 import { exec, execSync } from 'node:child_process'
 import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly'
 import { GoogleAuth } from 'google-auth-library'
@@ -13,10 +15,28 @@ export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
 export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 
-const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'google') as 'google' | 'polly'
-export const voiceName = () => process.env.TTS_VOICE?.trim() || (provider() === 'google' ? 'en-US-Chirp3-HD-Sulafat' : 'Ruth')
+type Provider = 'gemini' | 'google' | 'polly'
+const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'gemini') as Provider
+export const voiceName = () => process.env.TTS_VOICE?.trim() || 'en-US-Chirp3-HD-Sulafat'
 
-// ---------- Google Cloud Text-to-Speech ----------
+/** The stored voice names keep their Chirp 3 HD form ("en-US-Chirp3-HD-Sulafat"); Gemini uses the same voice names. */
+export const geminiVoice = (voice?: string | null) => {
+  const raw = (voice || voiceName()).trim()
+  const short = raw.replace(/^en-[A-Z]{2}-Chirp3-HD-/i, '').replace(/^.*-HD-/, '')
+  return /^[A-Za-z]+$/.test(short) ? short : 'Sulafat'
+}
+const geminiModel = () => process.env.TTS_MODEL?.trim() || 'gemini-2.5-flash-tts'
+const geminiLocation = () => process.env.TTS_LOCATION?.trim() || 'us-central1'
+
+/** Style and pace instructions for Gemini TTS (it takes natural-language direction instead of a speaking-rate number). */
+export function geminiPrompt(text: string, rate?: number, voiceStyle?: string): string {
+  const style = voiceStyle?.trim() || 'Speak warmly, like a kind, encouraging English teacher talking to a student.'
+  const r = rate ?? (Number(process.env.TTS_RATE) || 1.0)
+  const pace = r <= 0.92 ? ' Speak slowly and clearly, with gentle pauses.' : r >= 1.08 ? ' Speak at a slightly brisker, lively pace.' : ' Speak clearly at a natural teaching pace.'
+  return `${style}${pace} ${text}`
+}
+
+// ---------- Google auth (shared by Vertex AI and Cloud Text-to-Speech) ----------
 const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] })
 let tokenCache: { token: string; until: number } | null = null
 async function googleToken(fresh = false): Promise<string> {
@@ -39,17 +59,142 @@ async function googleToken(fresh = false): Promise<string> {
   return token
 }
 let refreshing = false
+const realProject = () => {
+  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'academy-world-subbins'
+  return project.startsWith('demo-') ? 'academy-world-subbins' : project
+}
 
+// ---------- Google Gemini TTS (Vertex AI) ----------
+function geminiUrl(stream: boolean): string {
+  const loc = geminiLocation()
+  return `https://${loc}-aiplatform.googleapis.com/v1/projects/${realProject()}/locations/${loc}/publishers/google/models/${geminiModel()}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`
+}
+
+function geminiBody(prompt: string, voice?: string | null) {
+  return JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: prompt.slice(0, 1800) }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { languageCode: 'en-US', voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice(voice) } } },
+    },
+  })
+}
+
+async function geminiFetch(stream: boolean, prompt: string, voice?: string | null, retry = true): Promise<Response> {
+  const token = await googleToken(!retry)
+  const r = await fetch(geminiUrl(stream), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      // Needed when calling with a user login (emulator); harmless with the service account.
+      'x-goog-user-project': realProject(),
+    },
+    body: geminiBody(prompt, voice),
+  })
+  if (r.status === 401 && retry) return geminiFetch(stream, prompt, voice, false) // expired token: fetch a fresh one once
+  if (!r.ok) {
+    const msg = (await r.text()).replace(/\s+/g, ' ').slice(0, 160)
+    throw new Error(`Gemini TTS ${r.status}: ${msg}`)
+  }
+  return r
+}
+
+/** All the PCM (24 kHz, 16-bit mono) for one sentence, from a non-streaming Gemini call. */
+async function geminiSynthesize(text: string, voice?: string | null, rate?: number, voiceStyle?: string): Promise<Buffer> {
+  const r = await geminiFetch(false, geminiPrompt(text, rate, voiceStyle), voice)
+  const j = (await r.json()) as { candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[] }
+  const parts = j.candidates?.[0]?.content?.parts ?? []
+  const pcm = parts.map((p) => Buffer.from(p.inlineData?.data ?? '', 'base64'))
+  const out = Buffer.concat(pcm)
+  if (!out.length) throw new Error('Gemini TTS returned no audio')
+  return out
+}
+
+/** One sentence of speech as base64 PCM chunks (24 kHz, 16-bit mono), as they are generated. */
+export async function* geminiStream(text: string, voice?: string | null, rate?: number, voiceStyle?: string): AsyncGenerator<string> {
+  const r = await geminiFetch(true, geminiPrompt(text, rate, voiceStyle), voice)
+  if (!r.body) throw new Error('Gemini TTS returned no stream')
+  const reader = r.body.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  let got = 0
+  const parse = (line: string): Buffer | null => {
+    const l = line.trim()
+    if (!l.startsWith('data:')) return null
+    const js = l.slice(5).trim()
+    if (!js || js === '[DONE]') return null
+    try {
+      const d = JSON.parse(js) as { candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[] }
+      const parts = (d.candidates?.[0]?.content?.parts ?? []).map((p) => p.inlineData?.data).filter(Boolean) as string[]
+      return parts.length ? Buffer.concat(parts.map((x) => Buffer.from(x, 'base64'))) : null
+    } catch {
+      return null
+    }
+  }
+  // The first chunk goes out at once (so speech starts early); after that, chunks are batched to ~0.25 s of audio.
+  let batch: Buffer[] = []
+  let bytes = 0
+  const take = (pcm: Buffer | null): string | null => {
+    if (!pcm?.length) return null
+    if (!got) {
+      got++
+      return pcm.toString('base64')
+    }
+    batch.push(pcm)
+    bytes += pcm.length
+    if (bytes < 12000) return null
+    const out = Buffer.concat(batch)
+    batch = []
+    bytes = 0
+    return out.toString('base64')
+  }
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    let nl: number
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const chunk = take(parse(buf.slice(0, nl)))
+      buf = buf.slice(nl + 1)
+      if (chunk) yield chunk
+    }
+  }
+  const last = take(parse(buf))
+  if (last) yield last
+  if (batch.length) yield Buffer.concat(batch).toString('base64')
+  if (!got) throw new Error('Gemini TTS returned no audio')
+}
+
+/** Wraps raw PCM (24 kHz, 16-bit mono) in a WAV header so the browser can decode it like an MP3. */
+export function wav(pcm: Buffer, rate = 24000): Buffer {
+  const h = Buffer.alloc(44)
+  h.write('RIFF', 0)
+  h.writeUInt32LE(36 + pcm.length, 4)
+  h.write('WAVE', 8)
+  h.write('fmt ', 12)
+  h.writeUInt32LE(16, 16)
+  h.writeUInt16LE(1, 20) // PCM
+  h.writeUInt16LE(1, 22) // mono
+  h.writeUInt32LE(rate, 24)
+  h.writeUInt32LE(rate * 2, 28)
+  h.writeUInt16LE(2, 32)
+  h.writeUInt16LE(16, 34)
+  h.write('data', 36)
+  h.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([h, pcm])
+}
+
+// ---------- Google Cloud Text-to-Speech (Chirp 3 HD; fallback) ----------
 async function googleSynthesize(text: string, voice?: string | null, rate?: number, retry = true): Promise<Buffer> {
   const token = await googleToken(!retry)
-  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'academy-world-subbins'
   const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       // Needed when calling with a user login (emulator); harmless with the service account.
-      'x-goog-user-project': project.startsWith('demo-') ? 'academy-world-subbins' : project,
+      'x-goog-user-project': realProject(),
     },
     body: JSON.stringify({
       input: { text: text.slice(0, 1500) },
@@ -84,13 +229,32 @@ async function pollySynthesize(text: string): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
-/** One sentence to MP3. Returns null if the voice service fails, so the lesson falls back to the browser voice. */
-export async function synthesize(text: string, voice?: string | null, rate?: number): Promise<Buffer | null> {
+/** True when sentences can be streamed to the browser as they are generated. */
+export const canStreamVoice = () => provider() === 'gemini'
+
+/** One sentence of speech as base64 PCM chunks, for the streaming lesson path. */
+export async function* synthesizeStream(text: string, voice?: string | null, rate?: number, voiceStyle?: string): AsyncGenerator<string> {
   text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
+  yield* geminiStream(text, voice, rate, voiceStyle)
+}
+
+/** One sentence to an audio file (MP3, or WAV from Gemini). Returns null if every voice service fails, so the lesson falls back to the browser voice. */
+export async function synthesize(text: string, voice?: string | null, rate?: number, voiceStyle?: string): Promise<Buffer | null> {
+  text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
+  const p = provider()
   try {
-    return provider() === 'google' ? await googleSynthesize(text, voice, rate) : await pollySynthesize(text)
+    if (p === 'gemini') return wav(await geminiSynthesize(text, voice, rate, voiceStyle))
+    if (p === 'google') return await googleSynthesize(text, voice, rate)
+    return await pollySynthesize(text)
   } catch (e) {
-    console.error(`TTS (${provider()}) failed: ${(e as Error).message}`)
+    console.error(`TTS (${p}) failed: ${(e as Error).message}`)
+    if (p === 'gemini') {
+      try {
+        return await googleSynthesize(text, voice, rate) // Chirp 3 HD keeps the lesson speaking if Vertex AI is down or not yet permitted
+      } catch (e2) {
+        console.error(`TTS (google fallback) failed: ${(e2 as Error).message}`)
+      }
+    }
     return null
   }
 }

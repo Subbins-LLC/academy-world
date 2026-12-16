@@ -47,8 +47,8 @@ rendered, caught and reverted). Each phase ends with an automated done check tha
   extra speaking practice and parent communication.
 - **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
 - **Unit economics (measured from the usage meter, Dec 15):** one teacher turn is about 1,080 tokens in, 80 out and
-  134 characters of voice. That is about $0.0002 of model and $0.004 of voice (Chirp 3 HD), so voice is ~95% of the
-  AI cost. A 3-minute lesson costs about **$0.035**, a 5-minute daily mission about $0.017, and a student doing three
+  134 characters of voice. That is about $0.0002 of model and $0.004 of voice (metered at the Chirp 3 HD rate;
+  Gemini TTS is in the same range per minute), so voice is ~95% of the AI cost. A 3-minute lesson costs about **$0.035**, a 5-minute daily mission about $0.017, and a student doing three
   lessons a week plus daily missions about **$0.80 a month**: under 5% of the $20 price.
 - **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($2 per
   student, $20 minimum, or the owner's own number) and the owner's board shows this month's minutes and cost.
@@ -91,7 +91,8 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
   - Teachers (live lessons, streamed): DeepSeek V4.1 Flash on **Fireworks** (`accounts/fireworks/models/deepseek-v4p1-flash-1214`),
     chosen after measuring first spoken word at 0.87 to 1.45 s.
   - Front desk, billing, memory notes, reports, textbook photos: DeepSeek V4.1 Flash on OpenScale.
-  - Voices: Google Cloud Text-to-Speech, Chirp 3 HD (one fixed voice per teacher), streamed sentence by sentence.
+  - Voices: Google Gemini TTS (`gemini-2.5-flash-tts` on Vertex AI; one fixed voice and speaking style per teacher),
+    streamed to the browser as raw PCM while the model writes. Falls back to Chirp 3 HD, then the browser voice.
 - **3D assets:** Quaternius and Kenney CC0 packs plus custom Blender scripts (`tools/blender/`); see [CREDITS.md](CREDITS.md).
 
 Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator

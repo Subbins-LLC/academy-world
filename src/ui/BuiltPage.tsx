@@ -106,7 +106,7 @@ export function BuiltPage() {
           </div>
           <div className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
             <div className="font-bold">Platform</div>
-            <p className="mt-1 text-slate-300">Firebase Auth, Firestore with per-academy security rules, Cloud Functions (keys in Secret Manager), Hosting. Google Chirp 3 HD voices.</p>
+            <p className="mt-1 text-slate-300">Firebase Auth, Firestore with per-academy security rules, Cloud Functions (keys in Secret Manager), Hosting. Google Gemini TTS voices, streamed.</p>
           </div>
         </div>
 

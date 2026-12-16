@@ -86,7 +86,14 @@ export function useLesson<T>(select: (s: LessonState) => T): T {
   )
 }
 
-type StreamEvent = { type: 'fix'; better: string; why: string } | { type: 'ok' } | { type: 'say'; text: string; audio?: string | null } | { type: 'hints'; items: string[] }
+type StreamEvent =
+  | { type: 'fix'; better: string; why: string }
+  | { type: 'ok' }
+  | { type: 'say'; id?: number; text: string; audio?: string | null; stream?: boolean }
+  | { type: 'sayChunk'; id: number; audio: string }
+  | { type: 'sayClip'; id: number; audio: string | null }
+  | { type: 'sayEnd'; id: number }
+  | { type: 'hints'; items: string[] }
 interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
@@ -169,7 +176,14 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
       if (ev.type === 'say') {
         if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
         appendTeacher(ev.text)
-        t.speak({ text: ev.text, audio: ev.audio })
+        if (ev.stream) t.streamStart(ev.id ?? 0, ev.text)
+        else t.speak({ text: ev.text, audio: ev.audio })
+      } else if (ev.type === 'sayChunk') {
+        t.streamChunk(ev.id, ev.audio)
+      } else if (ev.type === 'sayClip') {
+        t.streamClip(ev.id, ev.audio)
+      } else if (ev.type === 'sayEnd') {
+        t.streamEnd(ev.id)
       } else if (ev.type === 'fix' && isStudentTurn) {
         const said = state.turns[idx - 1]?.text ?? ''
         markStudent({ fix: { better: ev.better, why: ev.why } })

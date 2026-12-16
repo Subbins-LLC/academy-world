@@ -3,8 +3,13 @@ import { playGesture, teacherBody, type Gesture, type Mood } from './body'
 import { Speaker } from './voice'
 
 export interface Teacher {
-  /** Queue a sentence: with `audio` (base64 MP3 from the speech model) it plays that, otherwise the browser voice. */
+  /** Queue a sentence: with `audio` (base64 audio from the speech model) it plays that, otherwise the browser voice. */
   speak(input: string | { text: string; audio?: string | null }): void
+  /** Queue a streamed sentence: start with the text, then audio chunks (base64 PCM), then end. Each has an id. */
+  streamStart(id: number, text: string): void
+  streamChunk(id: number, b64: string): void
+  streamClip(id: number, audio: string | null): void
+  streamEnd(id: number): void
   setMood(mood: Mood): void
   gesture(name: Gesture): void
   /** Turn to face a point on the floor (x, z), or null for the room. */
@@ -22,6 +27,10 @@ export function createBrowserTeacher(): Teacher {
       if (typeof input === 'string') speaker.speak(input)
       else speaker.speak(input.text, input.audio)
     },
+    streamStart: (id, text) => speaker.streamStart(id, text),
+    streamChunk: (id, b64) => speaker.streamChunk(id, b64),
+    streamClip: (id, audio) => speaker.streamClip(id, audio),
+    streamEnd: (id) => speaker.streamEnd(id),
     setMood: (m) => void (teacherBody.mood = m),
     gesture: (g) => playGesture(g),
     lookAt: (p) => void (teacherBody.lookAt = p),
