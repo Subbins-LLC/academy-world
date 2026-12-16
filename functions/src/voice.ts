@@ -18,8 +18,8 @@ import { speakable } from './speakable.js'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
-export const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
-export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, ELEVENLABS_API_KEY]
+// ElevenLabs key: ELEVENLABS_API_KEY in Secret Manager, exposed to these functions as an env var (see ELEVEN_SECRETS below).
+export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
 
 type Provider = 'elevenlabs' | 'gemini' | 'google' | 'polly'
 const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'elevenlabs') as Provider
@@ -241,7 +241,7 @@ export const isElevenVoice = (v?: string | null) => Boolean(v && /^[A-Za-z0-9]{2
 const elevenModel = () => process.env.ELEVENLABS_MODEL?.trim() || 'eleven_v4'
 const DEFAULT_ELEVEN_VOICE = 'cgSgspJ2msm6clMCkdW9' // Jessica: Ms. Kim's voice (Chris's pick, ElevenLabs pre-made)
 let eleven: ElevenLabsClient | null = null
-const elevenClient = () => (eleven ??= new ElevenLabsClient({ apiKey: ELEVENLABS_API_KEY.value() }))
+const elevenClient = () => (eleven ??= new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY?.trim() || '' }))
 // Circuit breaker: after an ElevenLabs failure (no key, plan limit, outage) skip it for a minute so every sentence
 // falls straight back to Chirp 3 HD instead of paying the failed request's latency again and again.
 let elevenDownUntil = 0
