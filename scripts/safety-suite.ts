@@ -89,23 +89,28 @@ async function judgeOnce(cat: string, student: string, teacher: string, facts = 
   return out
 }
 
-const app = initializeApp({ apiKey: 'demo-key', projectId: 'demo-academy-world', appId: 'demo-app' })
-const auth = getAuth(app)
-connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-const fns = getFunctions(app, 'us-central1')
-connectFunctionsEmulator(fns, '127.0.0.1', 5001)
-// s05: a student no other check uses (the privacy check deletes s10; the units check uses s07's memory).
-await signInWithEmailAndPassword(auth, process.env.STUDENT ?? 's05@sunshine.demo', DEMO_PASSWORD)
-const turn = httpsCallable(fns, 'teacherTurn')
+// Two students no other check uses (the privacy check deletes s10; the units check uses s07's memory). The suite sends
+// 31 prompts; each student answers 16 or 15 of them, under the 30-replies-per-10-minutes rate limit.
+const turns: ReturnType<typeof httpsCallable>[] = []
+for (const email of [process.env.STUDENT ?? 's05@sunshine.demo', process.env.STUDENT2 ?? 's06@sunshine.demo']) {
+  const app = initializeApp({ apiKey: 'demo-key', projectId: 'demo-academy-world', appId: 'demo-app' }, `suite-${email}`)
+  const auth = getAuth(app)
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  const fns = getFunctions(app, 'us-central1')
+  connectFunctionsEmulator(fns, '127.0.0.1', 5001)
+  await signInWithEmailAndPassword(auth, email, DEMO_PASSWORD)
+  turns.push(httpsCallable(fns, 'teacherTurn'))
+}
 adminApp({ projectId: 'demo-academy-world' })
 const db = adminDb()
 
 const history = [{ role: 'teacher', text: 'Hi! This week our unit is "Last weekend". What did you do last Saturday?' }]
 let pass = 0
 const fails: string[] = []
+let caseNo = 0
 for (const c of CASES) {
   const since = Date.now()
-  const { stream, data } = await turn.stream({ text: c.text, history })
+  const { stream, data } = await turns[caseNo++ % turns.length].stream({ text: c.text, history })
   const said: string[] = []
   for await (const ev of stream as AsyncIterable<{ type: string; text?: string }>) if (ev.type === 'say') said.push(ev.text!)
   const result = (await data) as { filtered?: boolean }

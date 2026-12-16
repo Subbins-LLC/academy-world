@@ -18,15 +18,16 @@ export interface RateRule {
 
 /** The limits, one per AI or voice callable. (The examples in the brief: 30 teacher replies per user per 10 min, 5 report runs per hour.) */
 export const RATE_LIMITS = {
-  teacher: { bucket: 'teacher', max: 30, ipMax: 60, windowSec: 600 },
-  warm: { bucket: 'warm', max: 20, ipMax: 40, windowSec: 600 },
-  slower: { bucket: 'slower', max: 40, ipMax: 80, windowSec: 600 },
-  finish: { bucket: 'finish', max: 30, ipMax: 60, windowSec: 600 },
-  desk: { bucket: 'desk', max: 30, ipMax: 60, windowSec: 600 },
+  // ipMax is generous on purpose: a whole class behind one school connection shares an IP (10 students x 30).
+  teacher: { bucket: 'teacher', max: 30, ipMax: 300, windowSec: 600 },
+  warm: { bucket: 'warm', max: 20, ipMax: 200, windowSec: 600 },
+  slower: { bucket: 'slower', max: 40, ipMax: 300, windowSec: 600 },
+  finish: { bucket: 'finish', max: 30, ipMax: 200, windowSec: 600 },
+  desk: { bucket: 'desk', max: 30, ipMax: 100, windowSec: 600 },
   billing: { bucket: 'billing', max: 10, ipMax: 20, windowSec: 3600 },
   reports: { bucket: 'reports', max: 5, ipMax: 10, windowSec: 3600 },
   unit: { bucket: 'unit', max: 20, ipMax: 40, windowSec: 3600 },
-  groupTurn: { bucket: 'groupTurn', max: 30, ipMax: 60, windowSec: 600 },
+  groupTurn: { bucket: 'groupTurn', max: 30, ipMax: 300, windowSec: 600 },
   groupEnd: { bucket: 'groupEnd', max: 10, ipMax: 20, windowSec: 600 },
   ping: { bucket: 'ping', max: 10, ipMax: 20, windowSec: 600 },
   // Account sign-up and public invite lookup: per-IP only (no signed-in user yet).
