@@ -95,7 +95,7 @@ export function LessonUI() {
       </div>
 
       {/* The board: transcript, corrections, running score */}
-      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl max-sm:inset-x-2 max-sm:bottom-[212px] max-sm:top-auto max-sm:h-[32%] max-sm:w-auto max-sm:max-w-none max-sm:border-4 max-sm:p-3">
+      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl max-sm:inset-x-2 max-sm:bottom-[212px] max-sm:top-auto max-sm:h-[32%] max-sm:w-auto max-sm:max-w-none max-sm:border-4 max-sm:p-3 short:inset-x-auto short:right-2 short:top-[70px] short:bottom-[128px] short:h-auto short:w-[40%] short:border-4 short:p-2">
         <div className="mb-2 flex items-center justify-between">
           <div>
             <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
