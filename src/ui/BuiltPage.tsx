@@ -32,7 +32,7 @@ const CATCHES: [string, string][] = [
 ]
 
 const CHECKS: [string, string][] = [
-  ['22', 'done checks that drive the real app in headless Chrome, every phase, re-run before each commit'],
+  ['24', 'automated checks: real browser flows, security rules, safety suite and unit tests, re-run before each commit'],
   ['50', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance)'],
   ['23', 'Firestore security-rule tests: one academy can never read another’s data'],
   ['31/31', 'safety prompts handled well: off-topic, unsafe, personal details'],
@@ -102,11 +102,11 @@ export function BuiltPage() {
           </div>
           <div className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
             <div className="font-bold">3D campus</div>
-            <p className="mt-1 text-slate-300">React Three Fiber; CC0 Quaternius and Kenney models plus custom Blender scripts; instanced furniture (224 draw calls for nine rooms).</p>
+            <p className="mt-1 text-slate-300">React Three Fiber; CC0 Quaternius and Kenney models plus custom Blender scripts; instanced furniture (240 draw calls for nine rooms and the courtyard).</p>
           </div>
           <div className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
             <div className="font-bold">Platform</div>
-            <p className="mt-1 text-slate-300">Firebase Auth, Firestore with per-academy security rules, Cloud Functions (keys in Secret Manager), Hosting. Google Gemini TTS voices, streamed.</p>
+            <p className="mt-1 text-slate-300">Firebase Auth, Firestore with per-academy security rules, Cloud Functions (keys in Secret Manager), Hosting. ElevenLabs eleven_v4 voices, streamed.</p>
           </div>
         </div>
 

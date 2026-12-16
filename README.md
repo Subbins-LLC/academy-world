@@ -47,11 +47,13 @@ rendered, caught and reverted). Each phase ends with an automated done check tha
   extra speaking practice and parent communication.
 - **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
 - **Unit economics (measured from the usage meter, Dec 15):** one teacher turn is about 1,080 tokens in, 80 out and
-  134 characters of voice. That is about $0.0002 of model and $0.004 of voice (metered at the Chirp 3 HD rate;
-  Gemini TTS is in the same range per minute), so voice is ~95% of the AI cost. A 3-minute lesson costs about **$0.035**, a 5-minute daily mission about $0.017, and a student doing three
-  lessons a week plus daily missions about **$0.80 a month**: under 5% of the $20 price.
-- **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($2 per
-  student, $20 minimum, or the owner's own number) and the owner's board shows this month's minutes and cost.
+  134 characters of voice. That is about $0.0002 of model and $0.011 of voice (ElevenLabs eleven_v4 list rate,
+  $0.08 per 1,000 characters), so voice is ~98% of the AI cost. A 3-minute lesson costs about **$0.09**, a 5-minute
+  daily mission about $0.045, and a student doing three lessons a week plus daily missions about **$2.05 a month**:
+  about 10% of the $20 price. ElevenLabs credits are shared account-wide (Starter: 30,000 credits/month).
+- **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($5 per
+  student, $25 minimum, or the owner's own number) and the owner's board shows this month's minutes and cost.
+  Local automated checks run on Chirp 3 HD (`functions/.env.local`, emulator only) so they never spend ElevenLabs credits.
 - **Resilience:** if Fireworks is down, teachers answer through the same model on OpenScale and switch back after a
   minute (this happened for real on Dec 15).
 - **Ready to use:** self-serve sign-up, CSV import, invite links (no email needed), EN/KO everywhere, works on laptops,
@@ -92,8 +94,9 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
     chosen after measuring first spoken word at 0.87 to 1.45 s.
   - Front desk, billing, memory notes, reports, textbook photos: DeepSeek V4.1 Flash on OpenScale.
   - Voices: ElevenLabs (`eleven_v4`; Jessica for Ms. Kim, Laura for Ms. Luna, Chris for Mr. Max), streamed to the
-    browser as raw PCM while the model writes. "Say it slower" uses ElevenLabs Flash v2.5 (speed control). Falls back
-    to Google Chirp 3 HD, then the browser voice. Key: `ELEVENLABS_API_KEY` in Secret Manager.
+    browser as raw PCM while the model writes. "Say it slower" uses ElevenLabs Flash v2.5 (speed control). If
+    ElevenLabs fails or takes over 1.2 s for the first audio, a circuit breaker sends sentences to Google Chirp 3 HD
+    for a minute, then the browser voice. Key: `ELEVENLABS_API_KEY` in Secret Manager.
 - **3D assets:** Quaternius and Kenney CC0 packs plus custom Blender scripts (`tools/blender/`); see [CREDITS.md](CREDITS.md).
 
 Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator

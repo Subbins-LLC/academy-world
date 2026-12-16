@@ -38,7 +38,7 @@ export function PrivacySafety() {
     return () => subs.forEach((u) => u())
   }, [a])
 
-  // The allowance follows enrollment ($2 per student, $20 minimum) unless the owner sets their own (capRule.ts).
+  // The allowance follows enrollment ($5 per student, $25 minimum) unless the owner sets their own (capRule.ts).
   useEffect(() => { if (!capEdited) setCap(monthlyCap(ownCap, students.length)) }, [ownCap, students.length, capEdited])
   const names = useMemo(() => new Map(students.map((s) => [s.id, s.name as string])), [students])
   const sortedLog = [...log].sort((x, y) => (y.at?.toMillis?.() ?? 0) - (x.at?.toMillis?.() ?? 0)).slice(0, 40)

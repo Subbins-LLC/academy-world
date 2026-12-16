@@ -242,6 +242,17 @@ const elevenModel = () => process.env.ELEVENLABS_MODEL?.trim() || 'eleven_v4'
 const DEFAULT_ELEVEN_VOICE = 'cgSgspJ2msm6clMCkdW9' // Jessica: Ms. Kim's voice (Chris's pick, ElevenLabs pre-made)
 let eleven: ElevenLabsClient | null = null
 const elevenClient = () => (eleven ??= new ElevenLabsClient({ apiKey: ELEVENLABS_API_KEY.value() }))
+// Circuit breaker: after an ElevenLabs failure (no key, plan limit, outage) skip it for a minute so every sentence
+// falls straight back to Chirp 3 HD instead of paying the failed request's latency again and again.
+let elevenDownUntil = 0
+const ELEVEN_COOLDOWN_MS = 60_000
+const elevenUp = () => Date.now() >= elevenDownUntil
+function elevenFailed(e: unknown): never {
+  elevenDownUntil = Date.now() + ELEVEN_COOLDOWN_MS
+  throw e instanceof Error ? e : new Error(String(e))
+}
+/** Time allowed for ElevenLabs to produce its first audio before falling back (keeps replies under ~2 s). */
+const ELEVEN_FIRST_MS = Number(process.env.ELEVENLABS_FIRST_MS) || 1200
 
 /** Request options for one sentence. Eleven v4 takes only stability/similarity (no speed); v2.5 Flash also takes speed. */
 function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pcm_24000' | 'mp3_44100_128', model = elevenModel()) {
@@ -259,10 +270,43 @@ function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pc
 
 /** One sentence as base64 PCM chunks (24 kHz, 16-bit mono): first chunk at once, then ~0.25 s batches. */
 async function* elevenStream(text: string, voice: string, rate?: number, model?: string): AsyncGenerator<string> {
-  const stream = await elevenClient().textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
+  if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
+  let stream: ReadableStream<Uint8Array>
+  try {
+    stream = await elevenClient().textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
+  } catch (e) {
+    elevenFailed(e)
+  }
+  const it = (stream as unknown as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]()
   let pending = Buffer.alloc(0)
   let sent = 0
-  for await (const chunk of stream as AsyncIterable<Uint8Array>) {
+  for (;;) {
+    // The first chunk is on a short clock: if ElevenLabs is slow or refusing, give up and let Chirp 3 HD answer now.
+    let next: IteratorResult<Uint8Array>
+    if (!sent) {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`ElevenLabs took over ${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
+      try {
+        next = await Promise.race([it.next(), timeout])
+      } catch (e) {
+        try {
+          await it.return?.()
+        } catch {
+          /* already closed */
+        }
+        elevenFailed(e)
+      } finally {
+        clearTimeout(timer)
+      }
+    } else {
+      try {
+        next = await it.next()
+      } catch (e) {
+        elevenFailed(e)
+      }
+    }
+    if (next.done) break
+    const chunk = next.value
     pending = Buffer.concat([pending, Buffer.from(chunk)])
     // Send whole 16-bit samples only: an odd byte waits for the next chunk (an odd split would crackle).
     const want = sent === 0 ? 2 : 12000
@@ -281,12 +325,17 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
 }
 
 async function elevenSynthesize(text: string, voice: string, rate?: number, model?: string): Promise<Buffer> {
-  const stream = await elevenClient().textToSpeech.convert(voice, elevenRequest(text, rate, 'mp3_44100_128', model))
-  const parts: Buffer[] = []
-  for await (const chunk of stream as AsyncIterable<Uint8Array>) parts.push(Buffer.from(chunk))
-  const out = Buffer.concat(parts)
-  if (!out.length) throw new Error('ElevenLabs returned no audio')
-  return out
+  if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
+  try {
+    const stream = await elevenClient().textToSpeech.convert(voice, elevenRequest(text, rate, 'mp3_44100_128', model))
+    const parts: Buffer[] = []
+    for await (const chunk of stream as AsyncIterable<Uint8Array>) parts.push(Buffer.from(chunk))
+    const out = Buffer.concat(parts)
+    if (!out.length) throw new Error('ElevenLabs returned no audio')
+    return out
+  } catch (e) {
+    elevenFailed(e)
+  }
 }
 
 /** The teacher's ElevenLabs voice, with an optional env override per teacher (ELEVENLABS_VOICE_MS_KIM / _LUNA / _MAX). */

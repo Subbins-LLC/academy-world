@@ -10,7 +10,8 @@ const price = (name: string, fallback: number) => Number(process.env[name]) || f
 export const PRICES = {
   openscale: { in: price('PRICE_OPENSCALE_IN', 0.06), out: price('PRICE_OPENSCALE_OUT', 0.24) },
   fireworks: { in: price('PRICE_FIREWORKS_IN', 0.15), out: price('PRICE_FIREWORKS_OUT', 0.6) },
-  ttsPerMChars: price('PRICE_TTS_PER_M_CHARS', 30),
+  // ElevenLabs eleven_v4 list rate: $0.08 per 1,000 characters = $80 per 1M characters (Chirp 3 HD was $30).
+  ttsPerMChars: price('PRICE_TTS_PER_M_CHARS', 80),
 }
 
 export const usageDocId = (academyId: string, at = Date.now()) => `${academyId}_${kstMonthId(at)}`
