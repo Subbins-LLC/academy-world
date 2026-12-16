@@ -60,7 +60,8 @@ try {
   // ---- Part A: two students, same class (Eagles), same unit ("Last weekend"), their own weak points ----
   const students = [
     { as: 'demo-student@sunshine.demo', name: 'Mina', weak: /how long|since|for (two|three|a|many|\w+ years)|\bfor\b/i, weakName: "'since' vs 'for'" },
-    { as: 's07@sunshine.demo', name: 'Grace', weak: /\bmake\b|\bmade\b|\bdo\b|homework|chores/i, weakName: "'make' vs 'do'" },
+    // Ryan's seeded memory's first weak point is 'in'/'on'/'at' for times (Grace's is 'since'/'for', the same as Mina's).
+    { as: 's10@sunshine.demo', name: 'Ryan', weak: /\b(when do you|what time do you|what day|which day|tell me the day|(on|in|at) (monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekends?|the weekend|the morning|the afternoon|the evening|night|noon|midnight|\d{1,2}(:\d\d)?\s*(o'?clock|am|pm)?))\b/i, weakName: "'in', 'on' vs 'at' for times" },
   ]
   const lines = ['last weekend i go to the park with my family', 'i eated a big hamburger', 'i like it very much']
   for (const s of students) {

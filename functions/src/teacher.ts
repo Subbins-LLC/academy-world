@@ -268,9 +268,13 @@ export function stageNote(ctx: StudentContext, turn: number): string {
     return u
       ? `Respond to their answer. Then practise this week's grammar point (${u.grammarPoint.name}) with a question based on this idea, rephrased for their level: "${prompt(1)}"`
       : `Respond to their answer. Then ask a question that makes them practise their weak point: ${weak}.`
-  if (turn === 2) return `Respond, then practise ${note ? weak : `${ctx.firstName}'s own weak point (${weak})`}: ask a question that makes them use it.`
+  // The weak point comes with the student's own recent sentence ("said ..."): quoting it back to the model keeps the
+  // turn on that grammar point (without it the model sometimes drifted to the unit's grammar instead).
+  const said = weak.match(/said "([^"]+)"/)?.[1]
+  const onWeak = `${said ? ` They recently said "${said}": ask ONE question that makes them say that idea the right way.` : ' Ask ONE question that makes them use it.'} This turn is only about that weak point, not another grammar point.`
+  if (turn === 2) return `Respond to their answer briefly. Then practise ${note ? weak : `${ctx.firstName}'s own weak point (${weak})`}.${onWeak}`
   // Middle turns alternate between the unit and the weak point (or the teacher's note).
-  if (note || turn % 2 === 0) return `Respond, then practise ${weak} once more with a new question.`
+  if (note || turn % 2 === 0) return `Respond, then practise ${weak} once more with a new question.${onWeak}`
   return u
     ? `Respond, then go back to this week's unit with a question based on this idea, rephrased for their level: "${prompt(turn - 1)}" Encourage them to use ${u.grammarPoint.name}.`
     : `Keep practising their weak point (${weak}). Ask them to make a new sentence using it.`
