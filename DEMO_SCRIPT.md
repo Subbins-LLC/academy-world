@@ -46,8 +46,8 @@ on DeepSeek V4.1 Flash on Fireworks, so a student hears the teacher's first word
 3. Click **Talk to Ms. Kim** → **This week's unit**.
 4. She greets Mina by name and recalls last lesson. Hold **Space** and say, as a student would:
    *"Last weekend I go to the park with my brother."* Let go.
-5. Point out: the correction on the board, the running score, the reply speed chip.
-6. Say one more sentence and let her praise it.
+5. Point out: the correction on the board, the running score, the reply speed chip, the "What Ms. Kim remembers" card, and the **Say it slower** button.
+6. Say one more sentence and let her praise it. (Optional: click **Say it slower** to hear her repeat it more slowly.)
 
 **3b. The office (20 s)**
 7. Sign out → **Parent** → **Take me there** (front desk).
@@ -56,7 +56,7 @@ on DeepSeek V4.1 Flash on Fireworks, so a student hears the teacher's first word
 **3c. The owner (15 s)**
 9. Sign out → **Academy Owner**. The owner's room wall shows today's numbers and what the AI staff just did.
 10. **Open the owner's board** → **Write this week's parent reports**. "Twenty reports, English and Korean, in seconds."
-    The **AI speed** card shows each AI role's answer time and the provider that served it; **Measure now** times a fresh call to the teacher model (DeepSeek V4.1 Flash on Fireworks, under a second).
+    The **AI speed** card shows each AI role's answer time and the provider that served it; **Measure now** times a fresh call to the teacher model (DeepSeek V4.1 Flash on Fireworks, under a second). The usage card shows this month's lesson minutes and AI cost estimate.
 
 **3d. Setup, if time allows (10 s)**
 11. Landing → **Start your free pilot** → the launch checklist; or show the **Weekly units** panel:
