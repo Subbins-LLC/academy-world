@@ -112,6 +112,7 @@ export function LessonUI() {
             <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
             <div data-testid="lesson-meta" className="text-[11px] text-emerald-200/80">
               {t(`lt.${s.lessonType}` as 'lt.unit')}{s.level ? ` · ${t('level')} ${s.level}` : ''}
+              {s.turnTotal > 0 && s.phase !== 'done' ? ` · ${t('question')} ${Math.min(s.turnNo + 1, s.turnTotal)}/${s.turnTotal}` : ''}
             </div>
           </div>
           <div data-testid="score" className="rounded-lg bg-amber-300 px-3 py-1 font-extrabold text-slate-900">

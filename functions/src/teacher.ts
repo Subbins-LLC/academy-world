@@ -313,6 +313,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
   const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement', 'mission'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
   if (!data.start && !rawText) throw new HttpsError('invalid-argument', 'text is required')
+  const total = lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns
   // Safety first: unsafe input never reaches the model; personal details are removed before it does.
   const safety = rawText ? checkInput(rawText) : null
   const text = safety ? safety.clean : ''
@@ -401,7 +402,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : verdict === 'violence' ? VIOLENCE_REPLY : SAFE_REDIRECT })
     await Promise.all(audioTasks)
     await outChain
-    return { fix: null, say: said.join(' '), turn, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
+    return { fix: null, say: said.join(' '), turn, total, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
   }
 
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(ctx) }]
@@ -451,8 +452,8 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     ttsChars: data.voice ? said.join(' ').length : 0,
     firstMs: firstMs || undefined,
   })
-  const end = turn >= (lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns) - 1
-  return { fix, say: said.join(' '), hints, turn, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
+  const end = turn >= total - 1
+  return { fix, say: said.join(' '), hints, turn, total, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })
 
 /** Repeats the teacher's last sentence more slowly (the "Say it slower" button in the lesson). */

@@ -55,6 +55,9 @@ export interface LessonState {
   missionFocus: string | null
   /** streak/badges awarded by the lesson just finished */
   habit: { streak: number; newBadges: string[] } | null
+  /** how far through the lesson we are (e.g. question 2 of 6) */
+  turnNo: number
+  turnTotal: number
 }
 
 export interface LessonNotes {
@@ -70,6 +73,7 @@ const initial: LessonState = {
   lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null, errorMessage: null,
   startedAt: 0, notes: null, saving: false, saveError: false,
   lessonType: 'unit', pictureId: null, level: null, placement: null, missionFocus: null, habit: null,
+  turnNo: 0, turnTotal: 0,
 }
 
 let state: LessonState = initial
@@ -94,7 +98,7 @@ type StreamEvent =
   | { type: 'sayClip'; id: number; audio: string | null }
   | { type: 'sayEnd'; id: number }
   | { type: 'hints'; items: string[] }
-interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
+interface TurnResult { end: boolean; turn: number; total?: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
 const saySlowerFn = httpsCallable<{ text: string }, { audio: string | null; ms: number }>(functions, 'saySlower')
@@ -206,7 +210,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     if (seq !== turnSeq) return
     const result = await data
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
-    set({ end: result.end, level: result.level ?? state.level })
+    set({ end: result.end, level: result.level ?? state.level, turnNo: result.turn, turnTotal: result.total ?? state.turnTotal })
     streaming = false
     if (t.idle) {
       // The voice already finished while the last sentences were arriving: hand over now.

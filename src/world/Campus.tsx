@@ -359,16 +359,16 @@ function Chalkboard() {
     }
     g.fillStyle = 'rgba(255, 250, 235, 0.9)'
     g.textAlign = 'center'
-    g.font = '700 40px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
-    g.fillText('Welcome to English class!', 512, 62)
-    g.font = '600 26px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
+    g.font = '700 28px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
+    g.fillText('Welcome to English class!', 512, 52)
+    g.font = '600 19px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
     g.fillStyle = 'rgba(255, 236, 179, 0.85)'
-    g.fillText('Speak  ·  Try  ·  Smile', 512, 104)
+    g.fillText('Speak  ·  Try  ·  Smile', 512, 82)
     g.strokeStyle = 'rgba(255, 250, 235, 0.5)'
     g.lineWidth = 3
     g.beginPath()
-    g.moveTo(360, 122)
-    g.quadraticCurveTo(512, 132, 664, 120)
+    g.moveTo(390, 96)
+    g.quadraticCurveTo(512, 104, 634, 94)
     g.stroke()
     // little chalk stars in the corners
     const star = (cx: number, cy: number, r: number) => {
