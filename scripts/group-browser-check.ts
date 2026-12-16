@@ -33,7 +33,7 @@ async function join(browser: Browser, email: string) {
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${BASE}/?e2e=1&as=${encodeURIComponent(email)}`)
-  await page.waitForFunction(() => Boolean((window as unknown as { __academy?: unknown }).__academy), null, { timeout: 60000 })
+  await page.waitForFunction(() => Boolean((window as unknown as { __academy?: unknown }).__academy), null, { timeout: 90000 }) // three 3D pages load at once
   await page.keyboard.down('w')
   await page.locator('[data-testid=group-class-open]').waitFor({ timeout: 40000 })
   await page.waitForTimeout(300)
