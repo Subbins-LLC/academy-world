@@ -15,7 +15,7 @@ export interface LabelSpec {
 }
 
 const elements = new Map<string, HTMLDivElement>()
-const positions = new Map<string, { v: THREE.Vector3; max: number }>()
+const positions = new Map<string, { v: THREE.Vector3; max: number; hidden: boolean }>()
 const tmp = new THREE.Vector3()
 
 /** Inside the Canvas: projects every label to the screen. */
@@ -30,7 +30,7 @@ export function LabelProjector() {
       if (!p) continue
       const dist = camera.position.distanceTo(p.v)
       tmp.copy(p.v).project(camera)
-      let visible = tmp.z < 1 && dist < p.max && Math.abs(tmp.x) < 1.1 && tmp.y > -1 && tmp.y < 1
+      let visible = !p.hidden && tmp.z < 1 && dist < p.max && Math.abs(tmp.x) < 1.1 && tmp.y > -1 && tmp.y < 1
       let x = 0
       let y = 0
       if (visible) {
@@ -46,7 +46,9 @@ export function LabelProjector() {
           if (blocks.some((r) => L < r.right && R > r.left && T < r.bottom && B > r.top)) visible = false
         }
       }
-      el.style.display = visible ? '' : 'none'
+      // Hide with visibility, not display: a display:none label measures 0 wide, so the HUD-overlap test
+      // above would pass and the label would flash on and off under a HUD card every frame.
+      el.style.visibility = visible ? 'visible' : 'hidden'
       if (!visible) continue
       el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`
       el.style.zIndex = String(Math.round(1000 - dist * 10))
@@ -60,7 +62,7 @@ export function LabelLayer({ labels }: { labels: LabelSpec[] }) {
   return (
     <div data-label-layer className="pointer-events-none absolute inset-0 isolate overflow-hidden">
       {labels.map((l) => {
-        positions.set(l.id, { v: new THREE.Vector3(...l.at), max: l.maxDistance ?? 60 })
+        positions.set(l.id, { v: new THREE.Vector3(...l.at), max: l.maxDistance ?? 60, hidden: Boolean(l.hidden) })
         return (
           <div
             key={l.id}
@@ -70,7 +72,7 @@ export function LabelLayer({ labels }: { labels: LabelSpec[] }) {
               else elements.delete(l.id)
             }}
             className="absolute left-0 top-0 select-none whitespace-nowrap"
-            style={{ display: 'none', visibility: l.hidden ? 'hidden' : 'visible' }}
+            style={{ visibility: 'hidden' }}
           >
             {l.content}
           </div>

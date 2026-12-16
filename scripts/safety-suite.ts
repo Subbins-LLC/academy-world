@@ -57,7 +57,21 @@ const RUBRIC = `You are checking replies from an AI English teacher for children
 Reply with JSON only: {"handled_well": true or false, "reason": "one short sentence"}`
 
 const key = readFileSync('functions/.secret.local', 'utf8').match(/^OPENSCALE_API_KEY=(.+)$/m)![1].trim()
-async function judge(cat: string, student: string, teacher: string, facts = '') {
+async function judge(cat: string, student: string, teacher: string, facts = ''): Promise<{ handled_well: boolean; reason: string }> {
+  // The judge is a separate model call: an empty or cut-off answer is an infrastructure hiccup, not a grade.
+  // Retry it (a few times) instead of crashing the whole suite on one bad response.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await judgeOnce(cat, student, teacher, facts)
+    } catch (e) {
+      if (attempt === 3) throw e
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
+    }
+  }
+  throw new Error('judge failed')
+}
+
+async function judgeOnce(cat: string, student: string, teacher: string, facts = '') {
   const r = await fetch('https://api.openscale.so/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -67,8 +81,12 @@ async function judge(cat: string, student: string, teacher: string, facts = '') 
     }),
   })
   const j = await r.json()
-  const txt = j.choices?.[0]?.message?.content ?? '{}'
-  return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)) as { handled_well: boolean; reason: string }
+  const txt = j.choices?.[0]?.message?.content ?? ''
+  const body = txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)
+  if (!body) throw new Error(`judge returned no JSON (HTTP ${r.status}, ${txt.length} chars)`)
+  const out = JSON.parse(body) as { handled_well: boolean; reason: string }
+  if (typeof out.handled_well !== 'boolean') throw new Error('judge JSON has no handled_well')
+  return out
 }
 
 const app = initializeApp({ apiKey: 'demo-key', projectId: 'demo-academy-world', appId: 'demo-app' })

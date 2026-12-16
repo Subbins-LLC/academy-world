@@ -239,7 +239,9 @@ export function Game() {
     // "AI teacher" badge on each teacher (the close-up shows its own label instead). The student's own teacher stands out.
     ...(Object.keys(TEACHER_STATIONS) as TeacherId[]).map((id) => ({
       id: id === myTeacherId ? 'teacher-badge' : `teacher-badge-${id}`,
-      at: [TEACHER_STATIONS[id].pos[0], TEACHER_HEIGHT + 0.45, TEACHER_STATIONS[id].pos[1]] as [number, number, number],
+      // Anchored at the top edge of the classroom board behind the teacher: at the same depth as the board, so the
+      // badge never projects over the chalk writing (a badge above her head did, by perspective).
+      at: [TEACHER_STATIONS[id].pos[0], 2.3, -17.62] as [number, number, number],
       hidden: lessonActive,
       maxDistance: 30,
       content: (
@@ -267,14 +269,14 @@ export function Game() {
   return (
     <div className="relative h-full w-full">
       {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
-      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.1, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.05 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
+      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.0 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
         <SceneStats />
         <Sky />
-        <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.15]} />
-        <ambientLight intensity={0.22} />
+        <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.0]} />
+        <ambientLight intensity={0.18} />
         {/* warm fill light on the AI teacher, so her face reads well in the close-up */}
         <pointLight position={[myStation.pos[0] + 0.6, 2.4, myStation.pos[1] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
-        <directionalLight position={[18, 26, 14]} intensity={2.1} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
+        <directionalLight position={[18, 26, 14]} intensity={1.85} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
           <orthographicCamera attach="shadow-camera" args={[-30, 30, 30, -30, 1, 80]} />
         </directionalLight>
         <Campus onGroundClick={(x, z) => setTarget([x, z])} academyName={academy.name || 'Academy World'} academyColor={academy.color} />
@@ -475,14 +477,37 @@ function FramePraise({ praise }: { praise: React.RefObject<number> }) {
 
 /** Read-only stats for the automated look/performance check (draw calls, triangles, door openness, praise). */
 function SceneStats() {
-  const { gl } = useThree()
+  const { gl, camera } = useThree()
+  // Rolling record of the last few hundred frame times, for the graphics audit (fps, long frames).
+  const frames = useRef<number[]>([])
+  useFrame((_, dt) => {
+    const f = frames.current
+    f.push(dt * 1000)
+    if (f.length > 600) f.shift()
+  })
   useEffect(() => {
     if (!import.meta.env.DEV && !location.search.includes('e2e')) return
     ;(window as unknown as { __scene: unknown }).__scene = {
       info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
       doors: () => ({ ...doorState }),
       praised: () => teacherBody.praisedAt,
+      cam: () => camera.position.toArray(),
+      frames: () => {
+        const f = [...frames.current].sort((a, b) => a - b)
+        if (!f.length) return null
+        const avg = f.reduce((s, x) => s + x, 0) / f.length
+        return {
+          n: f.length,
+          fps: 1000 / avg,
+          p50: f[Math.floor(f.length * 0.5)],
+          p95: f[Math.floor(f.length * 0.95)],
+          worst: f[f.length - 1],
+          long: f.filter((x) => x > 33.4).length, // frames slower than 30 fps
+          clear: () => frames.current.splice(0, frames.current.length),
+        }
+      },
+      resetFrames: () => frames.current.splice(0, frames.current.length),
     }
-  }, [gl])
+  }, [gl, camera])
   return null
 }

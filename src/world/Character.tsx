@@ -124,14 +124,21 @@ export function rotateBoneWorld(bone: THREE.Object3D | undefined, axis: THREE.Ve
   bone.quaternion.premultiply(local)
 }
 
-/** A character that idles, and walks while walkRef > 0 (player and office staff). */
-export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic }: {
+/** How fast the model's own Jog_Fwd_Loop carries a foot across the ground at playback rate 1 (measured from the
+ *  foot bones in the running app: 4.8 to 5.5 m/s). The student walks at 5 m/s, so the jog clip at rate
+ *  SPEED / JOG_NATURAL keeps the planted foot still instead of sliding. */
+export const JOG_NATURAL = 5.1
+
+/** A character that idles, and walks (or jogs, for the student) while walkRef > 0 (player and office staff). */
+export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic, jogScale = 1 }: {
   name: CharacterName
   height: number
   walkRef?: React.RefObject<number>
   talkingRef?: React.RefObject<boolean>
   /** Phase 13: a cosmetic item chosen by the student (purely visual) */
   cosmetic?: string | null
+  /** playback rate for the student's jog clip, so its stride matches the walking speed */
+  jogScale?: number
 }) {
   const rig = useCharacter(name)
   // A cap sits on the head bone; a star badge on the chest (spine_03).
@@ -162,12 +169,16 @@ export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic }
     rig.play('Idle_Loop', 0)
     state.current = 'Idle_Loop'
   }, [rig])
+  const jog = rig.actions['Jog_Fwd_Loop']
   useFrame((_, dt) => {
-    const want = (walkRef?.current ?? 0) > 0 ? 'Walk_Loop' : talkingRef?.current && rig.actions['Idle_Talking_Loop'] ? 'Idle_Talking_Loop' : 'Idle_Loop'
+    const moving = (walkRef?.current ?? 0) > 0
+    // The student jogs (the clip whose stride matches 5 m/s); staff only stand still on Walk_Loop.
+    const want = moving ? (jog && name === 'student' ? 'Jog_Fwd_Loop' : 'Walk_Loop') : talkingRef?.current && rig.actions['Idle_Talking_Loop'] ? 'Idle_Talking_Loop' : 'Idle_Loop'
     if (want !== state.current) {
       state.current = want
-      rig.play(want, 0.25)
+      rig.play(want, 0.2)
     }
+    if (jog) jog.timeScale = jogScale
     rig.mixer.update(Math.min(dt, 0.05))
   })
   return <primitive object={rig.root} scale={scale} />

@@ -195,7 +195,7 @@ function AcademySign({ name, color }: { name: string; color: string }) {
   useEffect(() => () => tex.dispose(), [tex])
   // A mounted fascia sign above the classroom door: small enough never to block the view of the courtyard.
   return (
-    <mesh position={[-4, 1.95, -5.84]}>
+    <mesh position={[-4, 1.95, -5.81]}>
       <planeGeometry args={[4.2, 0.525]} />
       <meshBasicMaterial map={tex} transparent toneMapped={false} />
     </mesh>
@@ -203,7 +203,7 @@ function AcademySign({ name, color }: { name: string; color: string }) {
 }
 
 // ---------- Courtyard dressing (Dec 15 polish): grass texture, stone paths, flower beds, benches, lamps ----------
-function useGrassTexture() {
+function useGrassTexture(repeatX = 26, repeatY = 26) {
   const tex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = c.height = 256
@@ -224,11 +224,11 @@ function useGrassTexture() {
     }
     const t = new THREE.CanvasTexture(c)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.repeat.set(26, 26)
+    t.repeat.set(repeatX, repeatY)
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t
-  }, [])
+  }, [repeatX, repeatY])
   useEffect(() => () => tex.dispose(), [tex])
   return tex
 }
@@ -357,19 +357,16 @@ function Chalkboard() {
       g.ellipse(rnd() * 1024, rnd() * 340, 40 + rnd() * 90, 12 + rnd() * 26, rnd() * Math.PI, 0, Math.PI * 2)
       g.fill()
     }
+    // Writing sits in the top band of the board: above Ms. Kim's head in the lesson close-up, and clear of
+    // the "AI teacher" badge in the classroom view.
     g.fillStyle = 'rgba(255, 250, 235, 0.9)'
     g.textAlign = 'center'
-    g.font = '700 28px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
-    g.fillText('Welcome to English class!', 512, 52)
-    g.font = '600 19px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
-    g.fillStyle = 'rgba(255, 236, 179, 0.85)'
-    g.fillText('Speak  ·  Try  ·  Smile', 512, 82)
-    g.strokeStyle = 'rgba(255, 250, 235, 0.5)'
-    g.lineWidth = 3
-    g.beginPath()
-    g.moveTo(390, 96)
-    g.quadraticCurveTo(512, 104, 634, 94)
-    g.stroke()
+    // The writing sits left of centre and is ~2.4 m wide: that is the part of the board the lesson close-up
+    // frames (the board panel covers the right), so the whole line is readable in both views.
+    // Short title (~0.7 m wide): the portrait close-up shows only about 1.1 m of board between the screen edge
+    // and the board panel, so a longer line gets cut. It sits above Ms. Kim's head in every view.
+    g.font = '700 30px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
+    g.fillText('Welcome!', 512, 54)
     // little chalk stars in the corners
     const star = (cx: number, cy: number, r: number) => {
       g.beginPath()
@@ -416,6 +413,7 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
     onGroundClick(e.point.x, e.point.z)
   }
   const grass = useGrassTexture()
+  const yardGrass = useGrassTexture(3.25, 2.6)
   return (
     <group>
       {/* Grass around the campus; clicks outside rooms are ignored by the path planner */}
@@ -426,21 +424,22 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
 
       {/* Stone paths from every door to the central plaza (walkable: clicks on them still move the avatar) */}
       {[
-        { pos: [0, 0.015, 2] as const, args: [2.2, 16] as const },
-        { pos: [0, 0.015, 1] as const, args: [20, 2.2] as const },
+        { pos: [0, 0.02, 2] as const, args: [2.2, 16] as const },
+        { pos: [0, 0.02, 1] as const, args: [20, 2.2] as const },
       ].map((p, i) => (
+        // Decals sit 1 cm apart and push forward in depth (polygonOffset), so they never z-fight far away.
         <mesh key={i} rotation-x={-Math.PI / 2} position={p.pos} receiveShadow onPointerDown={click}>
           <planeGeometry args={p.args} />
-          <meshStandardMaterial color="#eadfc6" roughness={0.95} />
+          <meshStandardMaterial color="#eadfc6" roughness={0.95} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
         </mesh>
       ))}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.016, 1]} receiveShadow onPointerDown={click}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 1]} receiveShadow onPointerDown={click}>
         <circleGeometry args={[2.5, 40]} />
-        <meshStandardMaterial color="#e2d5b8" roughness={0.95} />
+        <meshStandardMaterial color="#e2d5b8" roughness={0.95} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.017, 1]} receiveShadow onPointerDown={click}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, 1]} receiveShadow onPointerDown={click}>
         <ringGeometry args={[1.55, 1.75, 40]} />
-        <meshStandardMaterial color="#d4c3a0" roughness={0.95} />
+        <meshStandardMaterial color="#d4c3a0" roughness={0.95} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
       </mesh>
 
       {(Object.keys(ROOMS) as RoomId[]).map((id) => {
@@ -451,7 +450,7 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
           <group key={id}>
             <mesh rotation-x={-Math.PI / 2} position={[x, id === 'courtyard' ? 0 : 0.01, z]} receiveShadow onPointerDown={click}>
               <planeGeometry args={[w, d]} />
-              <meshStandardMaterial color={floor} />
+              {id === 'courtyard' ? <meshStandardMaterial map={yardGrass} /> : <meshStandardMaterial color={floor} />}
             </mesh>
           </group>
         )

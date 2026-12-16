@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { teacherBody } from '../teacher/body'
 import { stage } from './stage'
-import { WalkingCharacter } from './Character'
+import { JOG_NATURAL, WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
 import { touch } from './touch'
 import { footstep, play } from '../sound/sound'
@@ -119,6 +119,11 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     ;(window as unknown as { __academy: unknown }).__academy = {
       pos: () => [...pos.current],
       room: () => roomAt(pos.current[0], pos.current[1]),
+      // Jump straight to a spot (graphics audit tours every room without walking there).
+      go: (x: number, z: number) => {
+        path.current = []
+        pos.current = [x, z]
+      },
     }
   }, [])
 
@@ -237,7 +242,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
 
   return (
     <group ref={group}>
-      <WalkingCharacter name="student" height={1.55} walkRef={walking} cosmetic={cosmetic} />
+      <WalkingCharacter name="student" height={1.55} walkRef={walking} cosmetic={cosmetic} jogScale={SPEED / JOG_NATURAL} />
     </group>
   )
 }
