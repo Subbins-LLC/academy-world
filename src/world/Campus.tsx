@@ -337,16 +337,16 @@ function Lamps() {
   )
 }
 
-/** Ms. Kim's chalkboard: the board behind her in the lesson close-up, with chalk writing and a wooden frame. */
-function Chalkboard() {
+/** A classroom board behind the teacher (Ms. Kim's is the one in the lesson close-up): chalk writing and a frame. */
+function Chalkboard({ x = 0, title = 'Welcome!', frame = '#8b5a2b', board = '#2f5d50' }: { x?: number; title?: string; frame?: string; board?: string }) {
   const tex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 1024
     c.height = 340
     const g = c.getContext('2d')!
-    g.fillStyle = '#8b5a2b'
+    g.fillStyle = frame
     g.fillRect(0, 0, 1024, 340)
-    g.fillStyle = '#2f5d50'
+    g.fillStyle = board
     g.fillRect(14, 14, 996, 312)
     // chalk dust smudges
     let seed = 5
@@ -366,7 +366,7 @@ function Chalkboard() {
     // Short title (~0.7 m wide): the portrait close-up shows only about 1.1 m of board between the screen edge
     // and the board panel, so a longer line gets cut. It sits above Ms. Kim's head in every view.
     g.font = '700 30px "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive, sans-serif'
-    g.fillText('Welcome!', 512, 54)
+    g.fillText(title, 512, 54)
     // little chalk stars in the corners
     const star = (cx: number, cy: number, r: number) => {
       g.beginPath()
@@ -397,10 +397,10 @@ function Chalkboard() {
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t
-  }, [])
+  }, [title, frame, board])
   useEffect(() => () => tex.dispose(), [tex])
   return (
-    <mesh position={[0, 1.02, -17.48]}>
+    <mesh position={[x, 1.02, -17.48]}>
       <planeGeometry args={[5.9, 1.95]} />
       <meshStandardMaterial map={tex} roughness={0.95} />
     </mesh>
@@ -461,7 +461,10 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
       ))}
       <Walls />
       <AcademySign name={academyName} color={academyColor} />
-      <Chalkboard />
+      <Chalkboard x={0} title="Welcome!" />
+      {/* Ms. Luna's and Mr. Max's boards: same board, their own colours and line. */}
+      <Chalkboard x={-12} title="Hello, friends!" board="#3f6f9a" />
+      <Chalkboard x={12} title="Speak up!" board="#334155" frame="#2b2f3a" />
       <Garden />
       {BENCHES.map((b, i) => (
         <Bench key={i} x={b.x} z={b.z} rotY={b.rotY} />

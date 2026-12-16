@@ -115,7 +115,7 @@ export const PROPS: { rect: Rect; height: number; color: string }[] = [
   { rect: { minX: -3, maxX: 3, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#2f5d50' }, // classroom board
   { rect: { minX: -15, maxX: -9, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#3f6f9a' }, // Ms. Luna's board
   { rect: { minX: 9, maxX: 15, minZ: -17.8, maxZ: -17.5 }, height: 2, color: '#334155' }, // Mr. Max's board
-  { rect: { minX: 14, maxX: 18, minZ: -2.5, maxZ: -1.5 }, height: 1, color: '#7a8fa6' }, // front desk counter
+  { rect: { minX: 14, maxX: 18, minZ: -2.5, maxZ: -1.5 }, height: 1, color: '#b9824e' }, // front desk counter (warm wood, like the doors and benches)
   // The owner's live board: a big screen on the owner's room north wall (drawn by WallScreens, facing the camera).
   { rect: { minX: -18.6, maxX: -11.4, minZ: -3.85, maxZ: -3.6 }, height: 2.45, color: '#1e293b' },
 ]

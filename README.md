@@ -6,6 +6,15 @@ by Subbins LLC, with Claude Code on Fireworks Nexus.
 
 **Live:** https://academy-world-subbins.web.app (one click, no sign-up: "Demo, enter as: Demo Student")
 
+| | |
+|---|---|
+| ![Landing page](docs/screenshots/landing.jpg) | ![The courtyard](docs/screenshots/courtyard.jpg) |
+| Landing page: one-click demo, free pilot, EN/KO | The 3D campus: courtyard, nine rooms, a teacher in each classroom |
+| ![Ms. Kim's lesson close-up](docs/screenshots/lesson-closeup.jpg) | ![The owner's board](docs/screenshots/owner-board.jpg) |
+| The lesson close-up: streamed voice, corrections, memory card | The owner's board: live numbers, AI staff log, cost and skill progress |
+
+More: [classroom](docs/screenshots/classroom.jpg), [parent view](docs/screenshots/parent-view.jpg).
+
 ## What it does
 
 | Who | What they get |
