@@ -23,6 +23,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   const [reports, setReports] = useState<Doc[]>([])
   const [trials, setTrials] = useState<Doc[]>([])
   const [reportLang, setReportLang] = useState<'en' | 'ko'>(lang)
+  const [copied, setCopied] = useState(false)
   const [cert, setCert] = useState(false)
 
   useEffect(() => {
@@ -81,6 +82,11 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
                 {(['en', 'ko'] as const).map((l) => (
                   <button key={l} data-testid={`report-lang-${l}`} onClick={() => setReportLang(l)} className={`whitespace-nowrap rounded px-2 py-1 ${reportLang === l ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{l === 'en' ? 'English' : '한국어'}</button>
                 ))}
+                {report && (
+                  <button data-testid="copy-report" onClick={() => void navigator.clipboard?.writeText(report[reportLang]).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }).catch(() => undefined)} className="whitespace-nowrap rounded bg-slate-100 px-2 py-1">
+                    {copied ? `✅ ${t('copied')}` : `📋 ${t('copyReport')}`}
+                  </button>
+                )}
               </div>
             </div>
             {report ? (

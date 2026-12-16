@@ -140,7 +140,7 @@ export function LessonUI() {
             <Picture id={s.pictureId} />
           </div>
         )}
-        <div data-testid="transcript" className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
+        <div data-testid="transcript" role="log" aria-live="polite" aria-label={t('board')} className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
           {s.turns.map((turn, i) => (
             <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
               <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? `${teacherName}:` : `${t('you')}:`}</span>

@@ -46,7 +46,7 @@ const lessonLook = (): [number, number] => [stage.pos[0] + 0.42, stage.pos[1] + 
 const OVERVIEW_POS = new THREE.Vector3(0, 40, 33)
 const OVERVIEW_LOOK = new THREE.Vector3(0, 0, -2)
 export const intro = {
-  on: typeof window !== 'undefined' && !location.search.includes('e2e') && !sessionStorage.getItem('introSeen'),
+  on: typeof window !== 'undefined' && !location.search.includes('e2e') && !sessionStorage.getItem('introSeen') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   startedAt: 0, // wall-clock, so a slow device gets the same ~3.4 s fly-over instead of a longer one
 }
 const endIntro = () => {

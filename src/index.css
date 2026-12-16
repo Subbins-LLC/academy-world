@@ -20,3 +20,12 @@ body { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans 
 .confetti { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 1.8s ease-in forwards; }
 @keyframes confetti-fall { 0% { transform: translateY(-10px) rotate(0deg); opacity: 1; } 100% { transform: translateY(360px) rotate(540deg); opacity: 0; } }
 @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Keyboard users get a clear focus ring on every control. */
+:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; border-radius: 6px; }
+
+/* Respect people who ask their device for less motion: no confetti, no fly-over, no sliding panels. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .confetti { display: none; }
+}
