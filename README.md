@@ -164,8 +164,10 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
   5 report runs / hour, 20 unit drafts / hour, 10 billing runs / hour, 30 group turns / 10 min, 10 AI-speed checks /
   10 min, 5 academy sign-ups / hour; a refused call gets a friendly English + Korean message. The shared demo
   academies have a daily AI budget (`DEMO_DAILY_CAP_USD`, default $2): past it lessons keep working in text, the
-  voice falls back to the browser's free voice and the lesson board shows a notice. App Check (reCAPTCHA v3, free)
-  is wired on the client (`VITE_RECAPTCHA_SITE_KEY`) and enforced on every function when `ENFORCE_APP_CHECK=1`.
+  voice falls back to the browser's free voice and the lesson board shows a notice. App Check is enforced on every
+  callable: the web app proves it is our own site with a reCAPTCHA Enterprise score key (free up to 10,000
+  assessments a month; `VITE_RECAPTCHA_SITE_KEY`), and signed-in calls without a valid App Check token are refused.
+  The local emulator sets `FUNCTIONS_EMULATOR=true`, which is the only case where App Check is not enforced.
 
 Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator
 (git-ignored), Secret Manager for the live project.

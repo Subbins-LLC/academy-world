@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
@@ -18,11 +18,12 @@ const config = useEmulators
 
 export const app = initializeApp(config)
 
-// App Check (live site only): proves to the Cloud Functions that calls come from this site, with reCAPTCHA v3 (free
-// tier). The site key is public web config (VITE_RECAPTCHA_SITE_KEY in .env.production). The emulators run without it.
+// App Check (live site only): proves to the Cloud Functions that calls come from this site, with a reCAPTCHA
+// Enterprise score key (free up to 10,000 assessments a month; one per hour per user). The site key is public web
+// config (VITE_RECAPTCHA_SITE_KEY in .env.production). The emulators run without it.
 const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined
 if (!useEmulators && recaptchaKey) {
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(recaptchaKey), isTokenAutoRefreshEnabled: true })
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(recaptchaKey), isTokenAutoRefreshEnabled: true })
 }
 export const auth = getAuth(app)
 export const db = getFirestore(app)

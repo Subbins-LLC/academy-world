@@ -14,6 +14,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, provider } from './llm.js'
+import { APP_CHECK } from './guard.js'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
 initializeApp()
@@ -21,7 +22,7 @@ initializeApp()
 // No always-on instances (SPEC section 7): scale to zero, wake on demand.
 setGlobalOptions({ region: 'us-central1', minInstances: 0, maxInstances: 10 })
 
-const withKey = { secrets: LLM_SECRETS, timeoutSeconds: 60 }
+const withKey = { enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60 }
 
 function requireRole(req: CallableRequest, roles: string[]) {
   const role = req.auth?.token.role as string | undefined
