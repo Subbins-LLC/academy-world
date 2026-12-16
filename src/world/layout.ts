@@ -193,6 +193,9 @@ export const FURNITURE: Furniture[] = [
   { model: 'pottedPlant', rect: at(17.3, 10.8, 0.5, 0.5), scale: F, solid: true },
   { model: 'pottedPlant', rect: at(17.3, 17.3, 0.5, 0.5), scale: F, solid: true },
   { model: 'lampSquareFloor', rect: at(10.2, 17.4, 0.3, 0.3), scale: F, solid: true },
+  // A second sofa along the west wall and a rug in the middle: the lounge reads as a place to sit and wait.
+  { model: 'loungeSofa', rect: at(6.9, 14.5, 0.41 * F, 0.98 * F), rotY: Math.PI / 2, scale: F, solid: true },
+  { model: 'rugRectangle', rect: at(11.6, 14.4, 1.57 * F * 1.3, 0.92 * F * 1.3), scale: F * 1.3 },
 
   // Front office: billing desk with a computer, plants, a coat rack
   // Ben's desk sits well in front of him, with the screen at the far edge, so his head never meets it.
@@ -209,6 +212,10 @@ export const FURNITURE: Furniture[] = [
   { model: 'chairDesk', rect: at(-3.2, 15.2, 0.5 * F, 0.45 * F), rotY: Math.PI, scale: F },
   { model: 'bookcaseClosedWide', rect: at(3.4, 17.4, 0.8 * F, 0.25 * F), rotY: Math.PI, scale: F, solid: true },
   { model: 'pottedPlant', rect: at(-5.3, 10.8, 0.5, 0.5), scale: F, solid: true },
+  // A sofa on the east wall, a rug and a plant: the teacher's room is a place to sit and read a lesson.
+  { model: 'loungeSofa', rect: at(5.4, 13.6, 0.41 * F, 0.98 * F), rotY: -Math.PI / 2, scale: F, solid: true },
+  { model: 'rugRectangle', rect: at(0.4, 14.2, 1.57 * F * 1.2, 0.92 * F * 1.2), scale: F * 1.2 },
+  { model: 'pottedPlant', rect: at(5.3, 10.9, 0.5, 0.5), scale: F, solid: true },
 
   // Owner's room: the live board on the north wall; corner desk and bookcase along the west wall, sofa, plant, lamp
   { model: 'deskCorner', rect: at(-18.55, 3.6, 1.15 * F, 0.97 * F), rotY: Math.PI / 2, scale: F, solid: true },
