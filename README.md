@@ -17,6 +17,9 @@ by Subbins LLC, with Claude Code on Fireworks Nexus.
 
 Three AI teachers (Ms. Kim; Ms. Luna for young kids; Mr. Max for teens), levels Pre-A1 to B2 with a placement chat,
 lesson types (this week's unit, free talk, role-plays, picture talk, story retell), a skill map and certificate.
+Lesson extras: a "What Ms. Kim remembers" card, a **Say it slower** button, question progress ("Question 2/6"),
+and optional soft campus music (off by default, with its own toggle). Keyboard focus rings, reduced-motion support,
+screen-reader announcements for the transcript, and a copy button for the parent report.
 Every AI character is labelled as AI. Safety: a content filter, personal details removed before any model sees them,
 a safety log, per-student export and delete.
 
@@ -24,7 +27,8 @@ a safety log, per-student export and delete.
 
 1. Open the live link → **Demo Student**. "Where to go" says *Talk to Ms. Kim* → **Take me there**. Your avatar walks
    into the classroom. Press **Talk to Ms. Kim** → **This week's unit**. She greets Mina and recalls her last lesson.
-   Hold Space (or type) and say: *"Last weekend I go to the park with my brother."* Watch the correction appear on the board.
+   Hold Space (or type) and say: *"Last weekend I go to the park with my brother."* Watch the correction appear on the board;
+   try **Say it slower** and open the **What Ms. Kim remembers** card.
 2. Sign out → **Parent** → **Take me there** (front desk) → ask Sunny: *"Can my son try a class on Friday?"*
    Sunny books it and hands billing a job; a paper flies across the office to Ben.
 3. Sign out → **Academy Owner**. The owner's room has a live wall: today's numbers and what your AI staff just did.
