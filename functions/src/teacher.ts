@@ -276,7 +276,9 @@ export function stageNote(ctx: StudentContext, turn: number): string {
   // The weak point comes with the student's own recent sentence ("said ..."): quoting it back to the model keeps the
   // turn on that grammar point (without it the model sometimes drifted to the unit's grammar instead).
   const said = weak.match(/said "([^"]+)"/)?.[1]
-  const onWeak = `${said ? ` They recently said "${said}": ask ONE question that makes them say that idea the right way.` : ' Ask ONE question that makes them use it.'} This turn is only about that weak point, not another grammar point.`
+  // Young beginners get the easiest part of their weak point only (a Pre-A1 lesson once asked a question-word-order drill).
+  const levelFit = ctx.level === 'Pre-A1' || ctx.level === 'A1' ? ` Keep it at ${ctx.level}: if that grammar is too hard, practise only the easiest part with a yes/no or "A or B?" question and a short model answer.` : ''
+  const onWeak = `${said ? ` They recently said "${said}": ask ONE question that makes them say that idea the right way.` : ' Ask ONE question that makes them use it.'} This turn is only about that weak point, not another grammar point.${levelFit}`
   if (turn === 2) return `Respond to their answer briefly. Then practise ${note ? weak : `${ctx.firstName}'s own weak point (${weak})`}.${onWeak}`
   // Middle turns alternate between the unit and the weak point (or the teacher's note).
   if (note || turn % 2 === 0) return `Respond, then practise ${weak} once more with a new question.${onWeak}`
