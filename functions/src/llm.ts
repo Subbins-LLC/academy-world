@@ -15,13 +15,16 @@ const PROVIDERS = {
   openscale: { name: 'OpenScale', endpoint: 'https://api.openscale.so/v1/chat/completions', key: OPENSCALE_API_KEY },
   fireworks: { name: 'Fireworks', endpoint: 'https://api.fireworks.ai/inference/v1/chat/completions', key: FIREWORKS_API_KEY },
 }
+/** Endpoints can be overridden with env vars (tests point them at a local fake server; production uses the defaults). */
+const endpointOf = (id: keyof typeof PROVIDERS) =>
+  (id === 'fireworks' ? process.env.FIREWORKS_ENDPOINT : process.env.OPENSCALE_ENDPOINT)?.trim() || PROVIDERS[id].endpoint
 /** The provider for a role: <ROLE>_PROVIDER (e.g. TEACHER_PROVIDER) overrides INFERENCE_PROVIDER. */
 export function provider(modelVar?: ModelVar) {
   const roleVar = modelVar ? process.env[modelVar.replace('_MODEL', '_PROVIDER')]?.trim() : ''
   const p = ((roleVar || process.env.INFERENCE_PROVIDER?.trim() || 'openscale').toLowerCase()) as keyof typeof PROVIDERS
   const cfg = PROVIDERS[p]
   if (!cfg) throw new HttpsError('failed-precondition', `Unknown INFERENCE_PROVIDER "${p}"`)
-  return cfg
+  return { ...cfg, endpoint: endpointOf(p), id: p }
 }
 function apiKey(modelVar: ModelVar): string {
   const p = provider(modelVar)
@@ -76,13 +79,13 @@ interface Route {
 }
 function routesFor(v: ModelVar): Route[] {
   const p = provider(v)
-  const primary: Route = { id: p === PROVIDERS.fireworks ? 'fireworks' : 'openscale', name: p.name, endpoint: p.endpoint, model: modelFor(v), key: () => apiKey(v) }
+  const primary: Route = { id: p.id, name: p.name, endpoint: p.endpoint, model: modelFor(v), key: () => apiKey(v) }
   const fbName = process.env[v.replace('_MODEL', '_FALLBACK_PROVIDER')]?.trim().toLowerCase() as keyof typeof PROVIDERS | undefined
   const fbModel = process.env[v.replace('_MODEL', '_FALLBACK_MODEL')]?.trim()
   const fb = fbName && fbModel ? PROVIDERS[fbName] : undefined
   if (!fb || fb === p) return [primary]
   const fallback: Route = {
-    id: fbName === 'fireworks' ? 'fireworks' : 'openscale', name: fb.name, endpoint: fb.endpoint, model: fbModel!,
+    id: fbName === 'fireworks' ? 'fireworks' : 'openscale', name: fb.name, endpoint: endpointOf(fbName as keyof typeof PROVIDERS), model: fbModel!,
     key: () => {
       const k = fb.key.value()
       if (!k) throw new HttpsError('failed-precondition', `${fb.key.name} is not set.`)
@@ -143,29 +146,8 @@ export async function chat(modelVar: ModelVar, messages: (ChatMessage | VisionMe
   return { model: route.model, text: json.choices[0]?.message?.content ?? '', ms: Date.now() - started, usage: json.usage, providerId: route.id }
 }
 
-/** Streams the reply text as it is generated (server-sent events). */
-export async function* chatStream(
-  modelVar: ModelVar,
-  messages: ChatMessage[],
-  opts: {
-    maxTokens?: number
-    temperature?: number
-    signal?: AbortSignal
-    onUsage?: (u: { prompt_tokens: number; completion_tokens: number }) => void
-    /** Told which provider answered (the fallback during an outage), for usage metering. */
-    onProvider?: (id: 'fireworks' | 'openscale') => void
-  } = {},
-): AsyncGenerator<string> {
-  const { res, route } = await post(modelVar, {
-    messages, stream: true, stream_options: { include_usage: true },
-    max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
-  }, 'text/event-stream', opts.signal)
-  if (!res.ok || !res.body) {
-    const detail = (await res.text()).slice(0, 300)
-    console.error(`${route.name} stream ${res.status} for ${modelVar}: ${detail}`)
-    throw new HttpsError('unavailable', `${route.name} returned ${res.status}`)
-  }
-  opts.onProvider?.(route.id)
+/** One server-sent-event stream: yields the reply text as it is generated, reporting usage as it goes. */
+async function* sseDeltas(res: Response, onUsage?: (u: { prompt_tokens: number; completion_tokens: number }) => void): AsyncGenerator<string> {
   const decoder = new TextDecoder()
   let buf = ''
   for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
@@ -179,12 +161,99 @@ export async function* chatStream(
       if (data === '[DONE]') return
       try {
         const j = JSON.parse(data)
-        if (j.usage && opts.onUsage) opts.onUsage(j.usage)
+        if (j.usage && onUsage) onUsage(j.usage)
         const delta = j.choices?.[0]?.delta?.content
         if (delta) yield delta as string
       } catch {
         /* ignore keep-alive or partial lines */
       }
     }
+  }
+}
+
+/**
+ * Streams the reply text as it is generated (server-sent events).
+ *
+ * When the role has a fallback provider, both are asked at the same time (a hedged request): the first one to send
+ * reply text wins and the other is cancelled. Waiting for the primary to time out first (2.5 s) and only then trying
+ * the fallback cost 4 s on a slow Fireworks turn; racing them keeps the teacher's first word within about 2 s as long
+ * as either provider is healthy. The cancelled request costs a few hundredths of a cent of prompt tokens.
+ */
+export async function* chatStream(
+  modelVar: ModelVar,
+  messages: ChatMessage[],
+  opts: {
+    maxTokens?: number
+    temperature?: number
+    signal?: AbortSignal
+    onUsage?: (u: { prompt_tokens: number; completion_tokens: number }) => void
+    /** Told which provider answered (the fallback during an outage), for usage metering. */
+    onProvider?: (id: 'fireworks' | 'openscale') => void
+  } = {},
+): AsyncGenerator<string> {
+  const payload = (route: Route) => JSON.stringify({
+    model: route.model, messages, stream: true, stream_options: { include_usage: true },
+    max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
+  })
+  const open = async (route: Route, ctrl: AbortController): Promise<Response> => {
+    const signal = opts.signal ? AbortSignal.any([ctrl.signal, opts.signal]) : ctrl.signal
+    const res = await fetch(route.endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${route.key()}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: payload(route),
+      signal,
+    })
+    if (!res.ok || !res.body) {
+      const detail = (await res.text().catch(() => '')).slice(0, 300)
+      console.error(`${route.name} stream ${res.status} for ${modelVar}: ${detail}`)
+      throw new HttpsError('unavailable', `${route.name} returned ${res.status}`)
+    }
+    return res
+  }
+  const routes = routesFor(modelVar)
+
+  // Single provider (no fallback configured, or the fallback is cooling down): one request, as before.
+  if (routes.length < 2) {
+    const route = routes[0]
+    const ctrl = new AbortController()
+    const res = await open(route, ctrl)
+    opts.onProvider?.(route.id)
+    yield* sseDeltas(res, opts.onUsage)
+    return
+  }
+
+  // Hedged: start both, the first reply text wins.
+  type Opened = { route: Route; ctrl: AbortController; it: AsyncGenerator<string>; first: IteratorResult<string> }
+  const started: { route: Route; ctrl: AbortController }[] = []
+  const attempt = async (route: Route): Promise<Opened> => {
+    const ctrl = new AbortController()
+    started.push({ route, ctrl })
+    const res = await open(route, ctrl)
+    const it = sseDeltas(res, opts.onUsage)
+    const first = await it.next()
+    if (first.done) throw new Error(`${route.name} ended without reply text`)
+    return { route, ctrl, it, first }
+  }
+  let winner: Opened
+  try {
+    winner = await Promise.any(routes.map(attempt))
+  } catch (e) {
+    const why = e instanceof AggregateError ? e.errors.map((x) => (x as Error).message).join('; ') : String(e)
+    console.warn(`No provider answered ${modelVar}: ${why}`)
+    throw new HttpsError('unavailable', 'No AI provider answered.')
+  }
+  // Cancel the other provider(s); their pending promises were already handled by Promise.any.
+  for (const s of started) if (s.route !== winner.route) s.ctrl.abort()
+  opts.onProvider?.(winner.route.id)
+  try {
+    yield winner.first.value as string
+    for (;;) {
+      const next = await winner.it.next()
+      if (next.done) break
+      yield next.value
+    }
+  } catch (e) {
+    // The winning stream broke mid-reply: keep what was already said instead of failing the turn.
+    console.warn(`${winner.route.name} stream broke mid-reply for ${modelVar}: ${(e as Error).message}`)
   }
 }
