@@ -103,8 +103,12 @@ try {
 
   // Practice board toggle
   await db.doc('academies/sunshine').update({ 'settings.showPracticeBoard': false })
+  // Close the earlier 3D pages first: three live WebGL scenes at once starve the headless browser and make clicks flaky.
+  await parent.close().catch(() => undefined)
+  await again.close().catch(() => undefined)
   const owner = await ctx.newPage()
   await owner.goto(`${BASE}/?e2e=1&as=demo-owner@sunshine.demo`)
+  await owner.waitForFunction(() => Boolean((window as unknown as { __academy?: unknown }).__academy), null, { timeout: 60000 })
   await owner.locator('[data-testid=hud-owner-board]').click({ timeout: 40000, noWaitAfter: true })
   check(await until(owner, async () => ((await owner.locator('[data-testid=owner-board]').textContent()) ?? '').includes('turned this off'), 30000), 'the academy can turn the class practice board off')
   await db.doc('academies/sunshine').update({ 'settings.showPracticeBoard': true })

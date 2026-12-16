@@ -214,7 +214,7 @@ try {
     await p.locator('[data-testid=hud-owner-board]').click()
     await p.locator('[data-testid=owner-board]').waitFor()
     check(/\d/.test(await text(p, '[data-testid=practice-minutes]')), `owner's board: practice minutes (${(await text(p, '[data-testid=practice-minutes]')).trim()})`)
-    check((await p.locator('[data-testid=practice-board]').count()) > 0, "owner's board: the practice board shows")
+    check(await until(p, async () => (await p.locator('[data-testid=practice-board]').count()) > 0, 10000), "owner's board: the practice board shows")
     check(await until(p, async () => /Fireworks|OpenScale/.test(await text(p, '[data-testid=speed-card]')), 10000), "owner's board: the AI speed card shows metered roles")
     await p.locator('[data-testid=run-billing]').click()
     check(await until(p, async () => /\d+ .*\(\d{4}-\d{2}, test\).*\d+/.test(await text(p, '[data-testid=board-result]')), 60000),

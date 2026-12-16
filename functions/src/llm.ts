@@ -63,7 +63,7 @@ export interface ChatResult {
 // start answering within PRIMARY_HEADERS_MS, or returns 5xx/429, the same request goes to the fallback. After a failure
 // the primary is skipped for COOLDOWN_MS, so an outage costs one slow turn, not every turn. Only before the first byte:
 // a reply that already started streaming is never switched mid-sentence.
-const PRIMARY_HEADERS_MS = 4000 // a healthy Fireworks starts answering in well under 1 s
+const PRIMARY_HEADERS_MS = 2500 // a healthy Fireworks starts answering in well under 1 s; slower means switch to the fallback
 const COOLDOWN_MS = 60_000
 const primaryDownUntil: Partial<Record<ModelVar, number>> = {}
 

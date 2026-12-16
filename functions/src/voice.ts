@@ -18,8 +18,8 @@ import { speakable } from './speakable.js'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
-// ElevenLabs key: ELEVENLABS_API_KEY in Secret Manager, exposed to these functions as an env var (see ELEVEN_SECRETS below).
-export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+// ElevenLabs key: ELEVENLABS_API_KEY in Secret Manager, exposed to these functions as an env var.
+export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, 'ELEVENLABS_API_KEY']
 
 type Provider = 'elevenlabs' | 'gemini' | 'google' | 'polly'
 const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'elevenlabs') as Provider
