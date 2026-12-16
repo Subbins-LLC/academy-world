@@ -237,6 +237,28 @@ export const TEACHER_STATIONS: Record<TeacherId, { room: RoomId; pos: Vec2 }> = 
 const teacherSpot = ([x, z]: Vec2): Rect => ({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.4, maxZ: z + 0.4 })
 export const TEACHER_SPOT: Rect = teacherSpot(TEACHER_STATIONS['ms-kim'].pos)
 
+// Courtyard dressing (Dec 15 polish): flower beds, benches and lamps around the plaza.
+// Beds and benches block walking, so nobody walks through them; they sit off the paths from the spawn to every door.
+export const FLOWER_BEDS: { x: number; z: number; w: number; d: number }[] = [
+  { x: -4.2, z: -5.35, w: 2.6, d: 0.7 },
+  { x: 4.2, z: -5.35, w: 2.6, d: 0.7 },
+  { x: -4.2, z: 9.4, w: 2.6, d: 0.7 },
+  { x: 4.2, z: 9.4, w: 2.6, d: 0.7 },
+  { x: -9.3, z: 5.6, w: 0.7, d: 2.6 },
+  { x: 9.3, z: 5.6, w: 0.7, d: 2.6 },
+  { x: -9.3, z: -3.0, w: 0.7, d: 2.2 },
+  { x: 9.3, z: -3.0, w: 0.7, d: 2.2 },
+]
+export const BENCHES: { x: number; z: number; rotY: number }[] = [
+  { x: -6.8, z: 5.6, rotY: Math.PI / 2 },
+  { x: 6.8, z: 5.6, rotY: -Math.PI / 2 },
+]
+export const LAMPS: Vec2[] = [[-2.4, -1.5], [2.4, -1.5], [-2.4, 3.6], [2.4, 3.6]]
+const decor: Rect[] = [
+  ...FLOWER_BEDS.map((b) => ({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2 })),
+  ...BENCHES.map((b) => ({ minX: b.x - 0.35, maxX: b.x + 0.35, minZ: b.z - 0.9, maxZ: b.z + 0.9 })),
+]
+
 export const COLLIDERS: Rect[] = [
   ...WALLS,
   ...PROPS.map((p) => p.rect),
@@ -244,6 +266,7 @@ export const COLLIDERS: Rect[] = [
   ...Object.values(TEACHER_STATIONS).map((t) => teacherSpot(t.pos)),
   staffSpot(STAFF.frontDesk.pos),
   staffSpot(STAFF.billing.pos),
+  ...decor,
 ]
 
 const inRect = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ

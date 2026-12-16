@@ -65,6 +65,10 @@ try {
 
   // Wait for the teacher to finish talking (or a few seconds in headless with no voices)
   await until(page, async () => (await phase(page)) === 'listening', 20000)
+  check((await page.locator('[data-testid=remembers]').count()) > 0, '"What Ms. Kim remembers" is on the board')
+  check((await page.locator('[data-testid=say-slower]').count()) > 0, '"Say it slower" is offered')
+  await page.locator('[data-testid=say-slower]').click()
+  await page.waitForTimeout(700)
 
   // Student sentence with a mistake
   await page.locator('[data-testid=type-box]').fill(SENTENCE)

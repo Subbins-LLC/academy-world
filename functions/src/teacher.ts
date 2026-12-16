@@ -453,3 +453,19 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const end = turn >= (lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns) - 1
   return { fix, say: said.join(' '), hints, turn, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
 })
+
+/** Repeats the teacher's last sentence more slowly (the "Say it slower" button in the lesson). */
+export const saySlower = onCall({ secrets: VOICE_SECRETS, timeoutSeconds: 30, minInstances: 0, concurrency: 40 }, async (req) => {
+  const t0 = Date.now()
+  const who = resolveStudent(req)
+  const text = String(req.data?.text ?? '').slice(0, 400).trim()
+  if (!text) throw new HttpsError('invalid-argument', 'text is required')
+  const ctx = await loadStudent(who.studentId)
+  if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
+  const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
+  const base = PROFILES[ctx.level].rate * ctx.teacher.rate
+  const rate = Math.max(0.55, Math.min(1, base * 0.72))
+  const audio = await synthesize(text, voice, rate, ctx.teacher.voiceStyle)
+  void meter(who.academyId, { kind: 'lesson', calls: 0, ttsChars: text.length })
+  return { audio: audio?.toString('base64') ?? null, ms: Date.now() - t0 }
+})

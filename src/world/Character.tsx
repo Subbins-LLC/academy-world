@@ -87,19 +87,28 @@ export function useCharacter(name: CharacterName): CharacterRig {
         }
       },
       play(clipName, fade = 0.3) {
-        if (r.current === clipName || !actions[clipName]) return
         const next = actions[clipName]
+        if (!next || (r.current === clipName && next.isRunning())) return
         const prev = actions[r.current]
         next.reset().setEffectiveWeight(1).fadeIn(fade).play()
-        prev?.fadeOut(fade)
+        if (prev && prev !== next) prev.fadeOut(fade)
         // The very first clip is applied at once, so no frame ever shows the bind (T) pose.
-        if (!prev) r.mixer.update(0)
+        if (!prev || !prev.isRunning()) r.mixer.update(0)
         r.current = clipName
       },
     }
+    // Apply the idle pose right away, before the first frame is drawn, so no one ever flashes the bind (T) pose.
+    if (actions['Idle_Loop']) r.play('Idle_Loop', 0)
     return r
   }, [gltf])
-  useEffect(() => () => void rig.mixer.stopAllAction(), [rig])
+  useEffect(
+    () => () => {
+      // StrictMode mounts, unmounts and mounts again in development: clear the current clip so the next play applies it.
+      rig.mixer.stopAllAction()
+      rig.current = ''
+    },
+    [rig],
+  )
   return rig
 }
 

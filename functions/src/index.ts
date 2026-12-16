@@ -43,7 +43,7 @@ export const ping = onCall(withKey, async (req) => {
 })
 
 // The teacher (streaming, with memory). Warm-up is teacherTurn({ warm: true }) so it wakes the same instance.
-export { teacherTurn } from './teacher.js'
+export { teacherTurn, saySlower } from './teacher.js'
 export { finishLesson } from './memory.js'
 export { billingRun, frontDesk } from './office.js'
 export { writeReports } from './reports.js'

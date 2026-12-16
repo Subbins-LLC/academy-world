@@ -42,6 +42,20 @@ export function unlockSound() {
   if (ctx.state === 'suspended') void ctx.resume()
 }
 
+// Every button gets a soft click, so the whole app feels responsive (one listener, capture phase).
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = (e.target as HTMLElement | null)?.closest?.('button, [role=button]') as HTMLButtonElement | null
+      if (!el || el.disabled) return
+      if (!ctx) unlockSound()
+      void play('click', 0.14)
+    },
+    true,
+  )
+}
+
 async function load(url: string): Promise<AudioBuffer | null> {
   if (!ctx) return null
   if (buffers.has(url)) return buffers.get(url)!
@@ -108,4 +122,10 @@ export function stopRoomTone() {
     /* already stopped */
   }
   tone = null
+}
+
+/** Lower the room tone while the teacher speaks, so her voice sits clearly on top of it. */
+export function duckRoomTone(on: boolean) {
+  if (!tone || !ctx) return
+  tone.gain.gain.setTargetAtTime(on ? 0.012 : 0.045, ctx.currentTime, 0.12)
 }

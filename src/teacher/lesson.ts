@@ -97,6 +97,7 @@ type StreamEvent =
 interface TurnResult { end: boolean; turn: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
+const saySlowerFn = httpsCallable<{ text: string }, { audio: string | null; ms: number }>(functions, 'saySlower')
 const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes; placement: { level: string; reason: string } | null; habit: { streak: number; newBadges: string[] } | null }>(functions, 'finishLesson')
 
 /** How the last answers went, for live difficulty (Phase 11). */
@@ -265,6 +266,7 @@ export function setInterim(interim: string) {
 
 function finish() {
   if (state.phase === 'done') return
+  void play('correct', 0.3) // a soft chime as the scorecard appears
   set({ phase: 'done' })
   getTeacher().setMood('happy')
   getTeacher().gesture('wave')
@@ -302,6 +304,30 @@ export function endLesson() {
 
 export function retrySave() {
   void saveLesson()
+}
+
+/** The teacher's latest sentence (for the "Say it slower" button). */
+export function lastTeacherText(): string {
+  for (let i = state.turns.length - 1; i >= 0; i--) {
+    const t = state.turns[i]
+    if (t.who === 'teacher' && t.text.trim()) return t.text.trim()
+  }
+  return ''
+}
+
+/** Repeat the teacher's last sentence more slowly, in her own voice. */
+export async function saySlower() {
+  const text = lastTeacherText()
+  if (!text || state.phase !== 'listening' || state.end) return
+  unlockAudio()
+  const t = getTeacher()
+  t.stop()
+  try {
+    const r = await saySlowerFn({ text: text.slice(-400) })
+    if (r.data.audio) t.speak({ text, audio: r.data.audio })
+  } catch (e) {
+    console.error(e)
+  }
 }
 
 export function leaveLesson() {

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
-import { getLesson, leaveLesson, retrySave, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { db } from '../lib/firebase'
+import { useSession } from '../lib/session'
+import { getLesson, lastTeacherText, leaveLesson, retrySave, saySlower, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
 import { usePhone } from '../lib/useMedia'
 import { Picture } from './pictures'
@@ -41,6 +44,14 @@ export function LessonUI() {
   const [typed, setTyped] = useState('')
   const boardEnd = useRef<HTMLDivElement>(null)
   const voiceIn = canListen()
+  const { profile } = useSession()
+  // What Ms. Kim remembers about this student, shown on the board (the star of the lesson, visible before she speaks).
+  const [memory, setMemory] = useState<{ goals?: string[]; mistakes?: string[]; interests?: string[]; nextGoal?: string } | null>(null)
+  useEffect(() => {
+    const sid = profile?.studentId
+    if (!sid || !s.active) return
+    return onSnapshot(doc(db, 'memory', sid), (d) => setMemory(d.exists() ? (d.data() as typeof memory) : null), () => undefined)
+  }, [profile?.studentId, s.active])
 
   // Hold Space to talk (not while typing)
   useEffect(() => {
@@ -107,6 +118,22 @@ export function LessonUI() {
             {t('score')} {s.score}
           </div>
         </div>
+        {(memory?.nextGoal || memory?.goals?.length || memory?.mistakes?.length || memory?.interests?.length) ? (
+          <details data-testid="remembers" className="mb-2 shrink-0 rounded-lg bg-white/10 px-2 py-1 text-xs text-emerald-50 open:bg-white/15">
+            <summary className="cursor-pointer select-none font-semibold text-amber-200">🧠 {t('remembers')}</summary>
+            <div className="mt-1 space-y-0.5">
+              {(memory.nextGoal || memory.goals?.[0]) && (
+                <div><span className="font-semibold text-emerald-200">{t('remembersGoal')}:</span> {memory.nextGoal || memory.goals?.[0]}</div>
+              )}
+              {!!memory.mistakes?.length && (
+                <div><span className="font-semibold text-amber-200">{t('remembersWorking')}:</span> {memory.mistakes.slice(0, 2).join(' · ')}</div>
+              )}
+              {!!memory.interests?.length && (
+                <div><span className="font-semibold text-sky-200">{t('remembersLikes')}:</span> {memory.interests.slice(0, 4).join(', ')}</div>
+              )}
+            </div>
+          </details>
+        ) : null}
         {s.lessonType === 'picture' && s.pictureId && (
           <div data-testid="board-picture" className="mb-2 h-36 shrink-0 overflow-hidden rounded-lg border-4 border-amber-100 bg-white">
             <Picture id={s.pictureId} />
@@ -146,6 +173,11 @@ export function LessonUI() {
       {/* Controls */}
       {s.phase !== 'done' && (
         <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] mx-auto flex w-[min(900px,95%)] flex-col items-center gap-2">
+          {s.phase === 'listening' && !s.end && lastTeacherText() && (
+            <button data-testid="say-slower" onClick={() => void saySlower()} className="pointer-events-auto rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-indigo-700 shadow hover:bg-white">
+              🔁 {t('saySlower')}
+            </button>
+          )}
           {s.hints.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2">
               {s.hints.map((h) => (

@@ -3,6 +3,7 @@
 
 import { speakable } from '../../functions/src/speakable'
 import { teacherBody } from './body'
+import { duckRoomTone } from '../sound/sound'
 
 // ---------- Teacher voice (speech synthesis) ----------
 
@@ -241,10 +242,12 @@ export class Speaker {
     if (canSpeak()) speechSynthesis.cancel()
     this.setSpeaking(false)
     this.busy = false
+    duckRoomTone(false)
   }
 
   private setSpeaking(on: boolean) {
     teacherBody.speaking = on
+    duckRoomTone(on)
     cancelAnimationFrame(this.mouthTimer)
     if (!on) {
       teacherBody.mouth = 0
@@ -319,6 +322,7 @@ export class Speaker {
   private startAnalyserMouth(analyser: AnalyserNode) {
     cancelAnimationFrame(this.mouthTimer)
     teacherBody.speaking = true
+    duckRoomTone(true)
     const data = new Uint8Array(analyser.fftSize)
     const tick = () => {
       analyser.getByteTimeDomainData(data)
@@ -344,6 +348,7 @@ export class Speaker {
     this.source = src
     cancelAnimationFrame(this.mouthTimer)
     teacherBody.speaking = true
+    duckRoomTone(true)
     const tick = () => {
       analyser.getByteTimeDomainData(data)
       let sum = 0
