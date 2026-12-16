@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { playerState } from './Player'
 import { DOORS } from './layout'
 import { BENCHES, FLOWER_BEDS, LAMPS, PROPS, ROOMS, WALL_HEIGHT, WALLS, type Rect, type RoomId } from './layout'
+import { surfaceTexture, type SurfaceKind } from './surfaces'
 
 const size = (r: Rect) => [r.maxX - r.minX, r.maxZ - r.minZ] as const
 const center = (r: Rect) => [(r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2] as const
@@ -20,17 +21,43 @@ function Block({ rect, height, color }: { rect: Rect; height: number; color: str
   )
 }
 
+/**
+ * A stylised broadleaf crown: three overlapping faceted blobs, merged into one geometry (one draw per tree kind).
+ * Vertex colours shade the underside darker and the top lighter, so crowns read as round under any light.
+ */
+function crownGeometry(seed: number): THREE.BufferGeometry {
+  let s = seed
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const blobs = [
+    new THREE.IcosahedronGeometry(0.95, 1).translate(0, 1.95, 0),
+    new THREE.IcosahedronGeometry(0.7, 1).translate(0.55, 1.6 + rnd() * 0.2, 0.2),
+    new THREE.IcosahedronGeometry(0.68, 1).translate(-0.5, 1.7 + rnd() * 0.2, -0.25),
+    new THREE.IcosahedronGeometry(0.55, 1).translate(0.05, 2.55, 0.1),
+  ]
+  const geo = BufferGeometryUtils.mergeGeometries(blobs.map((b) => b.toNonIndexed()), false)!
+  const pos = geo.getAttribute('position')
+  const col = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    // jitter the facets a little so blobs aren't perfect spheres
+    const y = pos.getY(i)
+    const shade = 0.62 + Math.min(1, Math.max(0, (y - 1.0) / 2.0)) * 0.45
+    col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = shade
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+const TRUNK_GEO = new THREE.CylinderGeometry(0.12, 0.2, 1.4, 7).translate(0, 0.7, 0)
+const CROWN_GEO = crownGeometry(3)
+const TRUNK_MAT = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.9, flatShading: true })
+const CROWN_MAT = new THREE.MeshStandardMaterial({ color: '#58a35a', roughness: 0.85, flatShading: true, vertexColors: true })
+
 function Tree({ x, z }: { x: number; z: number }) {
+  // Courtyard trees stay small enough not to hide the academy sign or the doors from the follow camera.
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.5, 0]} castShadow>
-        <cylinderGeometry args={[0.15, 0.2, 1, 6]} />
-        <meshStandardMaterial color="#7a5230" flatShading />
-      </mesh>
-      <mesh position={[0, 1.5, 0]} castShadow>
-        <coneGeometry args={[0.8, 1.6, 6]} />
-        <meshStandardMaterial color="#3f8f4a" flatShading />
-      </mesh>
+    <group position={[x, 0, z]} scale={0.72}>
+      <mesh geometry={TRUNK_GEO} material={TRUNK_MAT} castShadow />
+      <mesh geometry={CROWN_GEO} material={CROWN_MAT} castShadow receiveShadow />
     </group>
   )
 }
@@ -99,11 +126,32 @@ function Walls() {
     })
     return BufferGeometryUtils.mergeGeometries(parts, false)!
   }, [])
-  useEffect(() => () => geo.dispose(), [geo])
+  // Trim, merged the same way: a wooden baseboard and a light stone cap along the top of every wall.
+  const [base, cap] = useMemo(() => {
+    const strip = (h: number, y: number, grow: number) =>
+      BufferGeometryUtils.mergeGeometries(
+        WALLS.map((w) => {
+          const [sx, sz] = size(w)
+          const [cx, cz] = center(w)
+          return new THREE.BoxGeometry(sx + grow * 2, h, sz + grow * 2).translate(cx, y, cz)
+        }),
+        false,
+      )!
+    return [strip(0.16, 0.08, 0.025), strip(0.09, WALL_HEIGHT + 0.03, 0.06)]
+  }, [])
+  useEffect(() => () => [geo, base, cap].forEach((g) => g.dispose()), [geo, base, cap])
   return (
-    <mesh geometry={geo} castShadow receiveShadow>
-      <meshStandardMaterial color="#f7f3ea" flatShading />
-    </mesh>
+    <group>
+      <mesh geometry={geo} castShadow receiveShadow>
+        <meshStandardMaterial color="#f3eadb" roughness={0.92} />
+      </mesh>
+      <mesh geometry={base} receiveShadow>
+        <meshStandardMaterial color="#a8774b" roughness={0.7} />
+      </mesh>
+      <mesh geometry={cap} castShadow receiveShadow>
+        <meshStandardMaterial color="#d9ccb4" roughness={0.85} />
+      </mesh>
+    </group>
   )
 }
 
@@ -127,12 +175,15 @@ const FOREST: { x: number; z: number; s: number }[] = (() => {
 
 function Forest() {
   const [trunks, crowns] = useMemo(() => {
-    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 1.2, 6).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ color: '#7a5230', flatShading: true }), FOREST.length)
-    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.6, 7).translate(0, 2.4, 0), new THREE.MeshStandardMaterial({ color: '#3f8f4a', flatShading: true }), FOREST.length)
+    const trunk = new THREE.InstancedMesh(TRUNK_GEO, TRUNK_MAT, FOREST.length)
+    // White base colour: each instance's own green times the crown's vertex shading.
+    const crown = new THREE.InstancedMesh(CROWN_GEO, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true, vertexColors: true }), FOREST.length)
     const m = new THREE.Matrix4()
-    const greens = ['#3f8f4a', '#4a9a52', '#357a3f', '#5aa65e']
+    const q = new THREE.Quaternion()
+    const greens = ['#4f9a4f', '#5eab55', '#3f8a48', '#6db35c', '#8fbf5a', '#4a9460']
     FOREST.forEach((t, i) => {
-      m.makeScale(t.s, t.s, t.s).setPosition(t.x, 0, t.z)
+      q.setFromAxisAngle(new THREE.Object3D().up, i * 2.399)
+      m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(t.s * 1.25, t.s * 1.25, t.s * 1.25))
       trunk.setMatrixAt(i, m)
       crown.setMatrixAt(i, m)
       crown.setColorAt(i, new THREE.Color(greens[i % greens.length]))
@@ -231,6 +282,39 @@ function useGrassTexture(repeatX = 26, repeatY = 26) {
   }, [repeatX, repeatY])
   useEffect(() => () => tex.dispose(), [tex])
   return tex
+}
+
+/**
+ * Lawn material: the grass texture, plus broad patches of lighter and deeper green in world space (value noise in
+ * the shader), so the repeating texture never shows a visible grid from the fly-over or the follow camera.
+ */
+const lawnCache = new WeakMap<THREE.Texture, THREE.MeshStandardMaterial>()
+function lawnMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
+  const hit = lawnCache.get(map)
+  if (hit) return hit
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95 })
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vWorldXZ;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorldXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec2 vWorldXZ;
+        float lhash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float lnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(lhash(i), lhash(i+vec2(1,0)), f.x), mix(lhash(i+vec2(0,1)), lhash(i+vec2(1,1)), f.x), f.y); }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float pn = lnoise(vWorldXZ * 0.09) * 0.65 + lnoise(vWorldXZ * 0.31) * 0.35;
+        diffuseColor.rgb *= mix(vec3(0.86, 0.92, 0.82), vec3(1.08, 1.06, 0.94), pn);`,
+      )
+  }
+  lawnCache.set(map, m)
+  return m
 }
 
 const FLOWER_COLORS = ['#f472b6', '#facc15', '#ffffff', '#a78bfa', '#fb7185', '#60a5fa', '#fb923c']
@@ -407,6 +491,18 @@ function Chalkboard({ x = 0, title = 'Welcome!', frame = '#8b5a2b', board = '#2f
   )
 }
 
+// Each room's floor: classrooms and the library in warm wood, office and owner's room in glazed tiles, the lounge carpeted.
+const FLOOR_KIND: Partial<Record<RoomId, [SurfaceKind, number]>> = {
+  classroom: ['planks', 3.2],
+  lunaRoom: ['planks', 3.2],
+  maxRoom: ['planks', 3.2],
+  library: ['planks', 3.2],
+  teachers: ['planks', 3.2],
+  office: ['tiles', 2.4],
+  owner: ['tiles', 2.4],
+  lounge: ['carpet', 2],
+}
+
 export function Campus({ onGroundClick, academyName, academyColor }: { onGroundClick: (x: number, z: number) => void; academyName: string; academyColor: string }) {
   const click = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
@@ -414,12 +510,24 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
   }
   const grass = useGrassTexture()
   const yardGrass = useGrassTexture(3.25, 2.6)
+  const plaza = useMemo(() => surfaceTexture('pavers', '#ddcfb0', 5, 5, 1.25), [])
+  const pavers = useMemo(() => [surfaceTexture('pavers', '#e6dac0', 2.2, 16, 1.6), surfaceTexture('pavers', '#e6dac0', 20, 2.2, 1.6)], [])
+  const floors = useMemo(
+    () =>
+      Object.fromEntries(
+        (Object.keys(ROOMS) as RoomId[]).filter((id) => id !== 'courtyard').map((id) => {
+          const [w, d] = size(ROOMS[id].rect)
+          const [kind, metres] = FLOOR_KIND[id] ?? ['planks', 3]
+          return [id, surfaceTexture(kind, ROOMS[id].floor, w, d, metres)]
+        }),
+      ) as Record<RoomId, THREE.Texture>,
+    [],
+  )
   return (
     <group>
       {/* Grass around the campus; clicks outside rooms are ignored by the path planner */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.02, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.02, 0]} receiveShadow material={lawnMaterial(grass)}>
         <planeGeometry args={[160, 160]} />
-        <meshStandardMaterial map={grass} />
       </mesh>
 
       {/* Stone paths from every door to the central plaza (walkable: clicks on them still move the avatar) */}
@@ -430,12 +538,12 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
         // Decals sit 1 cm apart and push forward in depth (polygonOffset), so they never z-fight far away.
         <mesh key={i} rotation-x={-Math.PI / 2} position={p.pos} receiveShadow onPointerDown={click}>
           <planeGeometry args={p.args} />
-          <meshStandardMaterial color="#eadfc6" roughness={0.95} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
+          <meshStandardMaterial map={pavers[i]} roughness={0.95} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
         </mesh>
       ))}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 1]} receiveShadow onPointerDown={click}>
         <circleGeometry args={[2.5, 40]} />
-        <meshStandardMaterial color="#e2d5b8" roughness={0.95} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
+        <meshStandardMaterial map={plaza} roughness={0.95} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, 1]} receiveShadow onPointerDown={click}>
         <ringGeometry args={[1.55, 1.75, 40]} />
@@ -443,14 +551,14 @@ export function Campus({ onGroundClick, academyName, academyColor }: { onGroundC
       </mesh>
 
       {(Object.keys(ROOMS) as RoomId[]).map((id) => {
-        const { rect, floor } = ROOMS[id]
+        const { rect } = ROOMS[id]
         const [w, d] = size(rect)
         const [x, z] = center(rect)
         return (
           <group key={id}>
             <mesh rotation-x={-Math.PI / 2} position={[x, id === 'courtyard' ? 0 : 0.01, z]} receiveShadow onPointerDown={click}>
               <planeGeometry args={[w, d]} />
-              {id === 'courtyard' ? <meshStandardMaterial map={yardGrass} /> : <meshStandardMaterial color={floor} />}
+              {id === 'courtyard' ? <primitive object={lawnMaterial(yardGrass)} attach="material" /> : <meshStandardMaterial map={floors[id]} roughness={FLOOR_KIND[id]?.[0] === 'tiles' ? 0.45 : 0.78} envMapIntensity={0.6} />}
             </mesh>
           </group>
         )

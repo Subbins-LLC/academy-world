@@ -34,7 +34,13 @@ try {
   await page.waitForTimeout(1500)
 
   // Rendering budget
-  const info = (await page.evaluate('window.__scene.info()')) as { calls: number; triangles: number }
+  // Median of five frames: a single frame right after load can spike (one-off environment and shader warm-up passes).
+  const samples: { calls: number; triangles: number }[] = []
+  for (let i = 0; i < 5; i++) {
+    samples.push((await page.evaluate('window.__scene.info()')) as { calls: number; triangles: number })
+    await page.waitForTimeout(300)
+  }
+  const info = samples.sort((a, b) => a.calls - b.calls)[2]
   console.log(`      render: ${info.calls} draw calls, ${info.triangles.toLocaleString()} triangles`)
   // A laptop or iPad GPU handles this comfortably (well under 500 including the shadow pass).
   check(info.calls > 0 && info.calls < 350, `draw calls are in budget (${info.calls})`)

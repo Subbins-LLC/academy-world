@@ -30,6 +30,7 @@ import { DOORS, STAFF, TEACHER_STATIONS, WALL_HEIGHT, type RoomId, type TeacherI
 import { setStageTeacher, stage } from './stage'
 import { intro, Player, playerState } from './Player'
 import { Sky } from './Sky'
+import { Effects, pickQuality, SceneEnvironment } from './Effects'
 import { Beacon } from './Beacon'
 import { GuideCard } from './GuideCard'
 import { LoadingScreen, SceneReady } from './LoadingScreen'
@@ -75,6 +76,7 @@ export function Game() {
   const [spot, setSpot] = useState<Spot>(null)
   const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
   const touchScreen = useTouch()
+  const [quality] = useState(pickQuality)
   const launch = useLaunchSteps() // a new academy's setup progress (null for the demo academy)
   const launchLeft = launch ? launch.filter((s) => !s.done).length : 0
   // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
@@ -269,11 +271,16 @@ export function Game() {
   return (
     <div className="relative h-full w-full">
       {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
-      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, 1.5]} gl={{ toneMapping: 4, toneMappingExposure: 1.0 }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
+      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, quality === 'low' ? 1.25 : 1.5]}
+        // Anti-aliasing comes from the SMAA pass in <Effects>; tone mapping happens there too (the composer turns it off here).
+        gl={{ antialias: false, toneMapping: 4, toneMappingExposure: 0.92, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
         <SceneStats />
         <Sky />
-        <hemisphereLight args={['#fff8ec', '#b8b0a0', 1.0]} />
-        <ambientLight intensity={0.18} />
+        {/* Soft distance haze in the sky's horizon colour: the forest fades into the landscape instead of ending. */}
+        <fog attach="fog" args={['#e4eef6', 42, 120]} />
+        <SceneEnvironment />
+        <hemisphereLight args={['#fff8ec', '#9fb69a', 0.75]} />
+        <ambientLight intensity={0.1} />
         {/* warm fill light on the AI teacher, so her face reads well in the close-up */}
         <pointLight position={[myStation.pos[0] + 0.6, 2.4, myStation.pos[1] + 2.2]} intensity={6} distance={7} decay={1.6} color="#fff1dc" />
         <directionalLight position={[18, 26, 14]} intensity={1.85} color="#ffe9c9" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
@@ -307,6 +314,7 @@ export function Game() {
         <Proximity onChange={setSpot} onOther={setOtherTeacher} />
         <LabelProjector />
         <FramePraise praise={praise} />
+        <Effects quality={quality} />
       </Canvas>
       <LabelLayer labels={labels} />
       <LoadingScreen ready={sceneReady} />
@@ -480,7 +488,16 @@ function SceneStats() {
   const { gl, camera } = useThree()
   // Rolling record of the last few hundred frame times, for the graphics audit (fps, long frames).
   const frames = useRef<number[]>([])
+  // The post-processing composer renders several passes a frame, and three.js would reset its counters on each one.
+  // Count a whole frame instead (shadow pass + scene + effects): snapshot at the start of the next frame, then reset.
+  const last = useRef({ calls: 0, triangles: 0 })
+  useEffect(() => {
+    gl.info.autoReset = false
+    return () => { gl.info.autoReset = true }
+  }, [gl])
   useFrame((_, dt) => {
+    last.current = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
+    gl.info.reset()
     const f = frames.current
     f.push(dt * 1000)
     if (f.length > 600) f.shift()
@@ -488,7 +505,7 @@ function SceneStats() {
   useEffect(() => {
     if (!import.meta.env.DEV && !location.search.includes('e2e')) return
     ;(window as unknown as { __scene: unknown }).__scene = {
-      info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+      info: () => ({ ...last.current }),
       doors: () => ({ ...doorState }),
       praised: () => teacherBody.praisedAt,
       cam: () => camera.position.toArray(),
