@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { functions } from '../lib/firebase'
 import { createBrowserTeacher, type Teacher } from './teacher'
 import { unlockAudio } from './voice'
-import { play, startRoomTone, stopRoomTone, unlockSound } from '../sound/sound'
+import { duckMusic, play, startRoomTone, stopRoomTone, unlockSound } from '../sound/sound'
 import { teacherBody } from './body'
 
 export interface Turn {
@@ -234,6 +234,7 @@ export async function startLesson(lessonType = 'unit', pictureId: string | null 
   unlockSound()
   void play('bell', 0.4)
   startRoomTone()
+  duckMusic(true)
   const t = getTeacher()
   t.stop()
   set({ ...initial, active: true, phase: 'starting', startedAt: Date.now(), lessonType, pictureId, missionFocus })
@@ -332,6 +333,7 @@ export async function saySlower() {
 
 export function leaveLesson() {
   stopRoomTone()
+  duckMusic(false)
   getTeacher().stop()
   getTeacher().setMood('neutral')
   set({ ...initial })

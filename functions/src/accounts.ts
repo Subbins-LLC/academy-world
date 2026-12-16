@@ -29,7 +29,7 @@ export const createAcademy = onCall({ timeoutSeconds: 30 }, async (req) => {
   await db.runTransaction(async (tx) => {
     tx.set(db.doc(`academies/${academyId}`), {
       name, ownerUid: req.auth!.uid, createdAt: now, demo: false,
-      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'en-US-Chirp3-HD-Sulafat', lessonLength: 'normal', color: '#f97316' },
+      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316' },
     })
     tx.set(db.doc(`users/${req.auth!.uid}`), { displayName: ownerName, email: req.auth!.token.email ?? null, role: 'owner', academyId })
     tx.set(db.collection('staffLog').doc(), { academyId, at: now, who: 'owner', what: `${ownerName} created ${name}` })

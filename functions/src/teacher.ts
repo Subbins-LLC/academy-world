@@ -3,7 +3,7 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
-import { canStreamVoice, synthesize, synthesizeStream, VOICE_SECRETS } from './voice.js'
+import { canStreamVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
@@ -39,7 +39,7 @@ export async function loadAcademy(academyId: string, fresh = false): Promise<Aca
   const s: AcademySettings = {
     name: String(d.name ?? DEFAULT_SETTINGS.name),
     teacherName: String(st.teacherName ?? d.teacher?.name ?? DEFAULT_SETTINGS.teacherName).slice(0, 40),
-    teacherVoice: typeof st.teacherVoice === 'string' && /^en-US-Chirp3-HD-[A-Za-z]+$/.test(st.teacherVoice) ? st.teacherVoice : null,
+    teacherVoice: typeof st.teacherVoice === 'string' && (/^en-US-Chirp3-HD-[A-Za-z]+$/.test(st.teacherVoice) || /^[A-Za-z0-9]{20}$/.test(st.teacherVoice)) ? st.teacherVoice : null,
     teacherLook: String(st.teacherLook ?? DEFAULT_SETTINGS.teacherLook),
     lessonTurns: LESSON_LENGTH[String(st.lessonLength ?? 'normal')] ?? 6,
   }
@@ -300,7 +300,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   // Warm-up ping when the student walks into the classroom: wakes this instance and preloads the student.
   if (data.warm) {
     // Also open the voice connection now, so the first greeting isn't slowed by connection setup.
-    await Promise.all([loadStudent(who.studentId, true), synthesize('Hi.')])
+    await Promise.all([loadStudent(who.studentId, true), synthesize('Hi.', null, undefined, undefined, { elevenModel: 'eleven_flash_v2_5' })])
     return { warm: true, ms: Date.now() - t0 }
   }
 
@@ -353,9 +353,10 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
     const rate = PROFILES[ctx.level].rate * ctx.teacher.rate
     const voiceStyle = ctx.teacher.voiceStyle
+    const vopts = { elevenVoice: teacherElevenVoice(ctx.teacher.id, ctx.teacher.elevenVoice) }
     if (!canStreamVoice()) {
       // Non-streaming voice (Chirp 3 HD / Polly): one complete clip per sentence.
-      const audio = synthesize(ev.text, voice, rate, voiceStyle)
+      const audio = synthesize(ev.text, voice, rate, voiceStyle, vopts)
       audioTasks.push(
         (async () => {
           const clip = (await audio)?.toString('base64') ?? null
@@ -372,7 +373,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
       (async () => {
         let streaming = false
         try {
-          for await (const chunk of synthesizeStream(ev.text, voice, rate, voiceStyle)) {
+          for await (const chunk of synthesizeStream(ev.text, voice, rate, voiceStyle, vopts)) {
             if (!streaming) {
               streaming = true
               if (!firstMs) firstMs = Date.now() - t0
@@ -387,7 +388,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
           return
         }
         // The stream failed before any audio: try a complete clip (Chirp 3 HD fallback), else the browser voice.
-        const clip = (await synthesize(ev.text, voice, rate, voiceStyle))?.toString('base64') ?? null
+        const clip = (await synthesize(ev.text, voice, rate, voiceStyle, vopts))?.toString('base64') ?? null
         await emit({ type: 'sayClip', id, audio: clip })
         await emit({ type: 'sayEnd', id })
       })(),
@@ -464,8 +465,9 @@ export const saySlower = onCall({ secrets: VOICE_SECRETS, timeoutSeconds: 30, mi
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
   const base = PROFILES[ctx.level].rate * ctx.teacher.rate
-  const rate = Math.max(0.55, Math.min(1, base * 0.72))
-  const audio = await synthesize(text, voice, rate, ctx.teacher.voiceStyle)
+  const rate = Math.max(0.7, Math.min(1, base * 0.75))
+  // Eleven v4 has no speed setting: the slower repeat uses Flash v2.5 (same voice), which does.
+  const audio = await synthesize(text, voice, rate, ctx.teacher.voiceStyle, { elevenVoice: teacherElevenVoice(ctx.teacher.id, ctx.teacher.elevenVoice), elevenModel: 'eleven_flash_v2_5' })
   void meter(who.academyId, { kind: 'lesson', calls: 0, ttsChars: text.length })
   return { audio: audio?.toString('base64') ?? null, ms: Date.now() - t0 }
 })

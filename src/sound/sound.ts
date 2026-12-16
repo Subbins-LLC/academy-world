@@ -21,7 +21,10 @@ export const isMuted = () => muted
 export function setMuted(v: boolean) {
   muted = v
   localStorage.setItem('muted', v ? '1' : '0')
-  if (v) stopRoomTone()
+  if (v) {
+    stopRoomTone()
+    stopMusic()
+  } else if (musicOn) startMusic()
   emit()
 }
 export function useMuted() {
@@ -51,6 +54,7 @@ if (typeof document !== 'undefined') {
       if (!el || el.disabled) return
       if (!ctx) unlockSound()
       void play('click', 0.14)
+      if (musicOn && !music && !muted) startMusic()
     },
     true,
   )
@@ -128,4 +132,99 @@ export function stopRoomTone() {
 export function duckRoomTone(on: boolean) {
   if (!tone || !ctx) return
   tone.gain.gain.setTargetAtTime(on ? 0.012 : 0.045, ctx.currentTime, 0.12)
+}
+
+// ---------- Campus music (generated in the browser: no files, no licences) ----------
+// A slow, warm chord loop (I-vi-IV-V in C) with soft plucked notes on top. Quiet, and it ducks to near-silence
+// during a lesson so it never competes with the teacher's voice.
+let music: { gain: GainNode; timer: number } | null = null
+// Off by default: music is a choice the user makes, never forced on them (Chris, Dec 15).
+let musicOn = localStorage.getItem('music') === '1'
+const musicListeners = new Set<() => void>()
+export const isMusicOn = () => musicOn
+export function setMusicOn(v: boolean) {
+  musicOn = v
+  localStorage.setItem('music', v ? '1' : '0')
+  if (v && !muted) startMusic()
+  else stopMusic()
+  musicListeners.forEach((l) => l())
+}
+export function useMusicOn() {
+  return useSyncExternalStore(
+    (l) => (musicListeners.add(l), () => musicListeners.delete(l)),
+    () => musicOn,
+  )
+}
+const CHORDS = [
+  [261.63, 329.63, 392.0], // C
+  [220.0, 261.63, 329.63], // Am
+  [174.61, 220.0, 261.63], // F
+  [196.0, 246.94, 293.66], // G
+]
+const MELODY = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0]
+
+function note(dest: AudioNode, freq: number, at: number, len: number, vol: number, type: OscillatorType) {
+  if (!ctx) return
+  const o = ctx.createOscillator()
+  const g = ctx.createGain()
+  o.type = type
+  o.frequency.value = freq
+  g.gain.setValueAtTime(0, at)
+  g.gain.linearRampToValueAtTime(vol, at + Math.min(0.6, len * 0.3))
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len)
+  o.connect(g).connect(dest)
+  o.start(at)
+  o.stop(at + len + 0.05)
+}
+
+/** Start the campus music if the user has turned it on (call after a user gesture). Safe to call repeatedly. */
+export function startMusic() {
+  if (!musicOn || muted || music) return
+  unlockSound()
+  if (!ctx) return
+  const gain = ctx.createGain()
+  gain.gain.value = 0
+  gain.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 2)
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 1800
+  gain.connect(lp).connect(ctx.destination)
+  const BAR = 3.2
+  let bar = 0
+  let next = ctx.currentTime + 0.1
+  const schedule = () => {
+    if (!ctx || !music) return
+    while (next < ctx.currentTime + 1.5) {
+      const chord = CHORDS[bar % CHORDS.length]
+      for (const f of chord) note(gain, f / 2, next, BAR * 1.1, 0.12, 'sine')
+      note(gain, chord[0] / 4, next, BAR, 0.14, 'triangle')
+      for (let k = 0; k < 4; k++) {
+        if ((bar + k) % 3 === 2) continue
+        note(gain, MELODY[(bar * 3 + k * 2) % MELODY.length], next + k * (BAR / 4), 0.9, 0.05, 'triangle')
+      }
+      next += BAR
+      bar++
+    }
+  }
+  music = { gain, timer: 0 }
+  schedule()
+  music.timer = window.setInterval(schedule, 500)
+}
+
+export function stopMusic() {
+  if (!music) return
+  clearInterval(music.timer)
+  const g = music.gain
+  if (ctx) {
+    g.gain.cancelScheduledValues(ctx.currentTime)
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.3)
+    setTimeout(() => g.disconnect(), 1500)
+  }
+  music = null
+}
+
+/** Quiet the music during a lesson (it keeps playing very softly under the room tone). */
+export function duckMusic(on: boolean) {
+  if (!music || !ctx) return
+  music.gain.gain.setTargetAtTime(on ? 0.008 : 0.05, ctx.currentTime, 0.6)
 }

@@ -1,4 +1,8 @@
 // The AI teachers' voice. Server-side only.
+//   TTS_PROVIDER=elevenlabs (main, Dec 15 at Chris's request): ElevenLabs text-to-speech, streamed as raw 24 kHz PCM
+//     while it is generated. Key: ELEVENLABS_API_KEY in Secret Manager (functions/.secret.local for the emulator).
+//     Model: ELEVENLABS_MODEL (default eleven_v4). Voices: one ElevenLabs voice per teacher (teachers.ts), overridable
+//     by the academy's own pick. If ElevenLabs fails, Chirp 3 HD keeps the lesson speaking, then the browser voice.
 //   TTS_PROVIDER=gemini (default): Google Gemini TTS on Vertex AI (gemini-2.5-flash-tts), chosen by Chris 2026-12-15
 //     for its natural, expressive English. Audio is streamed to the browser as raw PCM (first sound ~0.7 s).
 //     Uses the function's own service account; no key needed. Locally (emulator) it falls back to the operator's gcloud login.
@@ -9,14 +13,16 @@ import { exec, execSync } from 'node:child_process'
 import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly'
 import { GoogleAuth } from 'google-auth-library'
 import { defineSecret } from 'firebase-functions/params'
+import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { speakable } from './speakable.js'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
 export const AWS_SECRET_ACCESS_KEY = defineSecret('AWS_SECRET_ACCESS_KEY')
-export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY]
+export const ELEVENLABS_API_KEY = defineSecret('ELEVENLABS_API_KEY')
+export const VOICE_SECRETS = [AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, ELEVENLABS_API_KEY]
 
-type Provider = 'gemini' | 'google' | 'polly'
-const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'gemini') as Provider
+type Provider = 'elevenlabs' | 'gemini' | 'google' | 'polly'
+const provider = () => (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'elevenlabs') as Provider
 export const voiceName = () => process.env.TTS_VOICE?.trim() || 'en-US-Chirp3-HD-Sulafat'
 
 /** The stored voice names keep their Chirp 3 HD form ("en-US-Chirp3-HD-Sulafat"); Gemini uses the same voice names. */
@@ -229,28 +235,103 @@ async function pollySynthesize(text: string): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
+// ---------- ElevenLabs ----------
+/** An ElevenLabs voice id (20 letters/digits), as opposed to a Google voice name. */
+export const isElevenVoice = (v?: string | null) => Boolean(v && /^[A-Za-z0-9]{20}$/.test(v))
+const elevenModel = () => process.env.ELEVENLABS_MODEL?.trim() || 'eleven_v4'
+const DEFAULT_ELEVEN_VOICE = 'cgSgspJ2msm6clMCkdW9' // Jessica: Ms. Kim's voice (Chris's pick, ElevenLabs pre-made)
+let eleven: ElevenLabsClient | null = null
+const elevenClient = () => (eleven ??= new ElevenLabsClient({ apiKey: ELEVENLABS_API_KEY.value() }))
+
+/** Request options for one sentence. Eleven v4 takes only stability/similarity (no speed); v2.5 Flash also takes speed. */
+function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pcm_24000' | 'mp3_44100_128', model = elevenModel()) {
+  const v4 = model.startsWith('eleven_v4') || model === 'eleven_v3'
+  const speed = Math.max(0.7, Math.min(1.2, rate ?? 1))
+  return {
+    text: text.slice(0, 1500),
+    modelId: model,
+    outputFormat,
+    applyTextNormalization: 'auto' as const,
+    ...(model === 'eleven_multilingual_v2' ? {} : { languageCode: 'en' }),
+    voiceSettings: v4 ? { stability: 0.5, similarityBoost: 0.75 } : { stability: 0.5, similarityBoost: 0.75, style: 0.15, useSpeakerBoost: true, speed },
+  }
+}
+
+/** One sentence as base64 PCM chunks (24 kHz, 16-bit mono): first chunk at once, then ~0.25 s batches. */
+async function* elevenStream(text: string, voice: string, rate?: number, model?: string): AsyncGenerator<string> {
+  const stream = await elevenClient().textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
+  let pending = Buffer.alloc(0)
+  let sent = 0
+  for await (const chunk of stream as AsyncIterable<Uint8Array>) {
+    pending = Buffer.concat([pending, Buffer.from(chunk)])
+    // Send whole 16-bit samples only: an odd byte waits for the next chunk (an odd split would crackle).
+    const want = sent === 0 ? 2 : 12000
+    if (pending.length < want) continue
+    const even = pending.length - (pending.length % 2)
+    yield pending.subarray(0, even).toString('base64')
+    pending = pending.subarray(even)
+    sent++
+  }
+  const even = pending.length - (pending.length % 2)
+  if (even > 0) {
+    yield pending.subarray(0, even).toString('base64')
+    sent++
+  }
+  if (!sent) throw new Error('ElevenLabs returned no audio')
+}
+
+async function elevenSynthesize(text: string, voice: string, rate?: number, model?: string): Promise<Buffer> {
+  const stream = await elevenClient().textToSpeech.convert(voice, elevenRequest(text, rate, 'mp3_44100_128', model))
+  const parts: Buffer[] = []
+  for await (const chunk of stream as AsyncIterable<Uint8Array>) parts.push(Buffer.from(chunk))
+  const out = Buffer.concat(parts)
+  if (!out.length) throw new Error('ElevenLabs returned no audio')
+  return out
+}
+
+/** The teacher's ElevenLabs voice, with an optional env override per teacher (ELEVENLABS_VOICE_MS_KIM / _LUNA / _MAX). */
+export function teacherElevenVoice(id: string, preset: string): string {
+  const key = id === 'ms-kim' ? 'ELEVENLABS_VOICE_MS_KIM' : id === 'luna' ? 'ELEVENLABS_VOICE_LUNA' : id === 'max' ? 'ELEVENLABS_VOICE_MAX' : ''
+  return (key && process.env[key]?.trim()) || preset
+}
+
+/** The ElevenLabs voice for a request: an ElevenLabs id as given, otherwise the teacher's default. */
+const elevenVoiceFor = (voice?: string | null, fallback?: string | null) =>
+  isElevenVoice(voice) ? voice! : isElevenVoice(fallback) ? fallback! : process.env.ELEVENLABS_VOICE?.trim() || DEFAULT_ELEVEN_VOICE
+/** The Google voice for a request (an ElevenLabs id can't be read by Google: use the default Chirp voice). */
+const googleVoiceFor = (voice?: string | null) => (voice && !isElevenVoice(voice) ? voice : voiceName())
+
 /** True when sentences can be streamed to the browser as they are generated. */
-export const canStreamVoice = () => provider() === 'gemini'
+export const canStreamVoice = () => provider() === 'gemini' || provider() === 'elevenlabs'
+
+export interface VoiceOpts {
+  /** the teacher's own ElevenLabs voice, used when `voice` is a Google name */
+  elevenVoice?: string | null
+  /** force an ElevenLabs model (e.g. Flash for "Say it slower", which needs speed control) */
+  elevenModel?: string
+}
 
 /** One sentence of speech as base64 PCM chunks, for the streaming lesson path. */
-export async function* synthesizeStream(text: string, voice?: string | null, rate?: number, voiceStyle?: string): AsyncGenerator<string> {
+export async function* synthesizeStream(text: string, voice?: string | null, rate?: number, voiceStyle?: string, opts: VoiceOpts = {}): AsyncGenerator<string> {
   text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
-  yield* geminiStream(text, voice, rate, voiceStyle)
+  if (provider() === 'elevenlabs') yield* elevenStream(text, elevenVoiceFor(voice, opts.elevenVoice), rate, opts.elevenModel)
+  else yield* geminiStream(text, googleVoiceFor(voice), rate, voiceStyle)
 }
 
 /** One sentence to an audio file (MP3, or WAV from Gemini). Returns null if every voice service fails, so the lesson falls back to the browser voice. */
-export async function synthesize(text: string, voice?: string | null, rate?: number, voiceStyle?: string): Promise<Buffer | null> {
+export async function synthesize(text: string, voice?: string | null, rate?: number, voiceStyle?: string, opts: VoiceOpts = {}): Promise<Buffer | null> {
   text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
   const p = provider()
   try {
-    if (p === 'gemini') return wav(await geminiSynthesize(text, voice, rate, voiceStyle))
-    if (p === 'google') return await googleSynthesize(text, voice, rate)
+    if (p === 'elevenlabs') return await elevenSynthesize(text, elevenVoiceFor(voice, opts.elevenVoice), rate, opts.elevenModel)
+    if (p === 'gemini') return wav(await geminiSynthesize(text, googleVoiceFor(voice), rate, voiceStyle))
+    if (p === 'google') return await googleSynthesize(text, googleVoiceFor(voice), rate)
     return await pollySynthesize(text)
   } catch (e) {
     console.error(`TTS (${p}) failed: ${(e as Error).message}`)
-    if (p === 'gemini') {
+    if (p === 'gemini' || p === 'elevenlabs') {
       try {
-        return await googleSynthesize(text, voice, rate) // Chirp 3 HD keeps the lesson speaking if Vertex AI is down or not yet permitted
+        return await googleSynthesize(text, googleVoiceFor(voice), rate) // Chirp 3 HD keeps the lesson speaking
       } catch (e2) {
         console.error(`TTS (google fallback) failed: ${(e2 as Error).message}`)
       }

@@ -37,7 +37,7 @@ import { ChildWall, MissionWall, OwnerWall, TeacherWall } from './WallScreens'
 import { CHILD_WALL, MISSION_WALL, otherTeacherAt, placeAt, placesFor, ROLE_PLACES, type PlaceId } from './guide'
 import { PraiseSparkles } from './Sparkles'
 import { teacherBody } from '../teacher/body'
-import { useMuted, setMuted } from '../sound/sound'
+import { startMusic, stopMusic, useMuted, setMuted, useMusicOn, setMusicOn } from '../sound/sound'
 
 type Spot = PlaceId | null
 type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | 'group' | null
@@ -80,6 +80,18 @@ export function Game() {
   // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
   const myTeacherId: TeacherId = academy.myTeacherId ?? 'ms-kim'
   useEffect(() => setStageTeacher(myTeacherId), [myTeacherId])
+  // Campus music: wanted while the campus is open; it starts at the first click or key (browsers need a gesture).
+  useEffect(() => {
+    if (location.search.includes('e2e')) return
+    const go = () => startMusic()
+    window.addEventListener('keydown', go, { once: true })
+    window.addEventListener('pointerdown', go, { once: true })
+    return () => {
+      window.removeEventListener('keydown', go)
+      window.removeEventListener('pointerdown', go)
+      stopMusic()
+    }
+  }, [])
   const places = useMemo(() => placesFor(myTeacherId), [myTeacherId])
   const myStation = TEACHER_STATIONS[myTeacherId]
   const home = academy.homeTeacher ?? { name: academy.teacherName, nameKo: academy.teacherNameKo, look: academy.teacherLook }
@@ -112,6 +124,7 @@ export function Game() {
   }, [menu, chooser, panel])
   const praise = useRef(0)
   const muted = useMuted()
+  const musicOn = useMusicOn()
   // Practice habits (Phase 13): the student's weakest point becomes today's mission focus; their cosmetic shows on the avatar.
   const [focus, setFocus] = useState<string>('')
   const [cosmetic, setCosmeticState] = useState<string>('none')
@@ -353,6 +366,9 @@ export function Game() {
             <button data-testid="mute" onClick={() => setMuted(!muted)} title={muted ? t('unmute') : t('mute')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {muted ? '🔇' : '🔊'}
             </button>
+            <button data-testid="music-toggle" onClick={() => setMusicOn(!musicOn)} title={musicOn ? t('musicOff') : t('musicOn')} aria-pressed={musicOn} className={`rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white ${musicOn && !muted ? '' : 'opacity-45'}`}>
+              🎵
+            </button>
             <button onClick={toggle} aria-label={t('language')} className="rounded-xl bg-white/90 px-3 py-2 text-sm shadow hover:bg-white">
               {t('language')}
             </button>
@@ -375,6 +391,9 @@ export function Game() {
                 )}
                 <button data-testid="mute-phone" onClick={() => { setMuted(!muted); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
                   {muted ? `🔊 ${t('unmute')}` : `🔇 ${t('mute')}`}
+                </button>
+                <button data-testid="music-phone" onClick={() => { setMusicOn(!musicOn); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
+                  🎵 {musicOn ? t('musicOff') : t('musicOn')}
                 </button>
                 <button data-testid="menu-lang" onClick={() => { toggle(); setMenu(false) }} className="block w-full px-4 py-3 text-left hover:bg-slate-50">
                   🌐 {lang === 'en' ? '한국어' : 'English'}

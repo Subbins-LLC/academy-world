@@ -20,7 +20,19 @@ export const TEACHER_LOOKS = [
   { id: 'ms-kim', label: 'Long dark hair, navy outfit' },
   { id: 'teacher-b', label: 'Hair in buns, burgundy outfit' },
 ]
-export const TEACHER_VOICES = ['Sulafat', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'Callirrhoe', 'Despina', 'Achernar'].map((v) => `en-US-Chirp3-HD-${v}`)
+// The AI teacher's voice: ElevenLabs pre-made voices (the main voice provider since Dec 15).
+// An academy still on an older Google voice name keeps working: the server uses the teacher's own ElevenLabs voice.
+export const TEACHER_VOICES: { id: string; label: string }[] = [
+  { id: 'cgSgspJ2msm6clMCkdW9', label: 'Jessica · playful, bright (default)' },
+  { id: 'hpp4J3VqNfWAUOO0d1Us', label: 'Bella · bright, warm' },
+  { id: 'FGY2WhTYpPnrIDTdsKH5', label: 'Laura · enthusiastic, quirky' },
+  { id: 'XrExE9yKIg1WjnnlVkGX', label: 'Matilda · upbeat, professional' },
+  { id: 'Xb7hH8MSUJpSbSDYk0k2', label: 'Alice · clear educator (British)' },
+  { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah · reassuring, confident' },
+  { id: 'pFZP5JQG7iQjIQuC4Bku', label: 'Lily · velvety (British)' },
+  { id: 'iP95p4xoKVk53GoZ742B', label: 'Chris · charming, down-to-earth' },
+  { id: 'cjVigY5qzO86Huf0OWal', label: 'Eric · smooth, trustworthy' },
+]
 const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const inviteLink = (code: string) => `${location.origin}/join/${code}`
@@ -110,7 +122,8 @@ function Settings() {
       </label>
       <label className="font-semibold">{t('aiTeacherVoice')}
         <select data-testid="set-voice" className={field} value={f.teacherVoice} onChange={(e) => (setF({ ...f, teacherVoice: e.target.value }), setSaved(false))}>
-          {TEACHER_VOICES.map((v) => <option key={v} value={v}>{v.split('-').pop()}</option>)}
+          {!TEACHER_VOICES.some((v) => v.id === f.teacherVoice) && <option value={f.teacherVoice}>{TEACHER_VOICES[0].label}</option>}
+          {TEACHER_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
         </select>
       </label>
       <label className="font-semibold">{t('dailyLimit')}<input data-testid="set-daily-limit" type="number" min={0} className={field} value={f.dailyPracticeLimit ?? 0} onChange={(e) => (setF({ ...f, dailyPracticeLimit: Number(e.target.value) }), setSaved(false))} /></label>

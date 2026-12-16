@@ -10,7 +10,7 @@ import { kstDateId } from './kst.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
 import { levelBlock, toLevel } from './levels.js'
-import { synthesize, VOICE_SECRETS } from './voice.js'
+import { synthesize, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
 
 const MAX_STUDENTS = 6
 
@@ -145,7 +145,7 @@ Rules:
   batch.set(ref, { turnUid, score, updatedAt: at, exchanges: (sess.get('exchanges') ?? 0) + 1 }, { merge: true })
   await batch.commit()
   // The student who spoke hears it in the teacher's voice; everyone else reads it from the shared transcript.
-  const audio = req.data?.voice ? (await synthesize(reply, academy.teacherVoice))?.toString('base64') ?? null : null
+  const audio = req.data?.voice ? (await synthesize(reply, academy.teacherVoice, undefined, undefined, { elevenVoice: teacherElevenVoice('ms-kim', teacherFor('ms-kim').elevenVoice) }))?.toString('base64') ?? null : null
   return { reply, audio, turnUid, score, ms: Date.now() - t0 }
 })
 

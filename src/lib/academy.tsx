@@ -26,7 +26,7 @@ export interface AcademyInfo {
 
 export const DEFAULT_ACADEMY: AcademyInfo = {
   academyId: null, name: 'Sunshine English Academy', demo: true,
-  teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'en-US-Chirp3-HD-Sulafat',
+  teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9',
   lessonLength: 'normal', color: '#f97316',
 }
 

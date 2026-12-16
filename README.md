@@ -91,8 +91,9 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
   - Teachers (live lessons, streamed): DeepSeek V4.1 Flash on **Fireworks** (`accounts/fireworks/models/deepseek-v4p1-flash-1214`),
     chosen after measuring first spoken word at 0.87 to 1.45 s.
   - Front desk, billing, memory notes, reports, textbook photos: DeepSeek V4.1 Flash on OpenScale.
-  - Voices: Google Gemini TTS (`gemini-2.5-flash-tts` on Vertex AI; one fixed voice and speaking style per teacher),
-    streamed to the browser as raw PCM while the model writes. Falls back to Chirp 3 HD, then the browser voice.
+  - Voices: ElevenLabs (`eleven_v4`; Jessica for Ms. Kim, Laura for Ms. Luna, Chris for Mr. Max), streamed to the
+    browser as raw PCM while the model writes. "Say it slower" uses ElevenLabs Flash v2.5 (speed control). Falls back
+    to Google Chirp 3 HD, then the browser voice. Key: `ELEVENLABS_API_KEY` in Secret Manager.
 - **3D assets:** Quaternius and Kenney CC0 packs plus custom Blender scripts (`tools/blender/`); see [CREDITS.md](CREDITS.md).
 
 Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator

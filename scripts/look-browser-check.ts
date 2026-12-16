@@ -49,6 +49,13 @@ try {
   check(Boolean(mutedNow && stillMuted), 'the mute button works and is remembered')
   await page.locator('[data-testid=mute]').click() // back on
 
+  // Campus music is off by default and only plays when the user turns it on
+  const musicOffByDefault = (await page.evaluate(() => localStorage.getItem('music'))) !== '1'
+  await page.locator('[data-testid=music-toggle]').click()
+  const musicRemembered = (await page.evaluate(() => localStorage.getItem('music'))) === '1'
+  await page.locator('[data-testid=music-toggle]').click()
+  check(Boolean(musicOffByDefault && musicRemembered), 'campus music is off by default and the toggle remembers the choice')
+
   // Doors open as you walk up
   const doorsBefore = (await page.evaluate('window.__scene.doors()')) as Record<string, number>
   await page.keyboard.down('w')
