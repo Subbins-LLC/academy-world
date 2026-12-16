@@ -1,4 +1,5 @@
 // Per-student data export and delete (SPEC Phase 10). Owner only.
+import { APP_CHECK } from './guard.js'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
@@ -34,7 +35,7 @@ async function studentDocs(academyId: string, studentId: string) {
 const plain = (v: unknown): unknown =>
   v instanceof Timestamp ? v.toDate().toISOString() : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v
 
-export const exportStudent = onCall({ timeoutSeconds: 60 }, async (req) => {
+export const exportStudent = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   const who = owner(req)
   const studentId = String(req.data?.studentId ?? '')
   const { name, docs } = await studentDocs(who.academyId, studentId)
@@ -42,7 +43,7 @@ export const exportStudent = onCall({ timeoutSeconds: 60 }, async (req) => {
   return { exportedAt: new Date().toISOString(), student: name, studentId, records: docs.map((d) => ({ path: d.path, data: plain(d.data) })) }
 })
 
-export const deleteStudent = onCall({ timeoutSeconds: 120 }, async (req) => {
+export const deleteStudent = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 120 }, async (req) => {
   const who = owner(req)
   const studentId = String(req.data?.studentId ?? '')
   const confirmName = String(req.data?.confirmName ?? '').trim().toLowerCase()

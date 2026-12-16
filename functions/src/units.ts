@@ -1,17 +1,20 @@
 // Weekly units (SPEC Phase 7): paste a textbook page or word list and the AI drafts a unit; the teacher edits and publishes it.
+import { APP_CHECK } from './guard.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const list = (a: unknown, max: number, n = 160) => (Array.isArray(a) ? a.map((x) => clip(x, n)).filter(Boolean).slice(0, max) : [])
 
-export const draftUnit = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const draftUnit = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   const role = req.auth.token.role as string
   if (role !== 'owner' && role !== 'teacher-admin') throw new HttpsError('permission-denied', 'Only staff can draft units.')
+  await rateLimit(req, RATE_LIMITS.unit)
   const academyId = req.auth.token.academyId as string
   const classId = clip(req.data?.classId, 60)
   let source = String(req.data?.sourceText ?? '').slice(0, 6000).trim()

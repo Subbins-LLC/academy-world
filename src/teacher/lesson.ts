@@ -58,6 +58,8 @@ export interface LessonState {
   /** how far through the lesson we are (e.g. question 2 of 6) */
   turnNo: number
   turnTotal: number
+  /** a notice from the server, e.g. 'demoVoiceOff' when the shared demo's daily voice budget is used up */
+  notice: string | null
 }
 
 export interface LessonNotes {
@@ -72,7 +74,7 @@ const initial: LessonState = {
   active: false, phase: 'idle', turns: [], corrections: [], score: 0, hints: [], interim: '',
   lastLatency: null, lastServerMs: null, latencies: [], end: false, error: null, errorMessage: null,
   startedAt: 0, notes: null, saving: false, saveError: false,
-  lessonType: 'unit', pictureId: null, level: null, placement: null, missionFocus: null, habit: null,
+  lessonType: 'unit', pictureId: null, level: null, placement: null, missionFocus: null, habit: null, notice: null,
   turnNo: 0, turnTotal: 0,
 }
 
@@ -98,10 +100,11 @@ type StreamEvent =
   | { type: 'sayClip'; id: number; audio: string | null }
   | { type: 'sayEnd'; id: number }
   | { type: 'hints'; items: string[] }
-interface TurnResult { end: boolean; turn: number; total?: number; ms: { first: number; total: number }; filtered?: boolean; level?: string }
+  | { type: 'notice'; code: string }
+interface TurnResult { end: boolean; turn: number; total?: number; ms: { first: number; total: number }; filtered?: boolean; level?: string; notice?: string }
 
 const teacherTurn = httpsCallable<object, TurnResult, StreamEvent>(functions, 'teacherTurn')
-const saySlowerFn = httpsCallable<{ text: string }, { audio: string | null; ms: number }>(functions, 'saySlower')
+const saySlowerFn = httpsCallable<{ text: string }, { audio: string | null; ms: number; notice?: string }>(functions, 'saySlower')
 const finishLessonFn = httpsCallable<object, { lessonId: string; notes: LessonNotes; placement: { level: string; reason: string } | null; habit: { streak: number; newBadges: string[] } | null }>(functions, 'finishLesson')
 
 /** How the last answers went, for live difficulty (Phase 11). */
@@ -205,12 +208,14 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
         t.gesture('nod')
       } else if (ev.type === 'hints') {
         set({ hints: ev.items })
+      } else if (ev.type === 'notice') {
+        set({ notice: ev.code })
       }
     }
     if (seq !== turnSeq) return
     const result = await data
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
-    set({ end: result.end, level: result.level ?? state.level, turnNo: result.turn, turnTotal: result.total ?? state.turnTotal })
+    set({ end: result.end, level: result.level ?? state.level, turnNo: result.turn, turnTotal: result.total ?? state.turnTotal, notice: result.notice ?? state.notice })
     streaming = false
     if (t.idle) {
       // The voice already finished while the last sentences were arriving: hand over now.
@@ -329,6 +334,7 @@ export async function saySlower() {
   t.stop()
   try {
     const r = await saySlowerFn({ text: text.slice(-400) })
+    if (r.data.notice) set({ notice: r.data.notice })
     if (r.data.audio) t.speak({ text, audio: r.data.audio })
   } catch (e) {
     console.error(e)

@@ -1,6 +1,8 @@
 // The front office (SPEC section 8): the AI front desk chats with parents, books trials, moves or cancels classes,
 // and hands jobs to the AI billing clerk. Every hand-off is logged for the owner's board.
 
+import { APP_CHECK } from './guard.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
@@ -56,9 +58,10 @@ type Action =
 
 interface DeskMessage { from: 'parent' | 'desk'; text: string }
 
-export const frontDesk = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['parent'])
+  await rateLimit(req, RATE_LIMITS.desk)
   const db = getFirestore()
   const text = clip(req.data?.text, 500)
   if (!text) throw new HttpsError('invalid-argument', 'text is required')
@@ -187,9 +190,10 @@ Reply with JSON only:
 })
 
 /** The billing clerk drafts next month's invoices (test mode) and flags unpaid ones, with polite reminder drafts. Nothing is sent. */
-export const billingRun = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['owner', 'teacher-admin'])
+  await rateLimit(req, RATE_LIMITS.billing)
   const db = getFirestore()
   const now = Date.now()
   const thisMonth = kstMonthId(now)

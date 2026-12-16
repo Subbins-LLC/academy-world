@@ -1,9 +1,11 @@
 // Academy setup and accounts (SPEC Phase 9): a new academy signs up from empty; the owner adds classes, teachers,
 // students and parents and gets an invite link per person to copy (no email is sent).
+import { APP_CHECK } from './guard.js'
 import { randomBytes } from 'node:crypto'
 import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
@@ -16,8 +18,9 @@ function requireOwner(req: CallableRequest) {
 }
 
 /** A signed-in person without an academy creates one and becomes its owner. */
-export const createAcademy = onCall({ timeoutSeconds: 30 }, async (req) => {
+export const createAcademy = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+  await rateLimit(req, RATE_LIMITS.signup)
   if (req.auth.token.academyId) throw new HttpsError('failed-precondition', 'You already belong to an academy.')
   const name = clip(req.data?.academyName, 80)
   const ownerName = clip(req.data?.ownerName, 60)
@@ -41,7 +44,7 @@ export const createAcademy = onCall({ timeoutSeconds: 30 }, async (req) => {
 interface PersonIn { role?: string; name?: string; classId?: string; children?: string[] }
 
 /** Owner adds people. Students get their records now; everyone gets an invite code to copy. */
-export const addPeople = onCall({ timeoutSeconds: 60 }, async (req) => {
+export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   const who = requireOwner(req)
   const people = (Array.isArray(req.data?.people) ? (req.data.people as PersonIn[]) : []).slice(0, 200)
   if (!people.length) throw new HttpsError('invalid-argument', 'Add at least one person.')
@@ -88,7 +91,8 @@ export const addPeople = onCall({ timeoutSeconds: 60 }, async (req) => {
 })
 
 /** Public: what an invite link is for (shown before joining). */
-export const inviteInfo = onCall({ timeoutSeconds: 15 }, async (req) => {
+export const inviteInfo = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 15 }, async (req) => {
+  await rateLimit(req, RATE_LIMITS.invite)
   const c = clip(req.data?.code, 20).toUpperCase()
   const inv = await getFirestore().doc(`invites/${c}`).get()
   if (!inv.exists) throw new HttpsError('not-found', 'This invite link is not valid.')
@@ -97,8 +101,9 @@ export const inviteInfo = onCall({ timeoutSeconds: 15 }, async (req) => {
 })
 
 /** The signed-in person (any sign-in, e.g. anonymous) joins with the invite's role. */
-export const acceptInvite = onCall({ timeoutSeconds: 30 }, async (req) => {
+export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
+  await rateLimit(req, RATE_LIMITS.invite)
   const c = clip(req.data?.code, 20).toUpperCase()
   const db = getFirestore()
   const ref = db.doc(`invites/${c}`)

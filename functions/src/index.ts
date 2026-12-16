@@ -14,6 +14,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, provider } from './llm.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
 initializeApp()
 
@@ -35,6 +36,7 @@ const TEACHER_SYSTEM =
 /** One quick model call: a short hello from the teacher model, with timing and provider name. */
 export const ping = onCall(withKey, async (req) => {
   requireRole(req, ['owner', 'teacher-admin', 'student', 'parent'])
+  await rateLimit(req, RATE_LIMITS.ping)
   const r = await chat('TEACHER_MODEL', [
     { role: 'system', content: TEACHER_SYSTEM },
     { role: 'user', content: 'Say hello to a new student in one short sentence.' },

@@ -1,6 +1,7 @@
 // After a lesson: save it, have the memory model write short notes, and update the student's memory (SPEC section 7).
 // Memory stays short and readable so the owner and parents can see it.
 
+import { APP_CHECK } from './guard.js'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, provider } from './llm.js'
@@ -10,6 +11,7 @@ import { checkCap, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
 import { checkDailyLimit, recordMission } from './habits.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
 export interface LessonNotes {
   summary: string
@@ -120,8 +122,9 @@ Return JSON with exactly these keys:
   }
 }
 
-export const finishLesson = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const who = resolveStudent(req)
+  await rateLimit(req, RATE_LIMITS.finish)
   const data = (req.data ?? {}) as FinishInput
   const turns = (Array.isArray(data.turns) ? data.turns : [])
     .slice(0, 40)

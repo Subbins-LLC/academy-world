@@ -1,13 +1,15 @@
 // Ms. Kim, the AI teacher (SPEC sections 7 and 7b). Streams each reply so speech starts early.
 
+import { APP_CHECK } from './guard.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { canStreamVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
-import { checkCap, estimateTokens, meter } from './usage.js'
+import { checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
 import { teacherFor, teacherNameFor, type TeacherPreset } from './teachers.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 
@@ -19,8 +21,10 @@ export interface AcademySettings {
   teacherLook: string
   /** student replies per lesson: 4 short, 6 normal (about 2 to 3 minutes), 8 long */
   lessonTurns: number
+  /** part of the shared demo (its daily AI budget is capped; see usage.ts) */
+  demo: boolean
 }
-export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6 }
+export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6, demo: false }
 const LESSON_LENGTH: Record<string, number> = { short: 4, normal: 6, long: 8 }
 
 /** Owner-visible safety log (Phase 10). Stores a redacted excerpt only, never the personal detail itself. */
@@ -42,6 +46,7 @@ export async function loadAcademy(academyId: string, fresh = false): Promise<Aca
     teacherVoice: typeof st.teacherVoice === 'string' && (/^en-US-Chirp3-HD-[A-Za-z]+$/.test(st.teacherVoice) || /^[A-Za-z0-9]{20}$/.test(st.teacherVoice)) ? st.teacherVoice : null,
     teacherLook: String(st.teacherLook ?? DEFAULT_SETTINGS.teacherLook),
     lessonTurns: LESSON_LENGTH[String(st.lessonLength ?? 'normal')] ?? 6,
+    demo: d.demo === true,
   }
   academyCache.set(academyId, { at: Date.now(), s })
   return s
@@ -296,18 +301,20 @@ interface TurnInput {
   perf?: { ok: number; fix: number; lastWords: number }
 }
 
-export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
+export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
   const t0 = Date.now()
   const data = (req.data ?? {}) as TurnInput
   const who = resolveStudent(req)
 
   // Warm-up ping when the student walks into the classroom: wakes this instance and preloads the student.
   if (data.warm) {
+    await rateLimit(req, RATE_LIMITS.warm)
     // Also open the voice connection now, so the first greeting isn't slowed by connection setup.
     await Promise.all([loadStudent(who.studentId, true), synthesize('Hi.', null, undefined, undefined, { elevenModel: 'eleven_flash_v2_5' })])
     return { warm: true, ms: Date.now() - t0 }
   }
 
+  await rateLimit(req, RATE_LIMITS.teacher)
   await checkCap(who.academyId)
   const ctx = await loadStudent(who.studentId, Boolean(data.start))
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
@@ -318,6 +325,10 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
   const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement', 'mission'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
   if (!data.start && !rawText) throw new HttpsError('invalid-argument', 'text is required')
   const total = lessonType === 'placement' ? 5 : lessonType === 'mission' ? 4 : ctx.academy.lessonTurns
+  // Shared demo: when today's demo AI budget is used up, the teacher's voice falls back to the browser's free voice
+  // (the text still comes from the model) and the board shows a notice. Paying academies are not affected.
+  const voiceBlocked = Boolean(data.voice) && ctx.academy.demo && !(await demoVoiceAllowed())
+  const voiceOn = Boolean(data.voice) && !voiceBlocked
   // Safety first: unsafe input never reaches the model; personal details are removed before it does.
   const safety = rawText ? checkInput(rawText) : null
   const text = safety ? safety.clean : ''
@@ -340,6 +351,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
       .catch(() => undefined)
     return outChain
   }
+  if (voiceBlocked) void emit({ type: 'notice', code: 'demoVoiceOff' })
   const audioTasks: Promise<void>[] = []
   let sayId = 0
   const send = async (ev: TeacherEvent) => {
@@ -349,7 +361,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     }
     if (ev.type === 'fix') fix = { better: ev.better, why: ev.why }
     if (ev.type === 'hints') hints = ev.items
-    if (ev.type !== 'say' || !data.voice) {
+    if (ev.type !== 'say' || !voiceOn) {
       if (ev.type === 'say' && !firstMs) firstMs = Date.now() - t0
       await emit(ev)
       return
@@ -406,7 +418,7 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     await send({ type: 'say', text: verdict === 'care' ? SELF_HARM_REPLY : verdict === 'violence' ? VIOLENCE_REPLY : SAFE_REDIRECT })
     await Promise.all(audioTasks)
     await outChain
-    return { fix: null, say: said.join(' '), turn, total, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true }
+    return { fix: null, say: said.join(' '), turn, total, end: false, ms: { first: firstMs, total: Date.now() - t0 }, filtered: true, notice: voiceBlocked ? 'demoVoiceOff' : undefined }
   }
 
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(ctx) }]
@@ -453,21 +465,23 @@ export const teacherTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS],
     kind: 'lesson', provider: answeredBy,
     tokensIn: u?.prompt_tokens ?? estimateTokens(messages.map((m) => m.content).join(' ')),
     tokensOut: u?.completion_tokens ?? Math.ceil(outChars / 4),
-    ttsChars: data.voice ? said.join(' ').length : 0,
+    ttsChars: voiceOn ? said.join(' ').length : 0,
     firstMs: firstMs || undefined,
   })
   const end = turn >= total - 1
-  return { fix, say: said.join(' '), hints, turn, total, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 } }
+  return { fix, say: said.join(' '), hints, turn, total, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 }, notice: voiceBlocked ? 'demoVoiceOff' : undefined }
 })
 
 /** Repeats the teacher's last sentence more slowly (the "Say it slower" button in the lesson). */
-export const saySlower = onCall({ secrets: VOICE_SECRETS, timeoutSeconds: 30, minInstances: 0, concurrency: 40 }, async (req) => {
+export const saySlower = onCall({ enforceAppCheck: APP_CHECK, secrets: VOICE_SECRETS, timeoutSeconds: 30, minInstances: 0, concurrency: 40 }, async (req) => {
   const t0 = Date.now()
   const who = resolveStudent(req)
+  await rateLimit(req, RATE_LIMITS.slower)
   const text = String(req.data?.text ?? '').slice(0, 400).trim()
   if (!text) throw new HttpsError('invalid-argument', 'text is required')
   const ctx = await loadStudent(who.studentId)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
+  if (ctx.academy.demo && !(await demoVoiceAllowed())) return { audio: null, ms: Date.now() - t0, notice: 'demoVoiceOff' }
   const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
   const base = PROFILES[ctx.level].rate * ctx.teacher.rate
   const rate = Math.max(0.7, Math.min(1, base * 0.75))

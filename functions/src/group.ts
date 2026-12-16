@@ -1,5 +1,7 @@
 // Group class (SPEC Phase 15): up to 6 students share the classroom live. Ms. Kim runs turn-taking, pair practice
 // and a group score; memory stays per student (each student's own turns are saved at the end).
+import { APP_CHECK } from './guard.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, type ChatMessage } from './llm.js'
@@ -7,7 +9,7 @@ import { loadUnit, logSafety, loadAcademy, loadStudent } from './teacher.js'
 import { teacherFor, teacherNameFor } from './teachers.js'
 import { checkInput, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY } from './safety.js'
 import { kstDateId } from './kst.js'
-import { checkCap, estimateTokens, meter } from './usage.js'
+import { checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
 import { levelBlock, toLevel } from './levels.js'
 import { synthesize, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
@@ -26,7 +28,7 @@ function student(req: CallableRequest) {
 const sessionId = (classId: string) => `${classId}-${kstDateId(Date.now())}`
 
 /** Join (or create) today's group session for the student's class. */
-export const groupJoin = onCall({ timeoutSeconds: 30 }, async (req) => {
+export const groupJoin = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
   const who = student(req)
   const db = getFirestore()
   const s = await loadStudent(who.studentId)
@@ -54,8 +56,9 @@ export const groupJoin = onCall({ timeoutSeconds: 30 }, async (req) => {
   return { sessionId: ref.id }
 })
 
-export const groupLeave = onCall({ timeoutSeconds: 20 }, async (req) => {
+export const groupLeave = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 20 }, async (req) => {
   const who = student(req)
+  await rateLimit(req, RATE_LIMITS.groupEnd)
   const id = String(req.data?.sessionId ?? '')
   const ref = getFirestore().doc(`groupSessions/${id}`)
   const cur = await ref.get()
@@ -72,9 +75,10 @@ interface GroupInput { sessionId?: string; text?: string; start?: boolean }
  * One exchange in the group class. Only the student whose turn it is may speak; Ms. Kim replies to them,
  * mentions who is next, and the session's turn and score move on.
  */
-export const groupTurn = onCall({ secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60 }, async (req) => {
+export const groupTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60 }, async (req) => {
   const t0 = Date.now()
   const who = student(req)
+  await rateLimit(req, RATE_LIMITS.groupTurn)
   const data = (req.data ?? {}) as GroupInput
   const db = getFirestore()
   const ref = db.doc(`groupSessions/${String(data.sessionId ?? '')}`)
@@ -145,12 +149,13 @@ Rules:
   batch.set(ref, { turnUid, score, updatedAt: at, exchanges: (sess.get('exchanges') ?? 0) + 1 }, { merge: true })
   await batch.commit()
   // The student who spoke hears it in the teacher's voice; everyone else reads it from the shared transcript.
-  const audio = req.data?.voice ? (await synthesize(reply, academy.teacherVoice, undefined, undefined, { elevenVoice: teacherElevenVoice('ms-kim', teacherFor('ms-kim').elevenVoice) }))?.toString('base64') ?? null : null
-  return { reply, audio, turnUid, score, ms: Date.now() - t0 }
+  const groupVoice = Boolean(req.data?.voice) && !(academy.demo && !(await demoVoiceAllowed()))
+  const audio = groupVoice ? (await synthesize(reply, academy.teacherVoice, undefined, undefined, { elevenVoice: teacherElevenVoice('ms-kim', teacherFor('ms-kim').elevenVoice) }))?.toString('base64') ?? null : null
+  return { reply, audio, turnUid, score, ms: Date.now() - t0, notice: Boolean(req.data?.voice) && !groupVoice ? 'demoVoiceOff' : undefined }
 })
 
 /** End the group class (host, or any participant): each student's own turns become a lesson and update their memory. */
-export const groupEnd = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120 }, async (req) => {
+export const groupEnd = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 120 }, async (req) => {
   const who = student(req)
   const id = String(req.data?.sessionId ?? '')
   const db = getFirestore()

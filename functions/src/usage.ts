@@ -3,7 +3,7 @@
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { monthlyCap } from './capRule.js'
-import { kstMonthId } from './kst.js'
+import { kstDateId, kstMonthId } from './kst.js'
 
 // Estimated prices in USD per 1M tokens / 1M characters. Overridable with env vars; labelled "estimate" in the UI.
 const price = (name: string, fallback: number) => Number(process.env[name]) || fallback
@@ -60,6 +60,40 @@ export async function meter(academyId: string, m: Meter): Promise<void> {
     },
     { merge: true },
   )
+  // Demo academies also count toward the shared daily demo budget (read once a minute per academy).
+  if (await isDemoAcademy(academyId)) {
+    await getFirestore().doc(`demoSpend/${demoSpendDocId()}`).set(
+      { usd: inc(cost), calls: inc(m.calls ?? 1), updatedAt: Timestamp.now() },
+      { merge: true },
+    )
+  }
+}
+
+// ---- Daily spend cap across the demo academies ----
+// The shared demo (every academy flagged demo: true) has a daily AI budget. When it is used up, lessons keep
+// working but the teacher's voice falls back to the browser's free voice, and the lesson board says so.
+export const demoDailyCapUsd = () => {
+  const v = Number(process.env.DEMO_DAILY_CAP_USD)
+  return v > 0 ? v : 2
+}
+export const demoSpendDocId = (at = Date.now()) => kstDateId(at)
+export async function demoSpentToday(at = Date.now()): Promise<number> {
+  const d = await getFirestore().doc(`demoSpend/${demoSpendDocId(at)}`).get()
+  return Number(d.get('usd')) || 0
+}
+/** True while the demo academies still have voice budget left today. */
+export async function demoVoiceAllowed(at = Date.now()): Promise<boolean> {
+  return (await demoSpentToday(at)) < demoDailyCapUsd()
+}
+const demoCache = new Map<string, { at: number; demo: boolean }>()
+/** Whether this academy is part of the shared demo (academies/{id}.demo === true); cached for a minute. */
+export async function isDemoAcademy(academyId: string): Promise<boolean> {
+  const hit = demoCache.get(academyId)
+  if (hit && Date.now() - hit.at < 60_000) return hit.demo
+  const d = await getFirestore().doc(`academies/${academyId}`).get()
+  const demo = d.get('demo') === true
+  demoCache.set(academyId, { at: Date.now(), demo })
+  return demo
 }
 
 /** Rough token estimate when a provider doesn't report usage (about 4 characters per token). */

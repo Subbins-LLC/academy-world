@@ -158,6 +158,14 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
     ElevenLabs fails or takes over 1.2 s for the first audio, a circuit breaker sends sentences to Google Chirp 3 HD
     for a minute, then the browser voice. Key: `ELEVENLABS_API_KEY` in Secret Manager.
 - **3D assets:** Quaternius and Kenney CC0 packs plus custom Blender scripts (`tools/blender/`); see [CREDITS.md](CREDITS.md).
+- **Abuse protection:** every callable needs a signed-in user (the only public one, `inviteInfo`, just names an
+  invite code). Every AI or voice function has a per-user and per-IP rate limit in Firestore (`functions/src/rateLimit.ts`):
+  30 teacher replies / 10 min, 40 "Say it slower" / 10 min, 30 front-desk messages / 10 min, 30 lesson finishes / 10 min,
+  5 report runs / hour, 20 unit drafts / hour, 10 billing runs / hour, 30 group turns / 10 min, 10 AI-speed checks /
+  10 min, 5 academy sign-ups / hour; a refused call gets a friendly English + Korean message. The shared demo
+  academies have a daily AI budget (`DEMO_DAILY_CAP_USD`, default $2): past it lessons keep working in text, the
+  voice falls back to the browser's free voice and the lesson board shows a notice. App Check (reCAPTCHA v3, free)
+  is wired on the client (`VITE_RECAPTCHA_SITE_KEY`) and enforced on every function when `ENFORCE_APP_CHECK=1`.
 
 Model ids and providers live in `functions/.env` (not secrets). Keys: `functions/.secret.local` for the emulator
 (git-ignored), Secret Manager for the live project.

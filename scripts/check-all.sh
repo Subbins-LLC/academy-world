@@ -38,6 +38,7 @@ run office   npx tsx scripts/office-browser-check.ts "$OUT/p4"
 run teacher  npx tsx scripts/teacher-browser-check.ts "$OUT/p8"
 run setup    npx tsx scripts/setup-browser-check.ts "$OUT/p9"
 run safety   npx tsx scripts/safety-suite.ts
+run abuse    npx tsx scripts/abuse-check.ts
 run privacy  npx tsx scripts/privacy-browser-check.ts "$OUT/p10"
 run levels   npx tsx scripts/levels-browser-check.ts "$OUT/p11"
 run progress npx tsx scripts/progress-browser-check.ts "$OUT/p12"

@@ -213,7 +213,12 @@ export function LessonUI() {
               </button>
             </form>
           </div>
-          {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : t('teacherError'))}</div>}
+          {s.notice === 'demoVoiceOff' && !s.error && (
+        <div data-testid="demo-voice-notice" className="pointer-events-auto rounded bg-amber-500/95 px-3 py-1 text-center text-sm font-semibold text-white shadow">
+          {t('demoVoiceOff')}
+        </div>
+      )}
+      {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : t('teacherError'))}</div>}
         </div>
       )}
 

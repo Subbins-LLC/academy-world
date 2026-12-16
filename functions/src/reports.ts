@@ -1,6 +1,8 @@
 // "Write this week's parent reports" (SPEC section 8): one click writes every student's weekly report in English and Korean.
 // Reports are always labelled as written by the AI teacher.
 
+import { APP_CHECK } from './guard.js'
+import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
@@ -27,11 +29,12 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return out
 }
 
-export const writeReports = onCall({ secrets: LLM_SECRETS, timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
+export const writeReports = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
   const t0 = Date.now()
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   const role = req.auth.token.role as string
   if (role !== 'owner' && role !== 'teacher-admin') throw new HttpsError('permission-denied', 'Only staff can write reports.')
+  await rateLimit(req, RATE_LIMITS.reports)
   const academyId = req.auth.token.academyId as string
   const db = getFirestore()
   const now = Date.now()
