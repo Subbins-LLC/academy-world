@@ -28,18 +28,22 @@ const followOffset = (aspect: number) => {
 // Lesson close-up: like a video call with the student's own teacher (in their own classroom, see stage.ts).
 // The camera sits in front of her at head height, shifted right so the teacher is on the left and the board fits right.
 // It is aimed a little below her face, so her eyes sit near the top third of the frame, not mid-screen.
-/** On a tall portrait screen the lesson board covers the lower part of the picture, so aim lower: the teacher sits higher. */
+/** How far the camera sits to the side of the teacher, so she sits in the free area left of the lesson board.
+ *  A narrow portrait screen has a narrow field of view, so the offset shrinks with it (otherwise she'd be cut off). */
+const closeupOffsetX = (aspect: number) => 0.42 * THREE.MathUtils.clamp(aspect / 1.3, 0.45, 1)
+/** On a phone (board as a bottom sheet) aim lower so the teacher sits higher, above the sheet. On a portrait
+ *  tablet the board is a side panel, so keep her face in the upper third. */
 const closeupLook = (aspect: number) => {
-  const drop = THREE.MathUtils.clamp((1.3 - aspect) * 0.75, 0, 0.55)
-  return new THREE.Vector3(stage.pos[0] + 0.42, 1.38 - drop, stage.pos[1])
+  const phone = aspect < 0.6
+  const drop = phone ? THREE.MathUtils.clamp((1.3 - aspect) * 0.75, 0, 0.55) : THREE.MathUtils.clamp((1.0 - aspect) * 0.3, 0, 0.12)
+  return new THREE.Vector3(stage.pos[0] + closeupOffsetX(aspect), 1.38 - drop, stage.pos[1])
 }
-/** On a portrait screen (iPad held upright, phone) step back so the teacher and board both fit. */
+/** On a portrait screen step back: far on a phone (teacher + bottom-sheet board), a little on an upright tablet. */
 const closeupPos = (aspect: number) => {
-  const back = THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1)
-  return new THREE.Vector3(stage.pos[0] + 0.42, 1.6, stage.pos[1] + 1.25 * back)
+  const phone = aspect < 0.6
+  const back = phone ? THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1) : THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 1.3)
+  return new THREE.Vector3(stage.pos[0] + closeupOffsetX(aspect), phone ? 1.6 : 1.55, stage.pos[1] + 1.25 * back)
 }
-/** Where the teacher looks during a lesson: at the camera. */
-const lessonLook = (): [number, number] => [stage.pos[0] + 0.42, stage.pos[1] + 1.25]
 
 // First visit in a session: the camera starts high above the whole campus, then glides down to the avatar.
 // Skipped by any key, click or tap, and never in the automated checks (?e2e).
@@ -223,7 +227,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     playerState.pos = pos.current
     if (r) playerState.room = r
     // The student's teacher turns to watch them in her classroom, and looks at the camera during the lesson.
-    teacherBody.lookAt = closeup ? lessonLook() : r === stage.room ? pos.current : null
+    teacherBody.lookAt = closeup ? [camera.position.x, camera.position.z] : r === stage.room ? pos.current : null
     if (r && r !== room.current) {
       if (room.current !== null && (r === 'courtyard' || room.current === 'courtyard')) playDoor()
       room.current = r
