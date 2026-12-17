@@ -4,17 +4,17 @@
 
 ## Characters (Ms. Kim, Ms. Luna, Mr. Max, the second teacher look, Sunny, Ben, the student avatar)
 
-Built for this project from Quaternius CC0 parts with a custom Blender script (`tools/blender/build_character.py`,
-configs in `tools/blender/configs/`). Custom work: parts merged onto one skeleton, body surface under the clothes removed,
-gloves removed, outfits and hair recolored per character, a "jawOpen" shape key for lip-sync, textures downsized.
-A second custom pass (`tools/blender/clean_scraps.py`, Dec 15) removes leftover slivers of skin that poked through the
-sleeves and toes that poked out of the boots.
+Built for this project from Quaternius CC0 parts with a custom Blender script (`tools/blender/build_campus_character.py`,
+configs in `tools/blender/configs/`). Since Dec 16 the clothes are made from each character's own body surface
+(extruded "shells" with the body's own skin weights and turned-in hems), so sleeves, collars, trousers and shoes bend
+exactly like the body and nothing can poke through; clothes, hair and eyes are recolored per character, a "jawOpen" shape
+key is added for the teachers' lip-sync, and textures are downsized for the web. The earlier outfit-pack build
+(`build_character.py`, `clean_scraps.py`, `fill_cuffs.py`) is kept for history but is no longer used.
 
 | Source asset | Author | License | Source page | Used for |
 |---|---|---|---|---|
 | Universal Base Characters [Standard]: `Superhero_Female_FullBody`, `Superhero_Male_FullBody`, textures | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalbasecharacters.html (download hosted on the linked quaternius.itch.io page) | Bodies and faces of all four characters |
-| Universal Base Characters [Standard], Hairstyles: `Hair_Long`, `Hair_Buns`, `Hair_SimpleParted`, `Hair_Buzzed`, `Eyebrows_Female`, `Eyebrows_Regular` | Quaternius | CC0 1.0 | same page | Hair and eyebrows |
-| Modular Character Outfits - Fantasy [Standard]: `Female_Peasant`, `Male_Peasant` | Quaternius | CC0 1.0 | https://quaternius.com/packs/modularcharacteroutfitsfantasy.html | Outfits (recolored) |
+| Universal Base Characters [Standard], Hairstyles: `Hair_Long`, `Hair_Buns`, `Hair_SimpleParted`, `Hair_Buzzed`, `Eyebrows_Regular` | Quaternius | CC0 1.0 | same page | Hair and eyebrows |
 | Universal Animation Library [Standard]: `Idle_Loop`, `Idle_Talking_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Interact` | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary.html | Character animations |
 
 Output files: `public/models/academy/{ms-kim,teacher-b,luna,max,sunny,ben,student}.glb` (made for this project).

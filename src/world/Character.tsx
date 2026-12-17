@@ -11,6 +11,22 @@ export type CharacterName = 'ms-kim' | 'teacher-b' | 'luna' | 'max' | 'sunny' | 
 export const CHARACTER_URL = (name: CharacterName) => `/models/academy/${name}.glb`
 
 const FINGER = /(index|middle|ring|pinky|thumb)_/
+const RELAX = 0.42 // how far each finger joint follows the idle clip's clench (0 = flat bind pose, 1 = fist)
+
+/** A finger rotation track eased from the bind pose toward the clip's pose by RELAX. */
+function relaxFinger(t: THREE.KeyframeTrack, bones: Map<string, THREE.Bone>): THREE.KeyframeTrack {
+  if (!(t instanceof THREE.QuaternionKeyframeTrack)) return t
+  const bone = bones.get(t.name.split('.')[0])
+  if (!bone) return t
+  const rest = bone.quaternion
+  const v = t.values.slice()
+  const q = new THREE.Quaternion()
+  for (let i = 0; i < v.length; i += 4) {
+    q.fromArray(v, i)
+    rest.clone().slerp(q, RELAX).toArray(v, i)
+  }
+  return new THREE.QuaternionKeyframeTrack(t.name, t.times, v)
+}
 
 export interface CharacterRig {
   root: THREE.Group
@@ -35,7 +51,8 @@ export function useCharacter(name: CharacterName): CharacterRig {
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.isMesh) {
-        m.castShadow = true
+        // Hair doesn't cast shadows: in the close-up the sun put a hard black band from the hair across the temple.
+        m.castShadow = !/hair|eyebrow/i.test(m.name)
         m.receiveShadow = true
         m.frustumCulled = false // skinned meshes' bounds don't follow animation
         if (m.morphTargetDictionary) {
@@ -48,6 +65,13 @@ export function useCharacter(name: CharacterName): CharacterRig {
           mat.transparent = false
           mat.alphaTest = 0.5
           mat.side = THREE.DoubleSide
+        }
+        // Hair: a little light of its own (most of its own dark colour), so the cards on the inside of the hair, which face
+        // away from every light, never go black beside the face.
+        if (/hair/i.test(m.name) && mat?.map) {
+          mat.emissive = new THREE.Color('#ffffff')
+          mat.emissiveMap = mat.map
+          mat.emissiveIntensity = 0.6
         }
       }
     })
@@ -62,8 +86,9 @@ export function useCharacter(name: CharacterName): CharacterRig {
     const mixer = new THREE.AnimationMixer(root)
     const actions: Record<string, THREE.AnimationAction> = {}
     for (const clip of gltf.animations) {
-      // Idle clips clench the fists; drop finger tracks so hands stay relaxed (bind pose).
-      const c = /Idle/.test(clip.name) ? new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter((t) => !FINGER.test(t.name))) : clip
+      // Idle clips clench the fists, and the bind pose is a flat, splayed hand: neither looks natural. Keep the clip's
+      // finger motion but only part of the way from the bind pose, for a relaxed, slightly curled hand.
+      const c = /Idle/.test(clip.name) ? new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.map((t) => (FINGER.test(t.name) ? relaxFinger(t, bones) : t))) : clip
       actions[clip.name] = mixer.clipAction(c)
     }
     const r: CharacterRig = {

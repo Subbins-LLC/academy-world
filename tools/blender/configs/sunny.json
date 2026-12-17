@@ -1,22 +1,10 @@
 {
- "wristMargin": 0.19,
- "coverDistance": 0.08,
- "animationsFile": "${SOURCES}/dl-ual/x/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
- "smile": false,
  "body": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf",
  "parts": [
-  "${SOURCES}/dl-outfits/x/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf",
-  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf",
-  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Female.gltf"
+  "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf"
  ],
+ "swapImages": {},
  "recolor": [
-  {
-   "type": "hue",
-   "image": "T_Peasant_BaseColor",
-   "deg": 150,
-   "sat": 0.8,
-   "val": 1.0
-  },
   {
    "type": "tint",
    "image": "T_Hair",
@@ -25,9 +13,20 @@
     0.16,
     0.08
    ],
-   "strength": 1.0
+   "strength": 1.0,
+   "floor": 0.3
   }
  ],
+ "colors": {
+  "top": "#3a86c8",
+  "legs": "#384050",
+  "shoes": "#3a2a20"
+ },
+ "collarHeight": -0.01,
+ "topSmooth": 10,
+ "topLoosen": 0.006,
+ "sleeveEnd": 0.82,
+ "animationsFile": "${SOURCES}/dl-ual/x/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb",
  "animations": [
   "Idle_Loop",
   "Idle_Talking_Loop"

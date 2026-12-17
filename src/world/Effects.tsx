@@ -76,8 +76,8 @@ export function Effects({ quality }: { quality: Quality }) {
       <N8AO
         halfRes={quality === 'medium'}
         quality={quality === 'high' ? 'medium' : 'performance'}
-        aoRadius={1.6}
-        distanceFalloff={0.6}
+        aoRadius={0.6}
+        distanceFalloff={0.5}
         intensity={2.2}
         color="#2a2440"
       />
