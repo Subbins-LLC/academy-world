@@ -6,6 +6,10 @@ Example: Held Space and said "I go school" - Ms. Kim didn't correct it - expecte
 ## Open
 
 ## Fixed
+- (Nexus, Dec 17, release audit) On the backup voice (Google, non-streaming) each lesson sentence was sent when its audio finished, so the board and speech came out scrambled -> sentences are sent strictly in order (release check compares the streamed order with the saved reply).
+- (Nexus, Dec 17, release audit) A teacher reply that stopped early was spoken as half a sentence ("Now, a small word order") -> an unfinished last sentence is dropped and logged; early stops are logged with the reason.
+- (Nexus, Dec 17, release audit) Group class: closing before joining finished crashed groupLeave (empty session id) and the ✕ stayed open when that call failed -> ids validated on the server; ✕ always closes.
+- (Nexus, Dec 17, release audit) A browser that fails the App Check bot test got "Ms. Kim couldn't answer. Try again." -> a clear message (reload; turn off VPN or strict privacy settings; try Chrome or Safari), in lessons and every other AI action.
 - (Nexus, Dec 17, release audit) Live sign-up: when the "create academy" step failed after the login was made (here: a browser that failed the bot check), the new owner landed in an empty campus with no buttons and no error -> A signed-in person without an academy now gets "Finish setting up your academy" (names kept, the error, what to try, retry, sign out); a profile that can't load shows "Can't reach Academy World" with a retry. Verified live: real sign-up 3.8 s, then closed. Release check simulates the failure.
 - (Nexus, Dec 17, release audit) Deleting a student unlocked after typing one letter of the name (client and server both accepted any prefix) -> exact first name or full name only, enforced on the server too.
 - (Nexus, Dec 17, release audit) Deleting a student left their skills and streak records behind -> deleted too (privacy check verifies).
