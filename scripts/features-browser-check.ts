@@ -37,6 +37,8 @@ const has = (s: string, words: string[]) => words.some((w) => s.toLowerCase().in
 
 if (!getApps().length) adminInit({ projectId: 'demo-academy-world' })
 const db = getFirestore()
+// Earlier checks in the same sweep use the same demo student: start below our own 30-replies-per-10-minutes limit.
+await Promise.all((await db.collection('rateLimits').get()).docs.map((d) => d.ref.delete()))
 const academyRef = db.doc(`academies/${ACADEMY}`)
 const errors: string[] = []
 
@@ -193,7 +195,7 @@ try {
     await academyRef.update({ 'settings.aiMonthlyCapUsd': FieldValue.delete(), 'settings.dailyPracticeLimit': FieldValue.delete() })
     let back = ''
     try { back = (await turn({ start: true, lessonType: 'free' })).data.say } catch (e) { back = 'ERROR ' + (e as Error).message }
-    check(back.length > 10 && !back.startsWith('ERROR'), 'removing the owner\'s cap goes back to the enrollment-based allowance and lessons work again')
+    check(back.length > 10 && !back.startsWith('ERROR'), `removing the owner's cap goes back to the enrollment-based allowance and lessons work again${back.startsWith('ERROR') ? ' (' + short(back, 120) + ')' : ''}`)
 
     // Copy invite link: add a teacher (no student record, so other checks' counts stay the same), copy, clean up.
     await p.locator('[data-testid=setup-tab-people]').click()
