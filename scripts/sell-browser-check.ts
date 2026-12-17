@@ -50,6 +50,41 @@ async function clippedText(p: Page) {
   })
 }
 
+
+/** Text covered by something else (e.g. a phone mockup over a paragraph): for every visible text element on the
+ *  current screen, asks the browser which element is on top at three points of it. */
+async function coveredText(p: Page) {
+  return p.evaluate(() => {
+    const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
+    const out: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement
+      if (!el || (n.textContent ?? '').trim().length < 2) continue
+      if (el.closest('header, [aria-hidden=true], video, script, style')) continue
+      // Answers inside a closed <details> aren't drawn.
+      const d = el.closest('details')
+      if (d && !d.open && !el.closest('summary')) continue
+      const s = getComputedStyle(el)
+      if (s.visibility === 'hidden' || Number(s.opacity) === 0) continue
+      // The glyphs themselves (one rectangle per line), not the element's padding box.
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.width < 4 || r.top < header + 2 || r.bottom > innerHeight - 2) continue
+        const y = r.top + r.height / 2
+        const hitAt = [r.left + 2, r.left + r.width / 2, r.right - 2].map((x) => document.elementFromPoint(x, y))
+        const bad = hitAt.find((hit) => hit && hit !== el && !el.contains(hit) && !hit.contains(el))
+        if (bad) {
+          out.push(`"${(n.textContent ?? '').trim().slice(0, 30)}" under <${bad.tagName.toLowerCase()} ${String((bad as HTMLElement).className).slice(0, 40)}>`)
+          break
+        }
+      }
+    }
+    return out.slice(0, 4)
+  })
+}
+
 const wk = await webkit.launch()
 const cr = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
@@ -92,6 +127,40 @@ try {
     check(!!box && box.y + box.height <= vh, `${name}: "Try a lesson now" is on the first screen (${box ? Math.round(box.y + box.height) : '?'} of ${vh} px)`)
     await p.close()
     await ctx.close()
+  }
+
+
+  // ---------- Nothing covers text, screen by screen, at every common screen size (Chrome and Safari's engine) ----------
+  {
+    const sizes: [string, number, number][] = [
+      ['768x1024', 768, 1024], ['834x1194', 834, 1194], ['1024x768', 1024, 768], ['1180x820', 1180, 820], ['1280x800', 1280, 800],
+      ['1366x768', 1366, 768], ['1440x900', 1440, 900], ['1512x982', 1512, 982], ['1728x1117', 1728, 1117], ['1920x1080', 1920, 1080],
+    ]
+    for (const [engine, browser] of [['chrome', cr], ['webkit', wk]] as const) {
+      for (const [name, w, h] of sizes) {
+        if (engine === 'webkit' && !['768x1024', '1180x820', '1512x982'].includes(name)) continue
+        const ctx = await browser.newContext({ viewport: { width: w, height: h } })
+        for (const path of ['/', '/pricing']) {
+          const p = await ctx.newPage()
+          await p.addInitScript(() => localStorage.setItem('lang', 'en'))
+          await p.goto(`${BASE}${path}`)
+          await p.waitForLoadState('networkidle').catch(() => {})
+          await p.waitForTimeout(400)
+          const total = await p.evaluate(() => document.documentElement.scrollHeight)
+          const problems: string[] = []
+          for (let y = 0; y < total; y += Math.round(h * 0.8)) {
+            await p.evaluate((yy) => window.scrollTo({ top: yy, behavior: 'instant' as ScrollBehavior }), y)
+            await p.waitForTimeout(120)
+            for (const c of await coveredText(p)) if (!problems.includes(c)) problems.push(c)
+            for (const c of await clippedText(p)) if (!problems.includes(c)) problems.push(c)
+          }
+          if (path === '/') await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })).then(() => p.waitForTimeout(150)).then(() => p.screenshot({ path: `${OUT}/${engine}-${name}-landing-top.png` }))
+          check(problems.length === 0, `${engine} ${name} ${path === '/' ? 'landing' : path.slice(1)}: no text covered or cut off${problems.length ? ' — ' + problems.slice(0, 3).join('; ') : ''}`)
+          await p.close()
+        }
+        await ctx.close()
+      }
+    }
   }
 
   // ---------- Pricing: the does-it-pay calculator answers from the visitor's own numbers ----------

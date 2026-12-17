@@ -251,7 +251,7 @@ export function Landing() {
           extra={<button data-testid="open-signin" onClick={() => setForm('signin')} className="rounded-lg px-2.5 py-2 text-sm max-[380px]:px-2 font-semibold text-slate-300 hover:bg-white/10 hover:text-white">{t('signIn')}</button>}
           cta={<button onClick={() => setForm('signup')} className="ml-1 hidden rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-slate-900 shadow hover:bg-orange-50 sm:inline-block">{c.pilot}</button>} />
 
-        <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 max-[380px]:pt-3 sm:px-6 md:grid-cols-[1.08fr_1fr] md:gap-8 md:pb-24 md:pt-14">
+        <section data-testid="hero" className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 max-[380px]:pt-3 sm:px-6 md:pb-24 md:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1 text-[12px] max-[380px]:hidden font-bold uppercase tracking-[0.12em] text-orange-300 ring-1 ring-white/10">
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" /></span>
@@ -262,7 +262,7 @@ export function Landing() {
             </h1>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-slate-300 [text-wrap:pretty] max-[380px]:mt-3 max-[380px]:text-[15px] max-[380px]:leading-snug sm:text-lg">{c.sub}</p>
 
-            <div className="mt-8 flex flex-col gap-3 max-[380px]:mt-5 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col gap-3 max-[380px]:mt-5 sm:flex-row sm:items-center [&>button]:whitespace-nowrap">
               <button onClick={() => enter('student')} disabled={busy !== null}
                 className="group flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-b from-orange-400 to-orange-600 px-6 py-4 text-left shadow-xl shadow-orange-600/30 ring-1 ring-inset ring-white/20 transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:opacity-70">
                 <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-lg">▶</span>
@@ -289,17 +289,18 @@ export function Landing() {
           </div>
 
           {/* Visual: the real lesson on a phone, in front of the campus video on wider screens. */}
-          <div className="relative mx-auto w-full max-w-[560px]">
+          {/* The phone overlaps only the video, inside this column (it used to stick out over the headline's paragraph). */}
+          <div data-testid="hero-visual" className="relative mx-auto w-full max-w-[560px] md:pl-[72px]">
             <div className="relative hidden overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/15 md:block">
               <div className="flex items-center gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-                <span className="ml-3 truncate rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">academy-world-subbins.web.app</span>
+                <span className="ml-auto truncate rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">academy-world-subbins.web.app</span>
               </div>
               <video src="/media/hero.mp4" poster="/media/hero.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={c.heroNote} className="aspect-[16/10] w-full object-cover" />
             </div>
             <PhoneFrame src="/media/phone/lesson.jpg" alt={c.blocks[0].alt}
-              className="mx-auto w-[min(72vw,270px)] md:absolute md:-bottom-14 md:-left-10 md:w-[200px] lg:-left-14 lg:w-[220px]" />
-            <p className="mt-4 text-center text-xs text-slate-400 md:mt-3 md:pl-[190px] md:text-right lg:pl-[200px]">● {c.heroNote}</p>
+              className="mx-auto w-[min(72vw,270px)] md:absolute md:-bottom-8 md:left-0 md:w-[170px] xl:w-[180px]" />
+            <p className="mt-4 text-center text-xs text-slate-400 md:mt-3 md:pl-[120px] md:text-right">● {c.heroNote}</p>
           </div>
         </section>
 

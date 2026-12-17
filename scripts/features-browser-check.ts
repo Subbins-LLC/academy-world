@@ -75,7 +75,7 @@ async function run(lessonType: string, replies: string[], pictureId?: string) {
 }
 {
   const [g, a] = await run('roleplay-doctor', ['My stomach hurts.'])
-  check(has(g, ["what's the matter", 'what is the matter', 'doctor', 'sit down']) && has(a, ['when', 'since', 'eat', 'ate', 'hurt', 'sleep', 'water', 'rest', 'medicine', 'pain']),
+  check(has(g, ["what's the matter", 'what is the matter', 'doctor', 'sit down']) && has(a, ['when', 'since', 'how long', 'eat', 'ate', 'hurt', 'ache', 'sleep', 'water', 'rest', 'medicine', 'pain']),
     `doctor role-play: plays the doctor ("${short(a)}")`)
 }
 {

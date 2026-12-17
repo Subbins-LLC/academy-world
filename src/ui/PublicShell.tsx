@@ -71,8 +71,8 @@ export function PublicHeader({ dark = false, extra, cta }: { dark?: boolean; ext
           <span className="truncate">Academy World</span>
         </a>
         <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className={`hidden rounded-lg px-3 py-2 text-sm font-semibold md:inline-block ${muted}`}>{l.label}</a>
+          {links.map((l, i) => (
+            <a key={l.href} href={l.href} className={`hidden rounded-lg px-3 py-2 text-sm font-semibold ${i === links.length - 1 ? 'lg:inline-block' : 'md:inline-block'} ${muted}`}>{l.label}</a>
           ))}
           {extra}
           <button data-testid="lang-toggle" onClick={toggle} lang={lang === 'en' ? 'ko' : 'en'}

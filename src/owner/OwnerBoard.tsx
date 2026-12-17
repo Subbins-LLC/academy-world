@@ -127,7 +127,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
       </div>
 
       {!(students.loaded && lessons.loaded) ? <BoardSkeleton /> : (<>
-      <ValueStrip lessons={thisWeek.length} lessonsLast={lessons.filter((l) => ms(l.date) >= weekStart - 7 * KST.DAY && ms(l.date) < now - 7 * KST.DAY).length}
+      <ValueStrip lessons={thisWeek.length} practised={new Set(thisWeek.map((l) => l.studentId)).size}
         minutes={minutesWeek} reports={reports.length} students={students.length}
         trials={trials.filter((x) => ms(x.createdAt) >= now - 7 * KST.DAY).length} slipping={slipping.length} />
 
@@ -374,14 +374,13 @@ function SpeedCard({ academyId }: { academyId: string }) {
 }
 
 /** The top of the board: what the AI staff did for this academy this week, in plain numbers (all live). */
-function ValueStrip({ lessons, lessonsLast, minutes, reports, students, trials, slipping }: { lessons: number; lessonsLast: number; minutes: number; reports: number; students: number; trials: number; slipping: number }) {
+function ValueStrip({ lessons, practised, minutes, reports, students, trials, slipping }: { lessons: number; practised: number; minutes: number; reports: number; students: number; trials: number; slipping: number }) {
   const { lang } = useT()
   const ko = lang === 'ko'
   // Staff time the AI took over this week: 10 minutes per weekly report written (the same assumption as /pricing).
   const hours = (reports * 10) / 60
-  const diff = lessons - lessonsLast
   const tiles: [string, string, string | null][] = [
-    [String(lessons), ko ? '1:1 AI 수업' : 'one-on-one AI lessons', lessonsLast ? `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)} ${ko ? '지난주 같은 기간 대비' : 'vs same days last week'}` : null],
+    [String(lessons), ko ? '1:1 AI 수업' : 'one-on-one AI lessons', practised ? `${practised}/${students} ${ko ? '명이 이번 주 연습' : 'students practised'}` : null],
     [String(minutes), ko ? '분 영어 말하기' : 'minutes of English spoken', null],
     [hours ? hours.toFixed(1) : '0', ko ? '시간 직원 업무 절약' : 'staff hours saved', `${reports}/${students} ${ko ? '리포트 작성' : 'reports written'}`],
     [String(trials), ko ? '써니가 예약한 체험' : 'trials booked by Sunny', slipping ? `${slipping} ${ko ? '명 주의 필요' : 'students need a look'}` : null],
