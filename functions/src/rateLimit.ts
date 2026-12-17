@@ -33,6 +33,7 @@ export const RATE_LIMITS = {
   // Account sign-up and public invite lookup: per-IP only (no signed-in user yet).
   signup: { bucket: 'signup', max: 5, ipMax: 5, windowSec: 3600 },
   invite: { bucket: 'invite', max: 60, ipMax: 60, windowSec: 600 },
+  contact: { bucket: 'contact', max: 5, ipMax: 5, windowSec: 3600 },
 } satisfies Record<string, RateRule>
 
 /** One friendly line, in both languages (the app shows server messages as they are). */

@@ -7,6 +7,7 @@ import { PrivacyPage } from './ui/PrivacyPage'
 import { PricingPage } from './ui/PricingPage'
 import { BuiltPage } from './ui/BuiltPage'
 import { TermsPage } from './ui/TermsPage'
+import { ContactPage } from './ui/ContactPage'
 import { FinishSetup } from './setup/FinishSetup'
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
@@ -20,6 +21,7 @@ export default function App() {
   if (location.pathname === '/pricing') return <PricingPage />
   if (location.pathname === '/built') return <BuiltPage />
   if (location.pathname === '/terms') return <TermsPage />
+  if (location.pathname === '/contact') return <ContactPage />
   if (!ready) return loading
   const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
   if (join) return <Join code={join[1]} />

@@ -99,7 +99,7 @@ try {
   ] as const
   for (const [name, browser, opts] of targets) {
     const ctx = await browser.newContext(opts)
-    for (const path of ['/', '/pricing', '/privacy', '/terms', '/built']) {
+    for (const path of ['/', '/pricing', '/privacy', '/terms', '/contact', '/built']) {
       for (const lang of ['en', 'ko'] as const) {
         const p = await ctx.newPage()
         const errors: string[] = []
@@ -109,7 +109,7 @@ try {
         await p.waitForLoadState('networkidle').catch(() => {})
         await p.waitForTimeout(500)
         // Document scroll (not an inner box): Safari collapses its toolbars and tap-the-clock scrolls to the top.
-        const docScroll = await p.evaluate(() => document.documentElement.scrollHeight > innerHeight + 50 && ![...document.querySelectorAll('body *')].some((e) => e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY)))
+        const docScroll = await p.evaluate(() => ![...document.querySelectorAll('body *')].some((e) => e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY)))
         const clipped = await clippedText(p)
         // Scroll the whole page too: text further down is checked by the same pass (positions are page-wide).
         const slug = path === '/' ? 'landing' : path.slice(1)

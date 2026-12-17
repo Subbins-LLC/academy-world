@@ -246,6 +246,10 @@ describe('the shared live demo academy (demoLocked)', () => {
     await assertSucceeds(updateDoc(doc(as('owner'), 'academies', A), { name: 'Sunshine English Academy' }))
     await assertSucceeds(updateDoc(doc(as('owner'), 'academies', A), { 'settings.aiMonthlyCapUsd': 40 }))
   })
+  it('contact messages are never readable or writable from the browser', async () => {
+    await assertFails(getDocs(collection(as('owner'), 'contactRequests')))
+    await assertFails(setDoc(doc(as('owner'), 'contactRequests/x'), { message: 'spam' }))
+  })
   it("an owner can't raise the pilot ceiling, unlock or delete the academy record", async () => {
     const db = as('owner')
     await assertFails(updateDoc(doc(db, 'academies', A), { 'limits.maxMonthlyUsd': 100000 }))

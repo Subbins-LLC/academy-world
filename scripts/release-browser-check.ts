@@ -92,6 +92,29 @@ try {
     await ctx.close()
   }
 
+  // ---- Contact us: a visitor (not signed in) reaches Subbins; the message is stored, nothing is emailed ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const p = await ctx.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(`${BASE}/contact?topic=ceiling`)
+    await p.locator('[data-testid=contact-form]').waitFor({ timeout: 20000 })
+    check(await p.locator('[data-testid=contact-topic]').inputValue() === 'ceiling', 'contact: a link from the AI ceiling opens with that topic chosen')
+    const stampC = Date.now().toString(36)
+    await p.locator('[data-testid=contact-email]').fill('not-an-email')
+    await p.locator('[data-testid=contact-message]').fill('Hello there')
+    check(await p.locator('[data-testid=contact-send]').isDisabled(), 'contact: a bad email keeps "Send" disabled')
+    await p.locator('[data-testid=contact-email]').fill(`visitor-${stampC}@example.com`)
+    await p.locator('[data-testid=contact-academy]').fill('Hana English')
+    await p.locator('[data-testid=contact-message]').fill(`We have 120 students. Can we get a bigger allowance? (${stampC})`)
+    await p.locator('[data-testid=contact-send]').click()
+    const done = await p.locator('[data-testid=contact-done]').waitFor({ timeout: 20000 }).then(() => true, () => false)
+    const saved = (await db.collection('contactRequests').where('email', '==', `visitor-${stampC}@example.com`).get()).docs[0]?.data()
+    check(done && saved?.topic === 'ceiling' && saved?.academy === 'Hana English' && String(saved?.message).includes(stampC), 'contact: the message is saved for the team with topic and academy, and the visitor sees a thank-you')
+    await p.screenshot({ path: `${OUT}/contact-done.png` })
+    await ctx.close()
+  }
+
   // ---- A new academy signs up from the landing page, then closes ----
   const stamp = Date.now().toString(36)
   const ACADEMY = `Release Check ${stamp}`

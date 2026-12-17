@@ -121,8 +121,9 @@ export function PrivacySafety() {
           <div className="mt-1 text-xs text-slate-500">{t('capHelp')}</div>
           <div data-testid="cap-ceiling" className="mt-1 text-xs text-slate-500">
             {ko
-              ? '무료 파일럿 기간에는 학원당 월 최대 $' + ceiling + '까지예요. 더 필요하면 알려 주세요.'
-              : 'During the free pilot the most is $' + ceiling + " a month per academy. Need more? Tell us and we'll raise it."}
+              ? '무료 파일럿 기간에는 학원당 월 최대 $' + ceiling + '까지예요. 더 필요하면 '
+              : 'During the free pilot the most is $' + ceiling + ' a month per academy. Need more? '}
+            <a data-testid="cap-contact" href="/contact?topic=ceiling" target="_blank" className="font-semibold underline">{ko ? '알려 주세요' : "Tell us and we'll raise it"}</a>{ko ? '.' : '.'}
           </div>
         </div>
         <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
