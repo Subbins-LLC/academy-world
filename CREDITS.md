@@ -46,12 +46,7 @@ used to test textbook photo import. Not from any real textbook.
 
 ## Sounds
 
-| Asset | Author | License | Source page | Used for |
-|---|---|---|---|---|
-| Impact Sounds: `footstep_grass_000-002.ogg`, `footstep_carpet_000-002.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/impact-sounds | Footsteps on grass and carpet |
-| Interface Sounds: `bong_001.ogg`, `confirmation_002.ogg`, `error_004.ogg`, `open_001.ogg`, `select_001.ogg` | Kenney (www.kenney.nl) | CC0 1.0 | https://kenney.nl/assets/interface-sounds | Lesson bell, correct-answer chime, correction tone, door, clicks |
-
-Original license files: `public/audio/License-kenney-*.txt`. The soft room tone and the campus background music (a slow chord loop with soft plucked notes) are generated in code (Web Audio) for this project, not files.
+No downloaded sound files. Every effect (button click, footsteps on grass and carpet, door, lesson bell, correct-answer chime, gentle correction tone), the soft room tone and the campus background music are synthesized in the browser (Web Audio) for this project: `src/sound/sound.ts`. The earlier Kenney CC0 clips were replaced on Dec 16.
 
 ## Pictures
 

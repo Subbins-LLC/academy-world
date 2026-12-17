@@ -93,7 +93,13 @@ try {
   check(await until(page, async () => (await page.locator('[data-testid=scorecard] .confetti').count()) > 0, 8000), 'the scorecard celebrates with confetti')
   await page.screenshot({ path: `${OUT}/p14-scorecard.png` })
 
-  check(missing.length === 0, `every sound file loads${missing.length ? ': missing ' + missing.slice(0, 2).join(', ') : ''}`)
+  // Every effect is synthesized in the browser now (no audio files): check that the ones this run needed really played.
+  const played = ((await page.evaluate('window.__sound?.played()')) ?? {}) as Record<string, number>
+  const want = ['click', 'door', 'stepGrass', 'stepCarpet', 'correct', 'bell']
+  const absent = want.filter((k) => !played[k])
+  console.log(`      sounds played: ${JSON.stringify(played)}`)
+  check(absent.length === 0, `every sound effect plays (synthesized, no files)${absent.length ? ': missing ' + absent.join(', ') : ''}`)
+  check(missing.length === 0, 'no missing audio files')
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
 } finally {
   await browser.close()

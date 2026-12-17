@@ -117,10 +117,7 @@ the AI staff need model keys, which are never in the repo. For a local run, copy
 
 ## Credits (CC0)
 
-All 3D models are free CC0 assets (Quaternius Universal Base Characters, Modular Character Outfits and Universal
-Animation Library; Kenney Mini Characters, Furniture Kit and sounds) or custom work made for this project (the
-characters assembled and shaped in Blender by `tools/blender/`, the campus decoration, chalkboard, pictures and
-generated music drawn in code). Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
+x Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
 
 ## Public repository and secrets
 

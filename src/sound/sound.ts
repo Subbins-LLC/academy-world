@@ -1,18 +1,9 @@
-// Sound (SPEC Phase 14). All sounds are free CC0 Kenney packs (see CREDITS.md), except the soft room tone,
-// which is generated in the browser. One mute button controls everything; the choice is remembered.
+// Sound (SPEC Phase 14). Every effect is synthesized in the browser (no files, no licences): soft, short and low,
+// so the app feels responsive without sounding like a toy. One mute button controls everything; the choice is remembered.
 
 import { useSyncExternalStore } from 'react'
 
-const FILES = {
-  bell: '/audio/bong_001.ogg',
-  correct: '/audio/confirmation_002.ogg',
-  click: '/audio/select_001.ogg',
-  door: '/audio/open_001.ogg',
-  wrong: '/audio/error_004.ogg',
-  stepGrass: ['/audio/footstep_grass_000.ogg', '/audio/footstep_grass_001.ogg', '/audio/footstep_grass_002.ogg'],
-  stepCarpet: ['/audio/footstep_carpet_000.ogg', '/audio/footstep_carpet_001.ogg', '/audio/footstep_carpet_002.ogg'],
-}
-export type SoundName = keyof typeof FILES
+export type SoundName = 'bell' | 'correct' | 'click' | 'door' | 'wrong' | 'stepGrass' | 'stepCarpet'
 
 let muted = localStorage.getItem('muted') === '1'
 const listeners = new Set<() => void>()
@@ -35,8 +26,8 @@ export function useMuted() {
 }
 
 let ctx: AudioContext | null = null
-const buffers = new Map<string, AudioBuffer>()
-let stepIndex = 0
+// Count of effects actually played, for the automated sound check.
+const played: Record<string, number> = {}
 
 /** Call from a click or key press (browsers only allow audio after a user gesture). */
 export function unlockSound() {
@@ -53,44 +44,101 @@ if (typeof document !== 'undefined') {
       const el = (e.target as HTMLElement | null)?.closest?.('button, [role=button]') as HTMLButtonElement | null
       if (!el || el.disabled) return
       if (!ctx) unlockSound()
-      void play('click', 0.14)
+      void play('click', 0.5)
       if (musicOn && !music && !muted) startMusic()
     },
     true,
   )
 }
 
-async function load(url: string): Promise<AudioBuffer | null> {
-  if (!ctx) return null
-  if (buffers.has(url)) return buffers.get(url)!
-  try {
-    const r = await fetch(url)
-    const b = await ctx.decodeAudioData(await r.arrayBuffer())
-    buffers.set(url, b)
-    return b
-  } catch {
-    return null
-  }
+/** One soft note: a sine with a touch of its octave, gentle attack, natural decay. */
+function blip(dest: AudioNode, freq: number, at: number, dur: number, vol: number, type: OscillatorType = 'sine', slideTo?: number) {
+  if (!ctx) return
+  const o = ctx.createOscillator()
+  const g = ctx.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(freq, at)
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur * 0.8)
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.008)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  o.connect(g).connect(dest)
+  o.start(at)
+  o.stop(at + dur + 0.02)
 }
 
-/** Play a one-shot sound. `volume` 0..1. */
-export async function play(name: SoundName, volume = 0.5) {
-  if (muted || !ctx) return
-  const entry = FILES[name]
-  const url = Array.isArray(entry) ? entry[stepIndex++ % entry.length] : entry
-  const buf = await load(url)
-  if (!buf || muted) return
+/** A short burst of filtered noise: footsteps, door air, the body of a click. */
+function noise(dest: AudioNode, at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, q = 0.8, slideTo?: number) {
+  if (!ctx) return
+  const len = Math.ceil(ctx.sampleRate * (dur + 0.02))
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
   const src = ctx.createBufferSource()
   src.buffer = buf
-  const gain = ctx.createGain()
-  gain.gain.value = volume
-  src.connect(gain).connect(ctx.destination)
-  src.start()
+  const f = ctx.createBiquadFilter()
+  f.type = type
+  f.frequency.setValueAtTime(freq, at)
+  f.Q.value = q
+  if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, at + dur)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.012, dur * 0.25))
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  src.connect(f).connect(g).connect(dest)
+  src.start(at)
+  src.stop(at + dur + 0.02)
+}
+
+/** Play a one-shot sound. `volume` 0..1 (relative mix). */
+export function play(name: SoundName, volume = 0.5) {
+  if (muted || !ctx || ctx.state === 'suspended') return
+  const t = ctx.currentTime + 0.005
+  const v = volume
+  const out = ctx.destination
+  switch (name) {
+    case 'click':
+      // a quiet, dry tick: felt more than heard
+      noise(out, t, 0.03, 0.035 * v, 'bandpass', 2400, 1.2)
+      blip(out, 620, t, 0.035, 0.02 * v, 'sine', 520)
+      break
+    case 'correct':
+      // warm two-note chime (E5 then A5) with a soft octave shimmer
+      blip(out, 659.25, t, 0.55, 0.16 * v)
+      blip(out, 1318.5, t, 0.25, 0.03 * v)
+      blip(out, 880, t + 0.11, 0.8, 0.15 * v)
+      blip(out, 1760, t + 0.11, 0.35, 0.028 * v)
+      break
+    case 'wrong':
+      // a gentle, neutral "not quite": one soft low note falling a little, never a buzzer
+      blip(out, 349.23, t, 0.22, 0.11 * v, 'triangle', 293.66)
+      break
+    case 'bell':
+      // a school chime: two soft strikes of a bell with quiet partials
+      for (const dt of [0, 0.42]) {
+        blip(out, 784, t + dt, 1.3, 0.12 * v)
+        blip(out, 1176, t + dt, 0.7, 0.04 * v)
+        blip(out, 2350, t + dt, 0.3, 0.012 * v)
+      }
+      break
+    case 'door':
+      // a soft breath of air as the door swings
+      noise(out, t, 0.32, 0.07 * v, 'bandpass', 420, 0.7, 1100)
+      break
+    case 'stepGrass':
+      noise(out, t, 0.07, 0.09 * v, 'lowpass', 750 + Math.random() * 250, 0.7)
+      break
+    case 'stepCarpet':
+      noise(out, t, 0.06, 0.07 * v, 'lowpass', 320 + Math.random() * 120, 0.7)
+      break
+  }
+  played[name] = (played[name] ?? 0) + 1
+  ;(window as unknown as { __sound?: unknown }).__sound = { played: () => ({ ...played }) }
 }
 
 /** Footsteps: call while walking; the caller decides the pace. */
 export function footstep(surface: 'grass' | 'carpet', volume = 0.18) {
-  void play(surface === 'grass' ? 'stepGrass' : 'stepCarpet', volume)
+  play(surface === 'grass' ? 'stepGrass' : 'stepCarpet', Math.min(1, volume / 0.18) * 0.55)
 }
 
 // ---------- Soft room tone (generated, no file) ----------
