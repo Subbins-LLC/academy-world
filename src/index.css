@@ -43,3 +43,6 @@ body { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans 
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .confetti { display: none; }
 }
+
+/* Korean breaks lines between words, not inside them (needs <html lang="ko">, set by the language switch). */
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }

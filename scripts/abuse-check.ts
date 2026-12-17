@@ -35,7 +35,7 @@ async function call(name: string, data: object, token?: string): Promise<{ statu
 }
 
 // ---- A. Every callable needs a signed-in user ----
-const PRIVATE = ['acceptInvite', 'addPeople', 'billingRun', 'createAcademy', 'deleteStudent', 'draftUnit', 'exportStudent', 'finishLesson', 'frontDesk', 'groupEnd', 'groupJoin', 'groupLeave', 'groupTurn', 'ping', 'saySlower', 'teacherTurn', 'writeReports']
+const PRIVATE = ['acceptInvite', 'addPeople', 'billingRun', 'createAcademy', 'deleteAcademy', 'deleteStudent', 'draftUnit', 'exportStudent', 'finishLesson', 'frontDesk', 'groupEnd', 'groupJoin', 'groupLeave', 'groupTurn', 'ping', 'saySlower', 'teacherTurn', 'writeReports']
 for (const name of PRIVATE) {
   const r = await call(name, {})
   const unauth = r.status === 401 || /UNAUTHENTICATED|unauthenticated/.test(r.body)

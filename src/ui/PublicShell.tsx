@@ -117,6 +117,7 @@ export function PublicFooter({ dark = false }: { dark?: boolean }) {
           <div className={`font-bold ${dark ? 'text-white' : 'text-slate-900'}`}>{ko ? '신뢰' : 'Trust'}</div>
           <ul className="mt-3 space-y-2">
             <li><a className={link} href="/privacy">{ko ? '개인정보 처리방침' : 'Privacy'}</a></li>
+            <li><a className={link} href="/terms">{ko ? '이용약관' : 'Terms'}</a></li>
             <li><a className={link} href="/built">{ko ? '만든 과정 (Fireworks Nexus의 Claude Code)' : 'How it was built (Claude Code on Fireworks Nexus)'}</a></li>
           </ul>
         </div>

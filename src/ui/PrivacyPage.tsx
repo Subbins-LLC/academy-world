@@ -12,7 +12,10 @@ const EN = {
     ['Which services process data', 'Lessons, chats and reports are written by AI language models (DeepSeek V4.1 Flash, run by Fireworks AI and OpenScale) and the teacher\'s voice is made by ElevenLabs (Google Cloud Text-to-Speech is the backup). Data is stored in Google Firebase. These services process the text needed for each request; we do not sell data or use it for advertising.'],
     ['Safety', 'Unsafe messages are not sent to the AI and get a kind reply that steers back to the lesson. If a child says something that suggests they may be at risk, the reply asks them to talk to a trusted adult, and the academy owner sees it in the safety log.'],
     ['Export and delete', "The academy owner can download all data about a student, or delete it permanently (memory, lessons, reports, invoices and the student's login), from Setup > Privacy & safety. Parents can ask their academy to do this."],
-    ['No real payments or messages', 'In this demo version, invoices are in test mode and the app never sends emails or text messages.'],
+    ['Closing an academy', 'The owner can close the academy from Setup > Privacy & safety. That permanently deletes every student, lesson, report, memory, invoice and log, and every login, straight away. We keep data only while the academy uses Academy World.'],
+    ['Where data is stored', 'Data is stored and processed by Google Cloud in the United States (us-central1). AI requests are processed by the providers above, also outside Korea. By using Academy World, the academy agrees to this transfer and tells its families about it.'],
+    ['Children', 'Academy World is used by children through their academy. The academy collects any consent its local law requires from parents or guardians (in Korea, a legal guardian for children under 14) before creating a child\'s login.'],
+    ['No payments or messages during the pilot', 'During the free pilot no payments are taken: invoices are drafts in test mode, and the app never sends emails or text messages.'],
   ],
 }
 const KO = {
@@ -26,17 +29,27 @@ const KO = {
     ['데이터를 처리하는 서비스', '수업, 채팅, 리포트는 AI 언어 모델(DeepSeek V4.1 Flash, Fireworks AI와 OpenScale에서 실행)이 작성하고, 선생님의 목소리는 ElevenLabs(예비: Google Cloud Text-to-Speech)가 만듭니다. 데이터는 Google Firebase에 저장됩니다. 각 요청에 필요한 텍스트만 처리하며, 데이터를 판매하거나 광고에 사용하지 않습니다.'],
     ['안전', '안전하지 않은 메시지는 AI에게 보내지 않고, 수업으로 돌아가도록 친절하게 답합니다. 아이가 위험할 수 있는 말을 하면 믿을 수 있는 어른과 이야기하라고 안내하고, 원장님이 안전 기록에서 확인할 수 있습니다.'],
     ['내보내기와 삭제', '원장님은 설정 > 개인정보와 안전에서 학생의 모든 데이터를 내려받거나 영구 삭제(메모, 수업, 리포트, 청구서, 학생 로그인)할 수 있습니다. 학부모는 학원에 요청할 수 있습니다.'],
-    ['실제 결제와 메시지 없음', '이 데모 버전에서는 청구서가 테스트 모드이며, 이메일이나 문자를 보내지 않습니다.'],
+    ['학원 계정 닫기', '원장님은 설정 > 개인정보와 안전에서 학원 계정을 닫을 수 있습니다. 그러면 모든 학생, 수업, 리포트, 메모, 청구서, 기록과 모든 로그인이 즉시 영구 삭제됩니다. 데이터는 학원이 아카데미 월드를 사용하는 동안에만 보관합니다.'],
+    ['데이터 저장 위치', '데이터는 미국(us-central1)의 Google Cloud에 저장되고 처리됩니다. AI 요청도 위의 서비스가 국외에서 처리합니다. 학원은 아카데미 월드를 사용함으로써 이 국외 이전에 동의하고 학부모에게 이를 알립니다.'],
+    ['아동', '아이들은 학원을 통해 아카데미 월드를 사용합니다. 학원은 아이의 로그인을 만들기 전에 법이 요구하는 보호자 동의(한국에서는 만 14세 미만 아동의 법정대리인 동의)를 받습니다.'],
+    ['파일럿 기간 동안 결제·메시지 없음', '무료 파일럿 기간에는 결제를 받지 않습니다. 청구서는 테스트 모드 초안이며, 이메일이나 문자를 보내지 않습니다.'],
   ],
 }
 
 /** /privacy (SPEC Phase 10). */
 export function PrivacyPage() {
+  return <LegalPage testId="privacy-page" en={EN} ko={KO} />
+}
+
+type Legal = { title: string; updated: string; sections: string[][] }
+
+/** One plain-language legal page (privacy, terms), in English and Korean. */
+export function LegalPage({ testId, en, ko }: { testId: string; en: Legal; ko: Legal }) {
   useDocumentScroll('#fbf9f5')
   const { lang } = useT()
-  const c = lang === 'ko' ? KO : EN
+  const c = lang === 'ko' ? ko : en
   return (
-    <div data-testid="privacy-page" className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">
+    <div data-testid={testId} className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">
       <PublicHeader />
       <div className="mx-auto max-w-2xl px-5 pb-16 pt-8 sm:px-6 md:pt-12">
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{c.title}</h1>

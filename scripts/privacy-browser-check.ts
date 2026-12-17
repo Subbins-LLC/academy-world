@@ -81,8 +81,8 @@ try {
   await owner.locator('[data-testid=pv-confirm]').fill('Ryan')
   await owner.locator('[data-testid=pv-confirm-btn]').click()
   await until(owner, async () => ((await owner.locator('[data-testid=privacy-msg]').textContent()) ?? '').includes('Deleted'), 30000)
-  const after = { student: (await db.doc(`students/${SID}`).get()).exists, memory: (await db.doc(`memory/${SID}`).get()).exists, lessons: await count('lessons'), reports: await count('reports'), safety: await count('safetyLog') }
-  check(before.memory && before.lessons > 0 && before.reports > 0 && !after.student && !after.memory && after.lessons === 0 && after.reports === 0 && after.safety === 0,
+  const after = { skills: (await db.doc(`skills/${SID}`).get()).exists, streaks: (await db.doc(`streaks/${SID}`).get()).exists, student: (await db.doc(`students/${SID}`).get()).exists, memory: (await db.doc(`memory/${SID}`).get()).exists, lessons: await count('lessons'), reports: await count('reports'), safety: await count('safetyLog') }
+  check(before.memory && before.lessons > 0 && before.reports > 0 && !after.skills && !after.streaks && !after.student && !after.memory && after.lessons === 0 && after.reports === 0 && after.safety === 0,
     `deleting Ryan removes his record, memory, lessons and reports (after: ${JSON.stringify(after)})`)
   let loginGone = false
   try {

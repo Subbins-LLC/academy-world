@@ -26,7 +26,7 @@ export async function checkCap(academyId: string): Promise<void> {
   ])
   const cap = monthlyCap(a.get('settings.aiMonthlyCapUsd'), n.data().count)
   if ((Number(u.get('costUsd')) || 0) >= cap)
-    throw new HttpsError('resource-exhausted', "This academy has used this month's AI allowance. The owner can raise it in Setup > Settings.")
+    throw new HttpsError('resource-exhausted', "This academy has used this month's AI allowance. The owner can raise it in Setup > Privacy & safety. · 이번 달 AI 사용 한도를 모두 썼어요. 원장님이 설정 > 개인정보와 안전에서 늘릴 수 있어요.")
 }
 
 export interface Meter {

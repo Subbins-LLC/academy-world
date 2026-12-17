@@ -13,6 +13,14 @@ const AUTH: Record<string, Parameters<T>[0]> = {
   'auth/too-many-requests': 'errTooMany',
 }
 
+/** Server messages come as "English · 한국어": show only the reader's language. */
+export function pickLang(msg: string): string {
+  const parts = msg.split(' · ')
+  if (parts.length !== 2 || !/[가-힣]/.test(parts[1])) return msg
+  const ko = (localStorage.getItem('lang') || document.documentElement.lang) === 'ko'
+  return (ko ? parts[1] : parts[0]).trim()
+}
+
 export function friendlyError(e: unknown, t: T): string {
   const code = String((e as { code?: string })?.code ?? '')
   if (AUTH[code]) return t(AUTH[code])
@@ -24,7 +32,7 @@ export function friendlyError(e: unknown, t: T): string {
       .replace(/\s*\[[^\]]*\]\s*$/, '')
       .replace(/\s*\((auth|functions)\/[^)]*\)\.?\s*$/, '')
       .trim()
-    if (msg && msg.length < 200) return msg
+    if (msg && msg.length < 400) return pickLang(msg)
   }
   return t('errGeneric')
 }

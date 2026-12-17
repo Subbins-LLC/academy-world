@@ -237,6 +237,7 @@ export function Landing() {
   }
 
   const v = c.tabs[tab]
+  const [closed, setClosed] = useState(() => new URLSearchParams(location.search).has('closed'))
 
   return (
     <div className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">
@@ -251,6 +252,12 @@ export function Landing() {
           extra={<button data-testid="open-signin" onClick={() => setForm('signin')} className="rounded-lg px-2.5 py-2 text-sm max-[380px]:px-2 font-semibold text-slate-300 hover:bg-white/10 hover:text-white">{t('signIn')}</button>}
           cta={<button onClick={() => setForm('signup')} className="ml-1 hidden rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-slate-900 shadow hover:bg-orange-50 sm:inline-block">{c.pilot}</button>} />
 
+        {closed && (
+          <div data-testid="closed-banner" role="status" className="relative mx-auto mt-2 flex max-w-6xl items-center justify-between gap-3 rounded-xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30 max-sm:mx-4">
+            <span>{lang === 'ko' ? '학원 계정과 모든 데이터가 삭제되었어요. 함께해 주셔서 감사합니다.' : 'Your academy and all of its data have been deleted. Thank you for trying Academy World.'}</span>
+            <button onClick={() => (setClosed(false), history.replaceState(null, '', '/'))} aria-label="Close" className="text-emerald-200 hover:text-white">✕</button>
+          </div>
+        )}
         <section data-testid="hero" className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 max-[380px]:pt-3 sm:px-6 md:pb-24 md:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1 text-[12px] max-[380px]:hidden font-bold uppercase tracking-[0.12em] text-orange-300 ring-1 ring-white/10">

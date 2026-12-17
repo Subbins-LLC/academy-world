@@ -793,7 +793,11 @@ export type StringKey = keyof (typeof strings)['en']
 const LangContext = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'en', setLang: () => {} })
 
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || 'en')
+  const [lang, setLang] = useState<Lang>(() => {
+    const l = (localStorage.getItem('lang') as Lang) || 'en'
+    document.documentElement.lang = l // screen readers and Korean line breaking follow the saved language from the first paint
+    return l
+  })
   const set = (l: Lang) => {
     localStorage.setItem('lang', l)
     document.documentElement.lang = l

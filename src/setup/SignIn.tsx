@@ -40,8 +40,8 @@ export function SignIn({ onCancel }: { onCancel: () => void }) {
     <form data-testid="signin" onSubmit={(e) => (e.preventDefault(), emailOk && f.password && void submit())} className="w-[min(420px,92vw)] space-y-2 rounded-2xl bg-white p-5 text-left shadow-lg">
       <div className="text-lg font-bold">{t('signInTitle')}</div>
       <div className="text-xs text-slate-500">{t('signInHelp')}</div>
-      <input data-testid="si-email" className={field} type="email" autoComplete="email" placeholder={t('email')} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-      <input data-testid="si-password" className={field} type="password" autoComplete="current-password" placeholder={t('password')} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+      <input data-testid="si-email" className={field} type="email" autoComplete="email" aria-label={t('email')} placeholder={t('email')} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+      <input data-testid="si-password" className={field} type="password" autoComplete="current-password" aria-label={t('password')} placeholder={t('password')} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
       {msg && <div className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</div>}
       <div className="flex items-center justify-between gap-2 pt-1">
         <button type="button" onClick={() => void reset()} className="text-xs text-slate-500 underline">{t('forgotPassword')}</button>

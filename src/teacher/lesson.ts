@@ -1,3 +1,4 @@
+import { pickLang } from '../lib/errors'
 // Lesson state and flow: talks to the teacherTurn Cloud Function (streaming) and drives the teacher.
 import { httpsCallable } from 'firebase/functions'
 import { useSyncExternalStore } from 'react'
@@ -232,7 +233,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     const err = e as { code?: string; message?: string }
     const stopped = err.code === 'functions/resource-exhausted'
     // The server's message already says it clearly ("used this month's AI allowance", "today's mission is done").
-    set({ error: stopped ? 'capReached' : 'teacherError', errorMessage: stopped ? err.message?.replace(/^Firebase: /, '') ?? null : null, phase: 'listening' })
+    set({ error: stopped ? 'capReached' : 'teacherError', errorMessage: stopped ? pickLang(err.message?.replace(/^Firebase: /, '') ?? '') || null : null, phase: 'listening' })
     t.setMood('neutral')
   }
 }

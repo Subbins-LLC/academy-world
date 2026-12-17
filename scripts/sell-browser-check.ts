@@ -2,7 +2,7 @@
 // and each role lands on the screen it pays for, with the value shown. Needs emulators + seed + dev server.
 // Run: npm run check:sell [screenshot dir]
 import { mkdirSync } from 'node:fs'
-import { chromium, devices, webkit, type Page } from 'playwright-core'
+import { chromium, devices, firefox, webkit, type Page } from 'playwright-core'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
 const OUT = process.argv[2] ?? 'screenshots/sell'
@@ -86,6 +86,7 @@ async function coveredText(p: Page) {
 }
 
 const wk = await webkit.launch()
+const ff = await firefox.launch()
 const cr = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   // ---------- Public pages: iPhone SE, iPhone 15, iPad (WebKit) and a laptop (Chrome), English and Korean ----------
@@ -94,10 +95,11 @@ try {
     ['iphone-15', wk, devices['iPhone 15']],
     ['ipad', wk, devices['iPad (gen 7)']],
     ['laptop', cr, { viewport: { width: 1366, height: 860 } }],
+    ['firefox-laptop', ff, { viewport: { width: 1280, height: 800 } }],
   ] as const
   for (const [name, browser, opts] of targets) {
     const ctx = await browser.newContext(opts)
-    for (const path of ['/', '/pricing', '/privacy', '/built']) {
+    for (const path of ['/', '/pricing', '/privacy', '/terms', '/built']) {
       for (const lang of ['en', 'ko'] as const) {
         const p = await ctx.newPage()
         const errors: string[] = []
@@ -136,9 +138,10 @@ try {
       ['768x1024', 768, 1024], ['834x1194', 834, 1194], ['1024x768', 1024, 768], ['1180x820', 1180, 820], ['1280x800', 1280, 800],
       ['1366x768', 1366, 768], ['1440x900', 1440, 900], ['1512x982', 1512, 982], ['1728x1117', 1728, 1117], ['1920x1080', 1920, 1080],
     ]
-    for (const [engine, browser] of [['chrome', cr], ['webkit', wk]] as const) {
+    for (const [engine, browser] of [['chrome', cr], ['webkit', wk], ['firefox', ff]] as const) {
       for (const [name, w, h] of sizes) {
         if (engine === 'webkit' && !['768x1024', '1180x820', '1512x982'].includes(name)) continue
+        if (engine === 'firefox' && !['1024x768', '1366x768', '1512x982', '1920x1080'].includes(name)) continue
         const ctx = await browser.newContext({ viewport: { width: w, height: h } })
         for (const path of ['/', '/pricing']) {
           const p = await ctx.newPage()
@@ -232,6 +235,7 @@ try {
 } finally {
   await wk.close()
   await cr.close()
+  await ff.close()
 }
 console.log(failed ? `${failed} check(s) failed` : 'All sell checks passed')
 process.exit(failed ? 1 : 0)

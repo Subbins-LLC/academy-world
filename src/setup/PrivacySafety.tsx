@@ -4,17 +4,28 @@ import { useEffect, useMemo, useState } from 'react'
 import { monthlyCap } from '../../functions/src/capRule'
 import { kstLabel, kstMonthId } from '../../functions/src/kst'
 import { useAcademy } from '../lib/academy'
-import { db, functions } from '../lib/firebase'
+import { signOut } from 'firebase/auth'
+import { friendlyError } from '../lib/errors'
+import { auth, db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 
 type Doc = DocumentData & { id: string }
 const exportFn = httpsCallable<{ studentId: string }, unknown>(functions, 'exportStudent')
+const closeFn = httpsCallable<{ confirmName: string }, { deleted: number; logins: number }>(functions, 'deleteAcademy')
 const deleteFn = httpsCallable<{ studentId: string; confirmName: string }, { deleted: number }>(functions, 'deleteStudent')
 const KIND_ICON: Record<string, string> = { 'self-harm': '🆘', violence: '⚠️', unsafe: '⛔', 'personal-info': '🔒', 'output-blocked': '🛡️' }
 
+/** The exact first name or the exact full name (any case). */
+function nameConfirmed(name: string, typed: string) {
+  const n = name.trim().toLowerCase().replace(/\s+/g, ' ')
+  const t = typed.trim().toLowerCase().replace(/\s+/g, ' ')
+  return !!t && (t === n || t === n.split(' ')[0])
+}
+
 /** Owner: AI usage and the monthly cap, the safety log, and per-student export and delete (SPEC Phase 10). */
 export function PrivacySafety() {
-  const { t } = useT()
+  const { t, lang } = useT()
+  const ko = lang === 'ko'
   const academy = useAcademy()
   const locked = academy.demoLocked === true
   const a = academy.academyId ?? ''
@@ -27,6 +38,8 @@ export function PrivacySafety() {
   const [capEdited, setCapEdited] = useState(false) // the owner is typing: don't overwrite it as data loads
   const [msg, setMsg] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ id: string; name: string; typed: string } | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [closing, setClosing] = useState<{ typed: string; busy: boolean } | null>(null)
 
   useEffect(() => {
     if (!a) return
@@ -46,7 +59,9 @@ export function PrivacySafety() {
   const cost = Number(usage?.costUsd ?? 0)
 
   const doExport = async (s: Doc) => {
-    const r = await exportFn({ studentId: s.id })
+    setErr(null)
+    const r = await exportFn({ studentId: s.id }).catch((e) => (setErr(friendlyError(e, t)), null))
+    if (!r) return
     const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -58,9 +73,25 @@ export function PrivacySafety() {
   }
   const doDelete = async () => {
     if (!confirm) return
-    const r = await deleteFn({ studentId: confirm.id, confirmName: confirm.typed })
+    setErr(null)
+    const r = await deleteFn({ studentId: confirm.id, confirmName: confirm.typed }).catch((e) => (setErr(friendlyError(e, t)), null))
+    if (!r) return
     setMsg(`${t('deletedRecords')}: ${r.data.deleted}`)
     setConfirm(null)
+  }
+  const closeMatches = !!closing && closing.typed.trim().toLowerCase().replace(/\s+/g, ' ') === academy.name.trim().toLowerCase().replace(/\s+/g, ' ')
+  const doClose = async () => {
+    if (!closing || !closeMatches) return
+    setErr(null)
+    setClosing({ ...closing, busy: true })
+    try {
+      await closeFn({ confirmName: closing.typed })
+      await signOut(auth).catch(() => undefined) // the login no longer exists
+      location.href = '/?closed=1'
+    } catch (e) {
+      setErr(friendlyError(e, t))
+      setClosing({ ...closing, busy: false })
+    }
   }
   const saveCap = async () => {
     await updateDoc(doc(db, 'academies', a), { 'settings.aiMonthlyCapUsd': Math.max(1, cap) })
@@ -86,6 +117,7 @@ export function PrivacySafety() {
         <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
           <div className="mb-1 font-bold">🗂️ {t('studentData')}</div>
           <div className="mb-2 text-xs text-slate-500">{t('studentDataHelp')} <a href="/privacy" target="_blank" className="underline">{t('privacyPage')}</a></div>
+          {err && <div data-testid="privacy-err" role="alert" className="mb-2 rounded bg-red-50 px-2 py-1 text-xs text-red-800">{err}</div>}
           {msg && <div data-testid="privacy-msg" className="mb-2 rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">{msg}</div>}
           {[...students].sort((x, y) => String(x.name).localeCompare(String(y.name))).map((s) => (
             <div key={s.id} data-testid="pv-student" data-name={s.name} className="flex items-center justify-between border-b border-slate-100 py-1 last:border-0">
@@ -101,8 +133,32 @@ export function PrivacySafety() {
               {t('deleteConfirm')} <b>{confirm.name}</b>
               <div className="mt-1 flex gap-1">
                 <input data-testid="pv-confirm" className="flex-1 rounded border px-1 py-0.5" value={confirm.typed} onChange={(e) => setConfirm({ ...confirm, typed: e.target.value })} placeholder={confirm.name} />
-                <button data-testid="pv-confirm-btn" disabled={!confirm.name.toLowerCase().startsWith(confirm.typed.trim().toLowerCase()) || !confirm.typed.trim()} onClick={() => void doDelete()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">{t('deleteForever')}</button>
+                <button data-testid="pv-confirm-btn" disabled={!nameConfirmed(confirm.name, confirm.typed)} onClick={() => void doDelete()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">{t('deleteForever')}</button>
                 <button data-testid="pv-cancel" onClick={() => setConfirm(null)} className="rounded px-2 py-0.5">{t('cancel')}</button>
+              </div>
+            </div>
+          )}
+        </div>
+        <div data-testid="close-academy" className="rounded-xl border border-red-100 bg-white p-3 text-sm shadow-sm">
+          <div className="mb-1 font-bold">{ko ? '학원 계정 닫기' : 'Close your academy'}</div>
+          <div className="text-xs text-slate-500">
+            {ko
+              ? '모든 학생, 수업, 리포트, 메모리, 청구서, 기록과 모든 로그인(원장님 포함)을 영구 삭제해요. 되돌릴 수 없어요. 먼저 필요한 학생 데이터를 내보내 주세요.'
+              : 'Permanently deletes every student, lesson, report, memory, invoice and log, and every login, yours included. This cannot be undone. Export any student data you need first.'}
+          </div>
+          {!closing ? (
+            <button data-testid="close-academy-start" disabled={locked} onClick={() => setClosing({ typed: '', busy: false })} className="mt-2 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-40">
+              {ko ? '학원 닫기…' : 'Close academy…'}
+            </button>
+          ) : (
+            <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs">
+              {ko ? '확인하려면 학원 이름을 입력하세요:' : 'Type your academy’s name to confirm:'} <b>{academy.name}</b>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <input data-testid="close-academy-name" className="min-w-0 flex-1 rounded border px-1 py-0.5" value={closing.typed} onChange={(e) => setClosing({ ...closing, typed: e.target.value })} placeholder={academy.name} />
+                <button data-testid="close-academy-confirm" disabled={!closeMatches || closing.busy} onClick={() => void doClose()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">
+                  {closing.busy ? (ko ? '삭제 중…' : 'Deleting…') : ko ? '모두 영구 삭제' : 'Delete everything'}
+                </button>
+                <button data-testid="close-academy-cancel" disabled={closing.busy} onClick={() => setClosing(null)} className="rounded px-2 py-0.5">{t('cancel')}</button>
               </div>
             </div>
           )}
