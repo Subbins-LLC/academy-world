@@ -36,7 +36,8 @@
     "check:pricing": "tsx scripts/pricing-browser-check.ts",
     "check:all": "sh scripts/check-all.sh",
     "check:features": "tsx scripts/features-browser-check.ts",
-    "check:abuse": "tsx scripts/abuse-check.ts"
+    "check:abuse": "tsx scripts/abuse-check.ts",
+    "check:sell": "tsx scripts/sell-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

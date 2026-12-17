@@ -248,21 +248,21 @@ export function Landing() {
           <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
         </div>
         <PublicHeader dark
-          extra={<button data-testid="open-signin" onClick={() => setForm('signin')} className="rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 hover:text-white">{t('signIn')}</button>}
+          extra={<button data-testid="open-signin" onClick={() => setForm('signin')} className="rounded-lg px-2.5 py-2 text-sm max-[380px]:px-2 font-semibold text-slate-300 hover:bg-white/10 hover:text-white">{t('signIn')}</button>}
           cta={<button onClick={() => setForm('signup')} className="ml-1 hidden rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-slate-900 shadow hover:bg-orange-50 sm:inline-block">{c.pilot}</button>} />
 
-        <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 sm:px-6 md:grid-cols-[1.08fr_1fr] md:gap-8 md:pb-24 md:pt-14">
+        <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-8 max-[380px]:pt-3 sm:px-6 md:grid-cols-[1.08fr_1fr] md:gap-8 md:pb-24 md:pt-14">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1 text-[12px] font-bold uppercase tracking-[0.12em] text-orange-300 ring-1 ring-white/10">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1 text-[12px] max-[380px]:hidden font-bold uppercase tracking-[0.12em] text-orange-300 ring-1 ring-white/10">
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" /></span>
               {c.kicker}
             </div>
-            <h1 className="mt-5 text-[2.35rem] font-extrabold leading-[1.06] tracking-[-0.02em] [text-wrap:balance] sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="mt-5 text-[2.35rem] max-[380px]:mt-1 max-[380px]:text-[1.8rem] font-extrabold leading-[1.06] tracking-[-0.02em] [text-wrap:balance] sm:text-5xl lg:text-[3.6rem]">
               {c.h1a} <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-yellow-100 bg-clip-text text-transparent">{c.h1b}</span>
             </h1>
-            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-slate-300 [text-wrap:pretty] sm:text-lg">{c.sub}</p>
+            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-slate-300 [text-wrap:pretty] max-[380px]:mt-3 max-[380px]:text-[15px] max-[380px]:leading-snug sm:text-lg">{c.sub}</p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col gap-3 max-[380px]:mt-5 sm:flex-row sm:items-center">
               <button onClick={() => enter('student')} disabled={busy !== null}
                 className="group flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-b from-orange-400 to-orange-600 px-6 py-4 text-left shadow-xl shadow-orange-600/30 ring-1 ring-inset ring-white/20 transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:opacity-70">
                 <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-lg">▶</span>

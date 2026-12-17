@@ -65,18 +65,18 @@ export function PublicHeader({ dark = false, extra, cta }: { dark?: boolean; ext
   const muted = dark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-900/5'
   return (
     <header className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors ${scrolled ? (dark ? 'bg-[#0f1430]/85 shadow-[0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl' : 'bg-[#fbf9f5]/85 shadow-[0_1px_0_rgba(15,23,42,0.06)] backdrop-blur-xl') : 'bg-transparent'}`}>
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
-        <a data-testid="back-home" href="/" className={`flex min-w-0 items-center gap-2.5 text-[17px] font-extrabold tracking-tight ${fg}`}>
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 px-4 max-[380px]:px-3 sm:h-16 sm:gap-2 sm:px-6 [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
+        <a data-testid="back-home" href="/" className={`flex min-w-0 items-center gap-2.5 text-[17px] font-extrabold tracking-tight max-[380px]:gap-2 max-[380px]:text-[15px] ${fg}`}>
           <Logo size={32} />
           <span className="truncate">Academy World</span>
         </a>
-        <nav className="flex items-center gap-1">
+        <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           {links.map((l) => (
             <a key={l.href} href={l.href} className={`hidden rounded-lg px-3 py-2 text-sm font-semibold md:inline-block ${muted}`}>{l.label}</a>
           ))}
           {extra}
           <button data-testid="lang-toggle" onClick={toggle} lang={lang === 'en' ? 'ko' : 'en'}
-            className={`rounded-lg px-2.5 py-2 text-sm font-semibold ${muted}`}>
+            className={`rounded-lg px-2.5 py-2 text-sm font-semibold max-[380px]:px-2 ${muted}`}>
             {lang === 'en' ? '한국어' : 'English'}
           </button>
           {cta}

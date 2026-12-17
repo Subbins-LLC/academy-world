@@ -49,6 +49,7 @@ run teachers npx tsx scripts/teachers-browser-check.ts "$OUT/p16"
 run pricing  npx tsx scripts/pricing-browser-check.ts "$OUT/p17"
 run guide    npx tsx scripts/guide-browser-check.ts "$OUT/guide"
 run features npx tsx scripts/features-browser-check.ts "$OUT/features"
+run sell     npx tsx scripts/sell-browser-check.ts "$OUT/sell"
 run devices  npx tsx scripts/devices-browser-check.ts "$OUT/devices"
 run actions  npx tsx scripts/actions-browser-check.ts "$OUT/actions"
 

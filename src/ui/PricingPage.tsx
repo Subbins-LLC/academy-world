@@ -145,11 +145,11 @@ export function PricingPage() {
           <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{c.sub}</p>
         </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+        <div className="mt-10 grid gap-5 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
           {/* The plan */}
           <div className="rounded-[1.75rem] bg-white p-6 shadow-sm ring-1 ring-slate-900/[0.07] sm:p-8">
             <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-              <span data-testid="price" className="text-6xl font-extrabold tracking-tight text-slate-900">{c.price}</span>
+              <span data-testid="price" className="text-5xl font-extrabold tracking-tight text-slate-900 min-[380px]:text-6xl">{c.price}</span>
               <span className="pb-2 text-slate-500">{c.per}</span>
             </div>
             <div data-testid="price-alt" className="mt-1 text-sm text-slate-500">{c.priceAlt} · {c.perDay}</div>
