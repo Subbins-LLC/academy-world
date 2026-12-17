@@ -28,8 +28,13 @@ const until = async (p: Page, fn: () => Promise<boolean>, ms = 30000) => {
 }
 const errors: string[] = []
 
-async function join(browser: Browser, email: string) {
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } })
+// Each student gets their own browser (like three real devices): one shared browser would push all three software-
+// rendered 3D pages through a single GPU process, so the third campus took minutes to load.
+const browsers: Browser[] = []
+async function join(_shared: Browser, email: string) {
+  const own = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
+  browsers.push(own)
+  const ctx = await own.newContext({ viewport: { width: 1100, height: 760 } })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${BASE}/?e2e=1&as=${encodeURIComponent(email)}`)
@@ -111,6 +116,7 @@ try {
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
 } finally {
   await browser.close()
+  for (const b of browsers) await b.close()
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 15 checks passed')
 process.exit(failed ? 1 : 0)

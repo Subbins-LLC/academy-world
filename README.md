@@ -119,6 +119,18 @@ the AI staff need model keys, which are never in the repo. For a local run, copy
 
 x Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
 
+## Security and abuse protection
+
+- **App Check (reCAPTCHA Enterprise)** on every Cloud Function: only our own web page can call them.
+- **Sign-in on every call** (except the invite lookup), **rate limits** per user and per IP, a **daily spend cap** on the
+  demo academies (voice falls back to the free device voice) and a **monthly AI allowance** per academy.
+- **Firestore rules** (26 rules tests): one academy never sees another; parents see only their own children; a student
+  reads only their own memory, lessons, reports, skills and streaks, and only their own class's group class.
+- **The shared live demo is locked** (`demoLocked`, set by `npm run seed:live`): its name, teacher settings, people,
+  class add/remove and student deletions are refused by the rules and the server, so a visitor can't vandalise what the
+  next visitor sees. Everything else (lessons, units, notes, front desk, reports) works. Re-seed before judging.
+- Content filters and personal-detail redaction on everything students type; no live payments, no email or SMS.
+
 ## Public repository and secrets
 
 This repository is public. Its full history was scanned with gitleaks (76 commits, one finding: the Firebase web

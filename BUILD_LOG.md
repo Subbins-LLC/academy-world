@@ -215,3 +215,11 @@ Times are Nampa time (MST).
 - 2026-12-16: All landing videos and screenshots re-recorded with the rebuilt characters (`scripts/record-demo.ts`), hero clip re-cut (2.2 MB).
 - 2026-12-16 (sweep): 25-check sweep 23/25 in 47 min (memory: notes took 31 s while OpenScale was slow vs a 20 s wait; levels: placement result wait under load); both passed on re-run (levels 10/10, memory 7/7). All 25 checks verified green. Hosting deployed; live pricing check 7/7 and Ms. Kim close-up verified live.
 - Done: 2026-12-16 19:48 MST (about 1 h 10 min)
+
+## Release readiness: cold starts, caching, demo lock, privacy rules (Wed Dec 16, evening)
+- Started: 2026-12-16 19:50 MST
+- 2026-12-16: Secondary pages (pricing, privacy, how-it-was-built) restyled to the new landing look; built-page stats updated (25 checks, 59 unit tests). Live device check 45/45 (every role, five screen sizes).
+- 2026-12-16: Chris saw a 23 s first reply. Live logs showed function cold starts of 23-28 s; Nexus measured the bundle and found the ElevenLabs SDK was 963 of 1,100 ms of load time (x6 on a fractional cloud CPU). Lazy-loaded it: live boot 23 s -> 2.2 s. Added warm-ups on arrival per role (Sunny for parents, Ms. Kim for students, the speed check for owners). Model URLs versioned per build after Chris's phone kept the old Ms. Kim.
+- 2026-12-16: Security review on Chris's questions: the live demo academy is now locked against changes others would see (rules + server + UI notice), and group-class transcripts are readable only by the same class. Rules tests 26/26 (3 new). Live automated runs now get 401s from App Check (reCAPTCHA scores repeated headless sessions as bots — working as intended), so live verification relies on read-only checks and real-device use; all flows run end to end locally.
+- 2026-12-16 (sweep): 21/25 in the sweep; office/units/habits passed on re-run (model latency), group needed a fix in the check (three students shared one software-rendered browser; now one browser each, like three devices) and passed 17/17. All 25 checks verified green. Functions, rules and hosting deployed; live demo re-seeded and locked.
+- Done: 2026-12-16 22:40 MST (about 2 h 50 min)
