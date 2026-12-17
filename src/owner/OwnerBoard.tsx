@@ -13,14 +13,15 @@ import { doc as fsDoc } from 'firebase/firestore'
 type Doc = DocumentData & { id: string }
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
 
-function useLive(q: ReturnType<typeof query> | null, deps: unknown[]): Doc[] {
-  const [docs, setDocs] = useState<Doc[]>([])
+/** Live query results; `.loaded` turns true with the first snapshot (so the board never shows zeros while loading). */
+function useLive(q: ReturnType<typeof query> | null, deps: unknown[]): Doc[] & { loaded: boolean } {
+  const [state, setState] = useState<{ docs: Doc[]; loaded: boolean }>({ docs: [], loaded: false })
   useEffect(() => {
     if (!q) return
-    return onSnapshot(q, (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...(d.data() as DocumentData) }))), (e) => console.error(e))
+    return onSnapshot(q, (s) => setState({ docs: s.docs.map((d) => ({ id: d.id, ...(d.data() as DocumentData) })), loaded: true }), (e) => (console.error(e), setState((x) => ({ ...x, loaded: true }))))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
-  return docs
+  return useMemo(() => Object.assign([...state.docs], { loaded: state.loaded }), [state])
 }
 
 const writeReportsFn = httpsCallable<object, { written: number; failed: number; ms: number }>(functions, 'writeReports', { timeout: 180000 })
@@ -125,6 +126,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
 
+      {!(students.loaded && lessons.loaded) ? <BoardSkeleton /> : (<>
       <ValueStrip lessons={thisWeek.length} lessonsLast={lessons.filter((l) => ms(l.date) >= weekStart - 7 * KST.DAY && ms(l.date) < now - 7 * KST.DAY).length}
         minutes={minutesWeek} reports={reports.length} students={students.length}
         trials={trials.filter((x) => ms(x.createdAt) >= now - 7 * KST.DAY).length} slipping={slipping.length} />
@@ -242,6 +244,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           <div className="mt-1 text-[11px] text-slate-400">{t('testModeNote')}</div>
         </Card>
       </div>
+      </>)}
 
       <div className="mt-3 rounded-xl border border-indigo-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -394,6 +397,19 @@ function ValueStrip({ lessons, lessonsLast, minutes, reports, students, trials, 
             {sub && <div className="mt-1 text-[11px] font-semibold text-slate-400">{sub}</div>}
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/** Shown for the second or two before the board's data arrives, instead of a board full of zeros. */
+function BoardSkeleton() {
+  const { t } = useT()
+  return (
+    <div data-testid="board-loading" aria-label={t('loading')} className="animate-pulse">
+      <div className="mb-3 h-36 rounded-2xl bg-slate-800/90" />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-32 rounded-xl bg-white shadow-sm" />)}
       </div>
     </div>
   )

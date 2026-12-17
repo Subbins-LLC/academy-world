@@ -140,11 +140,19 @@ try {
     const p = await open(browser, 'demo-owner@sunshine.demo')
     await inGame(p)
     await p.waitForTimeout(2500)
+    // The board is static once loaded and the 3D view pauses behind it, so the screencast would send almost no frames
+    // (and could drop the loaded board). A 1-pixel, nearly invisible animation keeps frames coming.
+    await p.addStyleTag({ content: '@keyframes rec-tick{to{opacity:.02}} #rec-tick{position:fixed;left:0;bottom:0;width:1px;height:1px;background:#000;opacity:.01;animation:rec-tick .2s linear infinite alternate;z-index:99}' })
+    await p.evaluate(() => { const d = document.createElement('div'); d.id = 'rec-tick'; document.body.appendChild(d) })
     const stop = await record(p, 'owner')
+    const recStart = Date.now()
     await p.waitForTimeout(1200)
     await p.locator('[data-testid=hud-owner-board]').click()
     await p.locator('[data-testid=owner-board]').waitFor()
-    await p.waitForTimeout(3500)
+    // Hold on the loaded board (the "what your AI staff did" strip), not the second of loading placeholders.
+    await p.locator('[data-testid=value-strip]').waitFor({ timeout: 60000 })
+    const boardAt = (Date.now() - recStart) / 1000
+    await p.waitForTimeout(4500)
     await p.screenshot({ path: `${MEDIA}/shots/owner-board.jpg`, quality: 88 })
     await p.locator('[data-testid=write-reports]').scrollIntoViewIfNeeded()
     await p.waitForTimeout(600)
@@ -156,7 +164,7 @@ try {
     await mina.click()
     await p.waitForTimeout(4000)
     await p.screenshot({ path: `${MEDIA}/shots/report.jpg`, quality: 88 })
-    await stop({ posterAt: 4 })
+    await stop({ posterAt: boardAt + 1.5 })
     await p.context().close()
   }
 
