@@ -130,20 +130,59 @@ export function reasoningFor(v: ModelVar): string {
   return process.env[v.replace('_MODEL', '_REASONING')]?.trim() || 'none'
 }
 
+// Tail-latency hedge for one-shot calls (notes, reports, front desk): most answer in ~3 s, but about 1 in 10 hung for
+// 30-60 s on a slow provider response. If a call hasn't finished after LLM_HEDGE_MS (default 8 s), the identical request is sent once
+// more and whichever finishes first wins (the other is cancelled). Same model and provider; only slow calls pay twice.
+const hedgeMs = () => Number(process.env.LLM_HEDGE_MS) || 8000
+
 export async function chat(modelVar: ModelVar, messages: (ChatMessage | VisionMessage)[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
   const started = Date.now()
-  const { res, route } = await post(modelVar, {
+  const body = {
     messages, max_tokens: opts.maxTokens ?? 200, temperature: opts.temperature ?? 0.6, reasoning_effort: reasoningFor(modelVar),
     ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-  }, 'application/json')
-  if (!res.ok) {
-    // Log status and the API's error message only; never the request headers.
-    const detail = (await res.text()).slice(0, 300)
-    console.error(`${route.name} ${res.status} for ${modelVar}: ${detail}`)
-    throw new HttpsError('unavailable', `${route.name} returned ${res.status}`)
   }
-  const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: ChatResult['usage'] }
-  return { model: route.model, text: json.choices[0]?.message?.content ?? '', ms: Date.now() - started, usage: json.usage, providerId: route.id }
+  const attempt = async (signal: AbortSignal): Promise<ChatResult> => {
+    const { res, route } = await post(modelVar, body, 'application/json', signal)
+    if (!res.ok) {
+      // Log status and the API's error message only; never the request headers.
+      const detail = (await res.text()).slice(0, 300)
+      console.error(`${route.name} ${res.status} for ${modelVar}: ${detail}`)
+      throw new HttpsError('unavailable', `${route.name} returned ${res.status}`)
+    }
+    const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: ChatResult['usage'] }
+    return { model: route.model, text: json.choices[0]?.message?.content ?? '', ms: Date.now() - started, usage: json.usage, providerId: route.id }
+  }
+  const a = new AbortController()
+  const b = new AbortController()
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+  const first = attempt(a.signal)
+  let hedged = false
+  const second = new Promise<ChatResult>((resolve, reject) => {
+    hedgeTimer = setTimeout(() => {
+      hedged = true
+      console.warn(`${modelVar} still running after ${hedgeMs()} ms; sending a second request`)
+      attempt(b.signal).then(resolve, reject)
+    }, hedgeMs())
+    // If the first attempt settles before the hedge fires, the hedge never starts; a failure then ends the call.
+    first.then(
+      () => clearTimeout(hedgeTimer),
+      (e) => {
+        clearTimeout(hedgeTimer)
+        if (!hedged) reject(e)
+      },
+    )
+  })
+  try {
+    const r = await Promise.any([first, second])
+    return r
+  } catch (e) {
+    // Both failed (or the first failed before the hedge): report the first attempt's error.
+    throw (e as AggregateError).errors?.[0] ?? e
+  } finally {
+    clearTimeout(hedgeTimer)
+    a.abort()
+    b.abort()
+  }
 }
 
 /** One server-sent-event stream: yields the reply text as it is generated, reporting usage as it goes. */

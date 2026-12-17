@@ -2,7 +2,7 @@ import { InviteCards, type InviteCard } from './InviteCards'
 import { LaunchChecklist, useLaunchSteps, type LaunchStepId } from './LaunchChecklist'
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
@@ -88,11 +88,21 @@ export function SetupPanel({ onClose, onOpenUnits }: { onClose: () => void; onOp
 function Settings() {
   const { t } = useT()
   const a = useAcademy()
-  const [f, setF] = useState(a)
+  const [f, setFState] = useState(a)
   const [saved, setSaved] = useState(false)
-  useEffect(() => setF(a), [a])
+  // The form follows the academy's live data only while the owner has no unsaved edits: an update arriving mid-edit
+  // (e.g. the saved-at timestamp landing a moment after a save) must never wipe what they just typed.
+  const dirty = useRef(false)
+  const setF = (v: typeof f) => {
+    dirty.current = true
+    setFState(v)
+  }
+  useEffect(() => {
+    if (!dirty.current) setFState(a)
+  }, [a])
   const save = async () => {
     if (!a.academyId) return
+    dirty.current = false
     // Field-by-field, so settings this form doesn't show (e.g. the AI cap) are kept.
     await updateDoc(doc(db, 'academies', a.academyId), {
       name: f.name.trim() || a.name,

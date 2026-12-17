@@ -7,6 +7,8 @@ let server: Server
 let base = ''
 let slowAborted = 0
 let slowStarted = 0
+let jsonCalls = 0
+let jsonAborted = 0
 
 function sse(res: import('node:http').ServerResponse, text: string, delayMs: number, onAbort?: () => void) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -26,6 +28,13 @@ beforeAll(async () => {
       else if (req.url === '/quick') sse(res, 'primary reply', 0)
       else if (req.url === '/slower') sse(res, 'fallback reply', 250)
       else if (req.url === '/broken') { res.writeHead(503); res.end('down') }
+      else if (req.url === '/json-hang-once') {
+        // The first request hangs (a slow provider response); any later one answers at once.
+        jsonCalls++
+        const reply = () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: `answer ${jsonCalls}` } }] })) }
+        if (jsonCalls === 1) { const t = setTimeout(reply, 3000); res.on('close', () => { clearTimeout(t); if (!res.writableEnded) jsonAborted++ }) } else reply()
+      }
+      else if (req.url === '/json-503') { jsonCalls++; res.writeHead(503); res.end('down') }
       else if (req.url === '/empty') { res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end('data: [DONE]\n\n') }
       else { res.writeHead(404); res.end(String(model)) }
     })
@@ -89,5 +98,30 @@ describe('hedged teacher stream', () => {
     process.env.OPENSCALE_ENDPOINT = `${base}/broken`
     const llm = await import('../functions/src/llm')
     await expect(collect(llm)).rejects.toThrow(/No AI provider answered/)
+  })
+})
+
+describe('hedged one-shot calls (notes, reports, front desk)', () => {
+  it('a hung request loses to a second identical request sent after the hedge delay; the hung one is cancelled', async () => {
+    Object.assign(process.env, { STAFF_PROVIDER: 'fireworks', STAFF_MODEL: 'staff-model', LLM_HEDGE_MS: '200', FIREWORKS_ENDPOINT: `${base}/json-hang-once` })
+    const llm = await import('../functions/src/llm')
+    jsonCalls = 0
+    jsonAborted = 0
+    const t0 = Date.now()
+    const r = await llm.chat('STAFF_MODEL', [{ role: 'user', content: 'hi' }])
+    expect(r.text).toBe('answer 2')
+    expect(Date.now() - t0).toBeLessThan(1500) // not the 3 s the hung request needed
+    expect(jsonCalls).toBe(2)
+    await new Promise((x) => setTimeout(x, 100))
+    expect(jsonAborted).toBe(1)
+  })
+  it('a quick failure ends the call at once (no hang, no second request)', async () => {
+    Object.assign(process.env, { STAFF_PROVIDER: 'fireworks', STAFF_MODEL: 'staff-model', LLM_HEDGE_MS: '500', FIREWORKS_ENDPOINT: `${base}/json-503` })
+    const llm = await import('../functions/src/llm')
+    jsonCalls = 0
+    const t0 = Date.now()
+    await expect(llm.chat('STAFF_MODEL', [{ role: 'user', content: 'hi' }])).rejects.toThrow(/503/)
+    expect(Date.now() - t0).toBeLessThan(400)
+    expect(jsonCalls).toBe(1)
   })
 })
