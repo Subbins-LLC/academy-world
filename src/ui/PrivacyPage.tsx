@@ -34,13 +34,13 @@ export function PrivacyPage() {
   const { lang, toggle, t } = useT()
   const c = lang === 'ko' ? KO : EN
   return (
-    <div data-testid="privacy-page" className="h-full overflow-y-auto bg-slate-50 px-6 py-10 text-slate-800">
+    <div data-testid="privacy-page" className="h-full overflow-y-auto bg-[#fbf9f5] px-6 py-10 text-slate-800">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
-          <a data-testid="back-home" href="/" className="inline-block py-2 text-sm font-semibold text-orange-600">← Academy World</a>
-          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm shadow">{t('language')}</button>
+          <a data-testid="back-home" href="/" className="flex items-center gap-2 py-1 text-lg font-extrabold tracking-tight text-slate-800"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-md shadow-orange-500/30">🏫</span> Academy World</a>
+          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50">{t('language')}</button>
         </div>
-        <h1 className="text-3xl font-extrabold">{c.title}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{c.title}</h1>
         <div className="mb-6 text-sm text-slate-500">{c.updated}</div>
         {c.sections.map(([h, p]) => (
           <section key={h} className="mb-5">

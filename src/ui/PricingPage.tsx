@@ -86,15 +86,15 @@ export function PricingPage() {
   const monthly = lang === 'ko' ? `₩${(n * PRICE_KRW).toLocaleString('ko-KR')}` : `$${(n * PRICE_USD).toLocaleString('en-US')}`
   const perLesson = lang === 'ko' ? `₩${Math.round(PRICE_KRW / LESSONS_PER_MONTH).toLocaleString('ko-KR')}` : `$${(PRICE_USD / LESSONS_PER_MONTH).toFixed(2)}`
   return (
-    <div data-testid="pricing-page" className="h-full overflow-y-auto bg-gradient-to-b from-sky-100 to-emerald-50 px-5 py-8 text-slate-800">
+    <div data-testid="pricing-page" className="h-full overflow-y-auto bg-[#fbf9f5] px-5 py-8 text-slate-800">
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500 text-white">🏫</span> Academy World
+          <a href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-800">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-md shadow-orange-500/30">🏫</span> Academy World
           </a>
-          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm shadow">{lang === 'en' ? '한국어' : 'English'}</button>
+          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50">{lang === 'en' ? '한국어' : 'English'}</button>
         </div>
-        <h1 className="text-4xl font-extrabold">{c.title}</h1>
+        <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">{c.title}</h1>
         <p className="mt-2 text-lg text-slate-600">{c.sub}</p>
 
         <div className="mt-6 grid gap-4 md:grid-cols-[1.2fr_1fr]">
@@ -121,12 +121,12 @@ export function PricingPage() {
               <div className="mt-1 text-sm text-slate-300">{c.calcLessons(n * LESSONS_PER_MONTH)}</div>
               <div className="text-sm text-slate-300">{c.calcPerLesson(perLesson)}</div>
             </div>
-            <a href="/?start=1" data-testid="pricing-start" className="rounded-2xl bg-orange-500 px-6 py-4 text-center text-lg font-bold text-white shadow-lg shadow-orange-500/30 hover:bg-orange-600">{c.cta} →</a>
+            <a href="/?start=1" data-testid="pricing-start" className="rounded-2xl bg-gradient-to-b from-orange-400 to-orange-600 px-6 py-4 text-center text-lg font-bold text-white shadow-xl shadow-orange-600/30 transition hover:-translate-y-0.5 hover:brightness-105">{c.cta} →</a>
             <a href="/" className="text-center text-sm font-semibold text-slate-600 underline">{c.demo}</a>
           </div>
         </div>
 
-        <div className="mt-8 rounded-3xl bg-white/80 p-6 shadow-sm ring-1 ring-black/5">
+        <div className="mt-8 rounded-3xl bg-white p-6 shadow-md ring-1 ring-slate-900/5">
           <div className="text-xl font-extrabold">{c.faqTitle}</div>
           <div className="mt-3 divide-y divide-slate-100">
             {c.faq.map(([q, a]) => (

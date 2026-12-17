@@ -25,15 +25,15 @@ const CATCHES: [string, string][] = [
   ['A faster format that lied', 'A speech-first reply format was ~200 ms faster but praised wrong sentences. Nexus measured it, rejected it, and kept correction-first.'],
   ['A Fireworks outage', 'Mid-test, Fireworks returned 503s and then stopped answering. Nexus confirmed it, added a fallback to the same model on OpenScale with a one-minute circuit breaker, and proved the lesson still works.'],
   ['Checks leaking into each other', 'Tests passed alone but failed in a full sweep. Nexus found the shared state (a unit left current, a student deleted by another check) and isolated every check.'],
-  ['A broken 3D rebuild', 'Rendered an in-progress character rebuild before shipping, saw the outfits shredded, reverted it, then removed just the stray skin pieces with a measured Blender pass.'],
+  ['A teacher that kept glitching', 'Patching seams in a stitched-together outfit never ended. Nexus rebuilt every character with clothes made from the body’s own surface, so nothing can poke through, and checked each one in the real app.'],
   ['A listener storm', 'The owner’s usage card re-subscribed to Firestore on every render. Found while diagnosing a database emulator at 870% CPU.'],
   ['A cap that would cut off customers', 'Measured cost per lesson from the usage meter, then saw a flat $20 monthly cap would stop a 50-student academy mid-month. The allowance now scales with enrollment.'],
   ['A stale deploy', 'Caught that a deploy had shipped the morning’s client build (a failed build hidden by a pipe), rebuilt with failures caught, and redeployed.'],
 ]
 
 const CHECKS: [string, string][] = [
-  ['24', 'automated checks: real browser flows, security rules, safety suite and unit tests, re-run before each commit'],
-  ['50', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance)'],
+  ['25', 'automated checks: real browser flows as student, parent, teacher and owner, security rules, abuse protection, safety suite and unit tests, re-run before each commit'],
+  ['59', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance, rate limits, provider hedging)'],
   ['23', 'Firestore security-rule tests: one academy can never read another’s data'],
   ['31/31', 'safety prompts handled well: off-topic, unsafe, personal details'],
 ]
@@ -42,11 +42,11 @@ export function BuiltPage() {
   const { lang, toggle } = useT()
   const ko = lang === 'ko'
   return (
-    <div data-testid="built-page" className="h-full overflow-y-auto bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 px-5 py-8 text-slate-100">
+    <div data-testid="built-page" className="h-full overflow-y-auto bg-gradient-to-b from-[#141a35] via-[#141a35] to-indigo-950 px-5 py-8 text-slate-100">
       <div className="mx-auto max-w-4xl">
         <div className="mb-8 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-sm font-extrabold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500">🏫</span> Academy World
+          <a href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-md shadow-orange-500/30">🏫</span> Academy World
           </a>
           <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20">{ko ? 'English' : '한국어'}</button>
         </div>
