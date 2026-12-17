@@ -129,13 +129,13 @@ try {
   // A new owner's Setup opens by itself on the first visit (the launch checklist).
   await p.locator('[data-testid=hud-setup]').waitFor({ timeout: 60000 })
   check(await until(p, async () => (await p.locator('[data-testid=setup-tab-privacy]').count()) > 0, 30000), 'a new owner arrives with Setup open (the launch checklist)')
-  const peek = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((el) => {
-    const r = el.getBoundingClientRect()
-    return r.top < 4 && r.bottom > 0 && r.bottom < 30 && r.width > 20 && getComputedStyle(el).visibility !== 'hidden'
-  }).map((el) => `${el.tagName}.${String(el.className).slice(0, 60)}|${(el.textContent ?? '').slice(0, 40)}`))
-  console.log('      top edge:', JSON.stringify(peek))
   await p.screenshot({ path: `${OUT}/new-owner-setup.png` })
   await p.locator('[data-testid=setup-tab-privacy]').click()
+  // The pilot ceiling: the owner sees it, and typing more saves no more than it.
+  check(/\$150 a month/.test((await p.locator('[data-testid=cap-ceiling]').textContent({ timeout: 15000 })) ?? ''), 'the owner sees the pilot\'s monthly AI ceiling ($150)')
+  await p.locator('[data-testid=cap-input]').fill('100000')
+  await p.locator('[data-testid=cap-save]').click()
+  check(await until(p, async () => (await db.doc(`academies/${AID}`).get()).get('settings.aiMonthlyCapUsd') === 150, 10000), 'typing $100,000 saves the ceiling, $150')
   await p.locator('[data-testid=close-academy-start]').click()
   const confirmBtn = p.locator('[data-testid=close-academy-confirm]')
   await p.locator('[data-testid=close-academy-name]').fill('Release')

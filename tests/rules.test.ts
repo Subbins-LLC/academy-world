@@ -244,6 +244,14 @@ describe('the shared live demo academy (demoLocked)', () => {
   })
   it('a normal academy owner keeps full control', async () => {
     await assertSucceeds(updateDoc(doc(as('owner'), 'academies', A), { name: 'Sunshine English Academy' }))
+    await assertSucceeds(updateDoc(doc(as('owner'), 'academies', A), { 'settings.aiMonthlyCapUsd': 40 }))
+  })
+  it("an owner can't raise the pilot ceiling, unlock or delete the academy record", async () => {
+    const db = as('owner')
+    await assertFails(updateDoc(doc(db, 'academies', A), { 'limits.maxMonthlyUsd': 100000 }))
+    await assertFails(updateDoc(doc(db, 'academies', A), { demoLocked: false }))
+    await assertFails(updateDoc(doc(db, 'academies', A), { ownerUid: 'someone-else' }))
+    await assertFails(deleteDoc(doc(db, 'academies', A)))
   })
 })
 

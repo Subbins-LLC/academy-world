@@ -34,7 +34,10 @@ service cloud.firestore {
     }
     match /academies/{academyId} {
       allow read: if inAcademy(academyId);
-      allow write: if isOwner(academyId) && resource.data.get('demoLocked', false) != true;
+      // Owners change only the name and settings. Created by the server; closed only by deleteAcademy (which deletes
+      // every record, not just this one). Fields like limits, demo, demoLocked and ownerUid are server/console only.
+      allow update: if isOwner(academyId) && resource.data.get('demoLocked', false) != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings']);
     }
 
     // Profiles are written only by the server, so nobody can give themselves a role.

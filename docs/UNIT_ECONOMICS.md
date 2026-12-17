@@ -35,9 +35,15 @@ Voice is about 95% of the cost. Everything else is pennies.
 | $165 (`eleven_v4` on a mid-tier plan) | $3.73 | $4.43 | $15.57 (78%) | $12.89 (75%) |
 | $220 (`eleven_v4` on an entry plan) | $4.96 | $5.66 | $14.34 (72%) | $11.67 (68%) |
 
-**Worst case, a very heavy student:** the server stops paid AI at the fair-use allowance ($5 of AI per student per
-month, pooled per academy). Lessons then continue with the browser's free voice. So one student can never cost
-more than about $5.70: **72% margin (US), 67% (KR)**.
+**Worst case, a very heavy student:** the server stops AI lessons at the fair-use allowance ($5 of AI per student
+per month, pooled per academy) until the next month or until the owner raises it. Averaged over the academy, a
+student can't cost more than about $5.70: **72% margin (US), 67% (KR)**.
+
+**Pilot ceiling (added Dec 17):** while the pilot is free, no academy can spend more than **$150 of AI a month**,
+whatever the owner types or however many students they add (`PILOT_CEILING_USD` in `functions/src/capRule.ts`).
+That's about 70 typical students at $80/M. For a bigger pilot, Subbins sets `limits.maxMonthlyUsd` on the academy
+in the Firebase console; the security rules stop owners from changing it. So the most an abusive sign-up can cost is
+$150 a month, and sign-ups are limited to 5 per hour per IP address.
 
 If the Korean price is quoted including 10% VAT, net revenue is ₩22,727 ($15.67): margins are still 67–86%.
 
