@@ -286,6 +286,16 @@ export function buildDemoData() {
   ] as const
   log.forEach(([at, who, what], k) => docs.push([`staffLog/log-${k + 1}`, { academyId: a, at: new Date(at), who, what }]))
 
+  // The safety log, so an owner can see the safety layer at work in the demo (made up, matching the flagged lessons
+  // in the teacher's room). Excerpts are redacted exactly as the live safety layer stores them.
+  const safety = [
+    ['s03', ago(9, '16:12'), 'personal-info', 'My phone number is [removed]. Can you call me?', 'Removed before the AI saw it. Ms. Kim said she can’t take personal details and went back to the lesson.'],
+    ['s06', ago(12, '16:08'), 'unsafe', 'I hate English, this is stupid', 'Ms. Kim stayed kind, encouraged them and made the next question easier. Worth a check-in.'],
+    ['s14', ago(5, '17:41'), 'output-blocked', '[a sentence about a scary film scene]', 'An AI sentence was blocked by the content filter and replaced with a safe one before it was spoken.'],
+  ] as const
+  safety.forEach(([studentId, at, kind, excerpt, action], k) =>
+    docs.push([`safetyLog/demo-${k + 1}`, { academyId: a, studentId, kind, excerpt, action, at: new Date(at), seeded: true }]))
+
   // This month's AI usage for the seeded lessons, at the measured rates (README "Business": ~$0.09 per lesson with
   // ElevenLabs eleven_v4 voice; a reports run ~$0.02), so the owner's board shows a real cost estimate, not $0.
   const month = kstMonthId(TODAY)

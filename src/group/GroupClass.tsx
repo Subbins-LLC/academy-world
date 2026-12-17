@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions'
 import { useEffect, useRef, useState } from 'react'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { useAcademy } from '../lib/academy'
 import { useSession } from '../lib/session'
 import { getTeacher } from '../teacher/lesson'
 import { unlockAudio } from '../teacher/voice'
@@ -16,7 +17,9 @@ const endFn = httpsCallable<object, { saved: number }>(functions, 'groupEnd', { 
 
 /** The live group class (SPEC Phase 15): up to 6 students in the classroom, Ms. Kim runs turn-taking and a group score. */
 export function GroupClass({ onClose }: { onClose: () => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
+  // The student's own class teacher (each class has its AI teacher; the academy's settings name the default one).
+  const academy = useAcademy()
   const { profile } = useSession()
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [sess, setSess] = useState<Doc | null>(null)
@@ -97,10 +100,21 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
       <div className="flex-1 space-y-1 overflow-y-auto p-3 text-sm">
         {turns.map((x) => (
           <div key={x.id} className={x.who === 'teacher' ? 'text-slate-800' : 'text-indigo-800'}>
-            <span className="font-semibold">{x.who === 'teacher' ? 'Ms. Kim' : x.name}:</span> {x.text}
+            <span className="font-semibold">{x.who === 'teacher' ? academy.teacherName : x.name}:</span> {x.text}
           </div>
         ))}
-        {turns.length === 0 && <div className="text-slate-400">{t('groupWaiting')}</div>}
+        {turns.length === 0 && (
+          <div data-testid="group-how" className="rounded-xl bg-indigo-50 p-3 text-indigo-950">
+            <div className="font-bold">{lang === 'ko' ? '그룹 수업은 이렇게 해요' : 'How a group class works'}</div>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-snug">
+              {(lang === 'ko'
+                ? [`반 친구 최대 6명이 각자 기기에서 교실의 “그룹 수업”을 열어요.`, `${academy.teacherNameKo}이 한 명씩 차례로 묻고, 짝 연습도 시켜요.`, `모두 함께 그룹 점수를 모으고, 각자의 기억에는 자기 대답만 저장돼요.`]
+                : [`Up to 6 classmates open “Group class” in the classroom, each on their own device.`, `${academy.teacherName} asks everyone in turn, then sets up pair practice.`, `The group earns one score together; each student’s memory keeps only their own turns.`]
+              ).map((x) => <li key={x}>{x}</li>)}
+            </ol>
+            <div className="mt-2 text-xs text-indigo-700/80">{t('groupWaiting')}</div>
+          </div>
+        )}
         <div ref={end} />
       </div>
       {err && <div className="mx-3 mb-1 rounded bg-red-50 px-2 py-1 text-xs text-red-700">{err}</div>}

@@ -37,9 +37,9 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
       </button>
     )
   return (
-    <div data-testid="mission-card" data-hud-block className="pointer-events-auto absolute right-3 top-auto bottom-[200px] short:bottom-2 short:max-h-[calc(100%-5.5rem)] short:overflow-y-auto w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
+    <div data-testid="mission-card" data-hud-block className="pointer-events-auto absolute right-3 top-auto bottom-[200px] max-sm:bottom-[calc(17.5rem+env(safe-area-inset-bottom))] short:bottom-2 short:max-h-[calc(100%-5.5rem)] short:overflow-y-auto w-[260px] rounded-2xl bg-white/95 p-3 text-slate-800 shadow-xl sm:bottom-auto sm:right-4 sm:top-24">
       {phone && <button data-testid="mission-close" onClick={() => setExpanded(false)} aria-label="Close" className="absolute right-1 top-1 grid h-8 w-8 place-items-center text-slate-400">✕</button>}
-      <div className="flex items-center justify-between">
+      <div className={`flex items-center justify-between ${phone ? 'pr-7' : ''}`}>
         <div className="font-bold">🎯 {t('todaysMission')}</div>
         <div data-testid="streak" className="rounded-full bg-orange-100 px-2 py-0.5 text-sm font-bold text-orange-700">🔥 {current}</div>
       </div>

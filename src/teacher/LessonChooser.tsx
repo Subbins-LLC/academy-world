@@ -2,18 +2,18 @@ import { useT } from '../lib/i18n'
 import { PICTURE_IDS } from './pictures'
 
 export const LESSON_CHOICES = [
-  { type: 'unit', icon: '📘' },
-  { type: 'free', icon: '💬' },
-  { type: 'roleplay-cafe', icon: '☕' },
-  { type: 'roleplay-doctor', icon: '🩺' },
-  { type: 'roleplay-club', icon: '🎤' },
-  { type: 'picture', icon: '🖼️' },
-  { type: 'story', icon: '📖' },
+  { type: 'unit', icon: '📘', en: 'Practise this week’s class unit', ko: '이번 주 반 단원 연습' },
+  { type: 'free', icon: '💬', en: 'Chat about anything you like', ko: '좋아하는 것 아무거나 대화' },
+  { type: 'roleplay-cafe', icon: '☕', en: 'Order a drink and a snack', ko: '음료와 간식 주문하기' },
+  { type: 'roleplay-doctor', icon: '🩺', en: 'Tell the doctor what hurts', ko: '의사에게 아픈 곳 말하기' },
+  { type: 'roleplay-club', icon: '🎤', en: 'Answer a club leader’s questions', ko: '동아리 면접 질문에 답하기' },
+  { type: 'picture', icon: '🖼️', en: 'Describe a picture on the board', ko: '칠판의 그림 설명하기' },
+  { type: 'story', icon: '📖', en: 'Hear a short story, tell it back', ko: '짧은 이야기 듣고 다시 말하기' },
 ] as const
 
 /** Pick the kind of lesson (SPEC Phase 11). A student who hasn't been placed yet does the placement chat first. */
 export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacement: boolean; onPick: (type: string, pictureId: string | null) => void; onClose: () => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   return (
     <div data-testid="lesson-chooser" className="absolute inset-x-0 bottom-16 mx-auto w-[min(640px,94vw)] rounded-2xl bg-white p-4 text-slate-800 shadow-2xl">
       <div className="mb-2 flex items-center justify-between">
@@ -30,9 +30,10 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
           {LESSON_CHOICES.map((c) => (
             <button key={c.type} data-testid={`lt-${c.type}`}
               onClick={() => onPick(c.type, c.type === 'picture' ? PICTURE_IDS[Math.floor(Math.random() * PICTURE_IDS.length)] : null)}
-              className={`rounded-xl px-3 py-3 text-sm font-semibold shadow-sm ${c.type === 'unit' ? 'bg-indigo-600 text-white' : 'bg-slate-50 hover:bg-slate-100'}`}>
+              className={`rounded-xl px-3 py-3 text-sm font-semibold shadow-sm ${c.type === 'unit' ? 'bg-indigo-600 text-white sm:col-span-2' : 'bg-slate-50 hover:bg-slate-100'}`}>
               <div className="text-xl">{c.icon}</div>
               {t(`lt.${c.type}` as 'lt.unit')}
+              <div className={`mt-0.5 text-[11px] font-normal leading-snug ${c.type === 'unit' ? 'text-indigo-100' : 'text-slate-500'}`}>{c[lang]}</div>
             </button>
           ))}
         </div>
