@@ -131,9 +131,11 @@ export function reasoningFor(v: ModelVar): string {
 }
 
 // Tail-latency hedge for one-shot calls (notes, reports, front desk): most answer in ~3 s, but about 1 in 10 hung for
-// 30-60 s on a slow provider response. If a call hasn't finished after LLM_HEDGE_MS (default 8 s), the identical request is sent once
+// 30-60 s on a slow provider response. If a call hasn't finished after its expected time (see hedgeMs), the identical request is sent once
 // more and whichever finishes first wins (the other is cancelled). Same model and provider; only slow calls pay twice.
-const hedgeMs = () => Number(process.env.LLM_HEDGE_MS) || 8000
+// Scales with the requested length: long generations (reports, units: 800-900 tokens) normally take 10-16 s and must
+// not be duplicated; only calls stuck well past their expected time are. LLM_HEDGE_MS overrides it (tests).
+const hedgeMs = (maxTokens: number) => Number(process.env.LLM_HEDGE_MS) || 8000 + maxTokens * 15
 
 export async function chat(modelVar: ModelVar, messages: (ChatMessage | VisionMessage)[], opts: { maxTokens?: number; temperature?: number; json?: boolean } = {}): Promise<ChatResult> {
   const started = Date.now()
@@ -160,9 +162,9 @@ export async function chat(modelVar: ModelVar, messages: (ChatMessage | VisionMe
   const second = new Promise<ChatResult>((resolve, reject) => {
     hedgeTimer = setTimeout(() => {
       hedged = true
-      console.warn(`${modelVar} still running after ${hedgeMs()} ms; sending a second request`)
+      console.warn(`${modelVar} still running after ${hedgeMs(body.max_tokens)} ms; sending a second request`)
       attempt(b.signal).then(resolve, reject)
-    }, hedgeMs())
+    }, hedgeMs(body.max_tokens))
     // If the first attempt settles before the hedge fires, the hedge never starts; a failure then ends the call.
     first.then(
       () => clearTimeout(hedgeTimer),
