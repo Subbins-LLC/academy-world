@@ -170,11 +170,11 @@ export const groupEnd = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRET
   const turns = (await ref.collection('turns').orderBy('at').get()).docs.map((d) => d.data())
   const unit = await loadUnit(String(sess.get('classId') ?? ''))
   const score = (sess.get('score') ?? {}) as Record<string, number>
-  let saved = 0
-  for (const p of parts) {
+  // Every student's lesson is saved at the same time (a full class of 6 no longer waits for each in turn).
+  const results = await Promise.all(parts.map(async (p) => {
     const mine = turns.filter((x) => (x.who === 'student' && x.uid === p.uid) || x.who === 'teacher')
     const myStudent = turns.filter((x) => x.who === 'student' && x.uid === p.uid)
-    if (myStudent.length === 0) continue
+    if (myStudent.length === 0) return 0
     const lessonRef = db.collection('lessons').doc(`${p.studentId}-group-${Date.now()}-${p.uid.slice(0, 4)}`)
     const student = await db.doc(`students/${p.studentId}`).get()
     await lessonRef.set({
@@ -187,7 +187,8 @@ export const groupEnd = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRET
     await updateSkills(who.academyId, p.studentId, lessonRef.id, {
       corrections: [], turns: mine.map((x) => ({ who: x.who, text: x.text, ok: x.point })), unit, memoryMistakes: [],
     })
-    saved++
-  }
+    return 1
+  }))
+  const saved = results.reduce<number>((n, x) => n + x, 0)
   return { saved, students: parts.length }
 })

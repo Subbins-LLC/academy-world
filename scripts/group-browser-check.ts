@@ -100,8 +100,13 @@ try {
 
   // End the class: each student's own turns are saved as a lesson for them.
   await pages[0].locator('[data-testid=group-end]').click()
-  await pages[0].waitForTimeout(4000)
   const db = adminDb(adminApp({ projectId: 'demo-academy-world' }))
+  // Wait until every student's group lesson has landed (up to 20 s), instead of a fixed pause.
+  for (let t = 0; t < 40; t++) {
+    const n = await db.collection('lessons').where('source', '==', 'group').get()
+    if (new Set(n.docs.map((d) => d.get('studentId'))).size >= STUDENTS.length) break
+    await pages[0].waitForTimeout(500)
+  }
   const per: Record<string, number> = {}
   for (const s of STUDENTS) {
     const snap = await db.collection('lessons').where('studentId', '==', s.id).where('source', '==', 'group').get()
