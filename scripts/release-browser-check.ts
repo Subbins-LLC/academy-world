@@ -56,6 +56,17 @@ const errMsg = async (p: Promise<unknown>) => p.then(() => '').catch((e: Error) 
   await signOut(auth)
 }
 
+// ---- The teacher's sentences reach the student in the order she said them (whatever the voice provider) ----
+{
+  await signInWithEmailAndPassword(auth, 'demo-student@sunshine.demo', DEMO_PASSWORD)
+  const { stream, data } = await httpsCallable(fns, 'teacherTurn').stream({ start: true, lessonType: 'free', voice: true })
+  const arrived: string[] = []
+  for await (const ev of stream as AsyncIterable<{ type: string; text?: string }>) if (ev.type === 'say' && ev.text) arrived.push(ev.text)
+  const said = String(((await data) as { say?: string }).say ?? '')
+  check(arrived.length > 1 && arrived.join(' ') === said, `the lesson's sentences arrive in order (${arrived.length} sentences)`)
+  await signOut(auth)
+}
+
 const errors: string[] = []
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {

@@ -87,7 +87,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex gap-1">
           <button data-testid="group-end" onClick={() => void endFn({ sessionId }).then(onClose, () => undefined)} className="rounded-lg bg-white/20 px-2 py-1 text-xs">{t('endClass')}</button>
-          <button data-testid="panel-close" aria-label="Close" onClick={() => void leaveFn({ sessionId }).then(onClose, () => undefined)} className="rounded-lg bg-white/20 px-2.5 py-1.5 text-xs">✕</button>
+          <button data-testid="panel-close" aria-label="Close" onClick={() => { void leaveFn({ sessionId }).catch(() => undefined); onClose() }} className="rounded-lg bg-white/20 px-2.5 py-1.5 text-xs">✕</button>
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b px-3 py-2 text-xs">

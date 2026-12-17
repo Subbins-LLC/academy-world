@@ -140,7 +140,7 @@ export function PricingPage() {
 
       <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-6 md:pt-14">
         <div className="max-w-2xl">
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-600">{c.kicker}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.kicker}</div>
           <h1 className="mt-2 text-[2.2rem] font-extrabold leading-[1.08] tracking-tight text-slate-900 [text-wrap:balance] sm:text-5xl">{c.title}</h1>
           <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{c.sub}</p>
         </div>

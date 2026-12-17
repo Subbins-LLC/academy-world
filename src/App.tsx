@@ -24,8 +24,13 @@ export default function App() {
   const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
   if (join) return <Join code={join[1]} />
   if (!user) {
-    // Start fetching the 3D code while the visitor reads the landing page.
-    void import('./world/Game')
+    // Start fetching the 3D code while the visitor reads the landing page, once the page is idle, and not on a
+    // data-saver or slow connection (it pulls several MB of models).
+    const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (!net?.saveData && !/(^|-)2g|3g/.test(net?.effectiveType ?? '')) {
+      const idle = (f: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500))
+      idle(() => void import('./world/Game'))
+    }
     return <Landing />
   }
   // Signed in without an academy (the sign-up's academy step failed, or the profile couldn't load): a way forward,

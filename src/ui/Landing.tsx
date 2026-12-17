@@ -327,7 +327,7 @@ export function Landing() {
       {/* ---------- Live demo ---------- */}
       <section id="demo" className="mx-auto max-w-6xl px-5 py-16 sm:px-6 md:py-24">
         <div className="max-w-2xl">
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-600">{c.demoKicker}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.demoKicker}</div>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl">{c.demoTitle}</h2>
           <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{c.demoSub}</p>
         </div>
@@ -355,7 +355,7 @@ export function Landing() {
       <section id="how" className="bg-white py-16 md:py-24">
         <div className="mx-auto max-w-6xl px-5 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
-            <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-600">{c.valueKicker}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.valueKicker}</div>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl">{c.valueTitle}</h2>
           </div>
           <div className="mt-14 grid gap-20 md:gap-24">
@@ -387,7 +387,7 @@ export function Landing() {
       {/* ---------- The math ---------- */}
       <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6 md:py-24">
         <div className="max-w-2xl">
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-600">{c.mathKicker}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.mathKicker}</div>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{c.mathTitle}</h2>
         </div>
         <div className="mt-8 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
@@ -442,7 +442,7 @@ export function Landing() {
       {/* ---------- Trust ---------- */}
       <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6 md:py-24">
         <div className="max-w-2xl">
-          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-600">{c.trustKicker}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.trustKicker}</div>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl">{c.trustTitle}</h2>
         </div>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

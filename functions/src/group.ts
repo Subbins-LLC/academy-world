@@ -59,7 +59,8 @@ export const groupJoin = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30
 export const groupLeave = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 20 }, async (req) => {
   const who = student(req)
   await rateLimit(req, RATE_LIMITS.groupEnd)
-  const id = String(req.data?.sessionId ?? '')
+  const id = cleanId(req.data?.sessionId)
+  if (!id) return { ok: true } // left before joining finished: nothing to leave
   const ref = getFirestore().doc(`groupSessions/${id}`)
   const cur = await ref.get()
   if (!cur.exists) return { ok: true }
@@ -68,6 +69,12 @@ export const groupLeave = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 2
   await ref.set({ participants: parts, turnUid, order: (cur.get('order') ?? []).filter((u: string) => u !== who.uid) }, { merge: true })
   return { ok: true }
 })
+
+/** A session id from the browser: one path segment, or nothing (closing before joining finished). */
+const cleanId = (v: unknown) => {
+  const id = String(v ?? '').trim()
+  return /^[A-Za-z0-9_-]{1,120}$/.test(id) ? id : ''
+}
 
 interface GroupInput { sessionId?: string; text?: string; start?: boolean }
 
@@ -81,7 +88,9 @@ export const groupTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_S
   await rateLimit(req, RATE_LIMITS.groupTurn)
   const data = (req.data ?? {}) as GroupInput
   const db = getFirestore()
-  const ref = db.doc(`groupSessions/${String(data.sessionId ?? '')}`)
+  const sid = cleanId(data.sessionId)
+  if (!sid) throw new HttpsError('invalid-argument', 'Join the group class first.')
+  const ref = db.doc(`groupSessions/${sid}`)
   const sess = await ref.get()
   if (!sess.exists || sess.get('active') === false) throw new HttpsError('not-found', 'This group class is over.')
   if (sess.get('academyId') !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
@@ -157,7 +166,8 @@ Rules:
 /** End the group class (host, or any participant): each student's own turns become a lesson and update their memory. */
 export const groupEnd = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 120 }, async (req) => {
   const who = student(req)
-  const id = String(req.data?.sessionId ?? '')
+  const id = cleanId(req.data?.sessionId)
+  if (!id) throw new HttpsError('invalid-argument', 'Join the group class first.')
   const db = getFirestore()
   const ref = db.doc(`groupSessions/${id}`)
   const sess = await ref.get()

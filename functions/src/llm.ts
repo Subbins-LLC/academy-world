@@ -205,6 +205,8 @@ async function* sseDeltas(res: Response, onUsage?: (u: { prompt_tokens: number; 
         if (j.usage && onUsage) onUsage(j.usage)
         const delta = j.choices?.[0]?.delta?.content
         if (delta) yield delta as string
+        const why = j.choices?.[0]?.finish_reason
+        if (why && why !== 'stop') console.warn(`[llm] reply ended early: finish_reason=${why}`)
       } catch {
         /* ignore keep-alive or partial lines */
       }

@@ -219,7 +219,7 @@ function levelReminder(level: Level): string {
   const p = PROFILES[level]
   const style =
     level === 'Pre-A1' || level === 'A1'
-      ? 'Make each question a yes/no or "A or B?" question and give a short model answer they can copy.'
+      ? 'One task per reply: a few words of praise, then ONE yes/no or "A or B?" question, then a short model answer to that exact question for them to copy. Never two questions or two tasks in one reply.'
       : level === 'A2'
         ? 'Ask open questions about their own life.'
         : 'Ask open questions and push for more: ask why, or ask for an example or their opinion.'
@@ -356,6 +356,7 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   }
   if (voiceBlocked) void emit({ type: 'notice', code: 'demoVoiceOff' })
   const audioTasks: Promise<void>[] = []
+  let clipChain: Promise<void> = Promise.resolve()
   let sayId = 0
   const send = async (ev: TeacherEvent) => {
     if (ev.type === 'say') {
@@ -375,15 +376,18 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
     const voiceStyle = ctx.teacher.voiceStyle
     const vopts = { elevenVoice: teacherElevenVoice(ctx.teacher.id, ctx.teacher.elevenVoice) }
     if (!canStreamVoice()) {
-      // Non-streaming voice (Chirp 3 HD / Polly): one complete clip per sentence.
+      // Non-streaming voice (Chirp 3 HD / Polly): one complete clip per sentence. Clips are made in parallel but
+      // sent strictly in order: a short sentence's clip finishing first must never jump ahead ("Hi Ruby!" last).
       const audio = synthesize(ev.text, voice, rate, voiceStyle, vopts)
-      audioTasks.push(
-        (async () => {
-          const clip = (await audio)?.toString('base64') ?? null
-          if (!firstMs) firstMs = Date.now() - t0
-          await emit({ ...ev, audio: clip })
-        })(),
-      )
+      const before = clipChain
+      const task = (async () => {
+        const clip = (await audio.catch(() => null))?.toString('base64') ?? null
+        await before
+        if (!firstMs) firstMs = Date.now() - t0
+        await emit({ ...ev, audio: clip })
+      })()
+      clipChain = task
+      audioTasks.push(task)
       return
     }
     // Streaming voice (Gemini TTS): announce the sentence, then stream its audio chunks.
@@ -459,7 +463,16 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
     }
     if (stopped) break
   }
-  if (!stopped) for (const ev of parser.end()) (ev.type === 'say' && teacherSentenceUnsafe(ev.text) ? await blocked(ev.text) : await send(ev))
+  if (!stopped)
+    for (const ev of parser.end()) {
+      // A reply that ended mid-sentence (the stream stopped early): never speak half a sentence after whole ones.
+      if (ev.type === 'say' && said.length > 0 && !/[.!?…"'”)\]]\s*$/.test(ev.text)) {
+        console.warn(`[teacher] dropped an unfinished last sentence: "${ev.text.slice(0, 60)}"`)
+        continue
+      }
+      if (ev.type === 'say' && teacherSentenceUnsafe(ev.text)) await blocked(ev.text)
+      else await send(ev)
+    }
 
   await Promise.all(audioTasks)
   await outChain
