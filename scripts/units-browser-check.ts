@@ -81,9 +81,12 @@ try {
   await owner.locator('[data-testid=hud-units]').click()
   await owner.locator('[data-testid=class-tab-eagles]').click()
   await owner.locator('[data-testid=unit-source]').fill('zoo, giraffe, elephant, monkey, tall, taller, the tallest, big, bigger, the biggest, fast, faster, the fastest')
+  // The panel may already show this week's unit: wait for the newly drafted one (one more unit row), not any filled form.
+  const rowsBefore = await owner.locator('[data-testid=unit-row]').count()
   const t0 = Date.now()
   await owner.locator('[data-testid=draft-unit]').click()
-  const ready = await until(owner, async () => (await owner.locator('[data-testid=unit-grammar]').inputValue().catch(() => '')).length > 3
+  const ready = await until(owner, async () => (await owner.locator('[data-testid=unit-row]').count()) > rowsBefore
+    && (await owner.locator('[data-testid=unit-grammar]').inputValue().catch(() => '')).length > 3
     && (await owner.locator('[data-testid=unit-prompts]').inputValue().catch(() => '')).split('\n').filter(Boolean).length >= 2, 45000)
   const ms = Date.now() - t0
   const grammar = await owner.locator('[data-testid=unit-grammar]').inputValue()

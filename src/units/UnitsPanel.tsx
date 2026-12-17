@@ -69,6 +69,17 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
     setMsg(null)
   }
 
+  // Laptops and tablets: open this week's unit instead of an empty "pick a unit" pane (once per class).
+  const [autoOpened, setAutoOpened] = useState<string | null>(null)
+  useEffect(() => {
+    if (!cls || autoOpened === cls.id || unitId || !window.matchMedia('(min-width: 768px)').matches) return
+    const current = classUnits.find((u) => u.id === cls.currentUnitId) ?? classUnits[0]
+    if (!current) return
+    setAutoOpened(cls.id)
+    open(current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cls, classUnits, unitId, autoOpened])
+
   const save = async (patch: Record<string, unknown> = {}) => {
     if (!unit || !form) return
     setBusy('save')
