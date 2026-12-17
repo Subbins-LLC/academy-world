@@ -37,6 +37,11 @@ const TEACHER_SYSTEM =
 /** One quick model call: a short hello from the teacher model, with timing and provider name. */
 export const ping = onCall(withKey, async (req) => {
   requireRole(req, ['owner', 'teacher-admin', 'student', 'parent'])
+  // Warm-up when an owner arrives on campus: boots this instance so "Measure now" answers in seconds. No AI call.
+  if (req.data?.warm) {
+    await rateLimit(req, RATE_LIMITS.warm)
+    return { warm: true }
+  }
   await rateLimit(req, RATE_LIMITS.ping)
   const r = await chat('TEACHER_MODEL', [
     { role: 'system', content: TEACHER_SYSTEM },

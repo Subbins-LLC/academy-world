@@ -61,6 +61,12 @@ interface DeskMessage { from: 'parent' | 'desk'; text: string }
 export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['parent'])
+  // Warm-up when a parent signs in or walks toward the office: boots this instance (cold starts take ~25 s) so
+  // Sunny's first real reply comes in seconds. No AI call, no cost.
+  if (req.data?.warm) {
+    await rateLimit(req, RATE_LIMITS.warm)
+    return { warm: true, ms: Date.now() - t0 }
+  }
   await rateLimit(req, RATE_LIMITS.desk)
   const db = getFirestore()
   const text = clip(req.data?.text, 500)

@@ -2,11 +2,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TEACHERS } from '../../functions/src/teachers'
-import { db } from '../lib/firebase'
+import { httpsCallable } from 'firebase/functions'
+import { db, functions } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
-import { FrontDeskChat } from '../office/FrontDeskChat'
+import { FrontDeskChat, warmFrontDesk } from '../office/FrontDeskChat'
 import { handoff, useOffice } from '../office/officeBus'
 import { OfficeStaff, STAFF_HEIGHT } from '../office/OfficeStaff'
 import { OwnerBoard } from '../owner/OwnerBoard'
@@ -160,6 +161,15 @@ export function Game() {
     setChooser(false)
     void startLesson(type, pictureId, type === 'mission' ? focus || null : null)
   }
+
+  // Parents talk to Sunny: wake her server as soon as a parent is on campus (a cold start takes ~25 s).
+  // Students: wake Ms. Kim's server on arrival too, not only at the classroom door, so the first greeting is quick.
+  // Owners: wake the speed check behind "Measure now".
+  useEffect(() => {
+    if (role === 'parent') warmFrontDesk()
+    if (role === 'student') warmTeacher()
+    if (role === 'owner') void httpsCallable(functions, 'ping')({ warm: true }).catch(() => undefined)
+  }, [role])
 
   // Wake the teacher's server as soon as the student walks into their teacher's classroom.
   useEffect(() => {

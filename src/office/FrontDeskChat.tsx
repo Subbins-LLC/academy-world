@@ -13,6 +13,14 @@ interface DeskResult {
 }
 const frontDesk = httpsCallable<object, DeskResult>(functions, 'frontDesk')
 
+let deskWarmedAt = 0
+/** Wake Sunny's server early (a parent signed in, or the front desk chat opened from the report), so her first reply is quick. */
+export function warmFrontDesk() {
+  if (Date.now() - deskWarmedAt < 5 * 60_000) return
+  deskWarmedAt = Date.now()
+  frontDesk({ warm: true }).catch(() => (deskWarmedAt = 0))
+}
+
 /** The parent chat window with the AI front desk (in place of SMS for the demo, SPEC section 8). */
 export function FrontDeskChat({ onClose }: { onClose: () => void }) {
   const { t } = useT()
