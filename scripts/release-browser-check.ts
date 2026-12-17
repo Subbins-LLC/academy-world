@@ -97,7 +97,17 @@ try {
   await p.locator('[data-testid=su-owner]').fill('Pat Owner')
   await p.locator('[data-testid=su-email]').fill(EMAIL)
   await p.locator('[data-testid=su-password]').fill('release-pass-123')
+  // The academy step fails the first time (as when a browser can't be verified or the connection drops):
+  // the new owner must get a way forward, not an empty campus.
+  await p.route('**/createAcademy', (r) => r.abort('failed'))
   await p.locator('[data-testid=su-submit]').click()
+  const finish = await until(p, async () => (await p.locator('[data-testid=finish-error]').count()) > 0, 30000)
+  check(finish && (await p.locator('[data-testid=finish-academy]').inputValue()) === ACADEMY && (await p.locator('[data-testid=finish-owner]').inputValue()) === 'Pat Owner',
+    'if creating the academy fails, the owner sees "Finish setting up" with an error and their names filled in')
+  check(await p.locator('canvas').count() === 0, '…and no empty 3D campus behind it')
+  await p.screenshot({ path: `${OUT}/finish-setup.png` })
+  await p.unroute('**/createAcademy')
+  await p.locator('[data-testid=finish-create]').click()
   const ownerUser = await until(p, async () => !!(await adminAuth().getUserByEmail(EMAIL)).customClaims?.academyId, 30000)
   const owner = await adminAuth().getUserByEmail(EMAIL)
   const AID = String(owner.customClaims?.academyId ?? '')

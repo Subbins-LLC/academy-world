@@ -7,12 +7,13 @@ import { PrivacyPage } from './ui/PrivacyPage'
 import { PricingPage } from './ui/PricingPage'
 import { BuiltPage } from './ui/BuiltPage'
 import { TermsPage } from './ui/TermsPage'
+import { FinishSetup } from './setup/FinishSetup'
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
 
 export default function App() {
-  const { user, ready } = useSession()
+  const { user, profile, ready } = useSession()
   const { t } = useT()
   const loading = <div className="flex h-full items-center justify-center text-slate-600">{t('loading')}</div>
   if (location.pathname === '/privacy') return <PrivacyPage />
@@ -27,6 +28,9 @@ export default function App() {
     void import('./world/Game')
     return <Landing />
   }
+  // Signed in without an academy (the sign-up's academy step failed, or the profile couldn't load): a way forward,
+  // never an empty campus.
+  if (!profile) return <FinishSetup />
   return (
     <Suspense fallback={loading}>
       <Game />
