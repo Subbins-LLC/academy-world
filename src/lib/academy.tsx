@@ -9,6 +9,8 @@ export interface AcademyInfo {
   academyId: string | null
   name: string
   demo: boolean
+  /** The shared live demo academy: name, teacher settings, people and class add/remove are view-only. */
+  demoLocked?: boolean
   teacherName: string
   teacherNameKo: string
   teacherLook: string
@@ -67,6 +69,7 @@ export function AcademyProvider({ children }: { children: ReactNode }) {
         academyId: d.id,
         name: v.name ?? DEFAULT_ACADEMY.name,
         demo: Boolean(v.demo),
+        demoLocked: v.demoLocked === true,
         teacherNameKo: st.teacherNameKo || st.teacherName || DEFAULT_ACADEMY.teacherNameKo,
       })
     })

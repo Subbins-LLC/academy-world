@@ -1,5 +1,5 @@
 // Per-student data export and delete (SPEC Phase 10). Owner only.
-import { APP_CHECK } from './guard.js'
+import { APP_CHECK, refuseIfDemoLocked } from './guard.js'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
@@ -45,6 +45,7 @@ export const exportStudent = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds
 
 export const deleteStudent = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 120 }, async (req) => {
   const who = owner(req)
+  await refuseIfDemoLocked(who.academyId)
   const studentId = String(req.data?.studentId ?? '')
   const confirmName = String(req.data?.confirmName ?? '').trim().toLowerCase()
   const { name, docs } = await studentDocs(who.academyId, studentId)

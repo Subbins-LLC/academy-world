@@ -1,6 +1,6 @@
 // Academy setup and accounts (SPEC Phase 9): a new academy signs up from empty; the owner adds classes, teachers,
 // students and parents and gets an invite link per person to copy (no email is sent).
-import { APP_CHECK } from './guard.js'
+import { APP_CHECK, refuseIfDemoLocked } from './guard.js'
 import { randomBytes } from 'node:crypto'
 import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
@@ -46,6 +46,7 @@ interface PersonIn { role?: string; name?: string; classId?: string; children?: 
 /** Owner adds people. Students get their records now; everyone gets an invite code to copy. */
 export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   const who = requireOwner(req)
+  await refuseIfDemoLocked(who.academyId)
   const people = (Array.isArray(req.data?.people) ? (req.data.people as PersonIn[]) : []).slice(0, 200)
   if (!people.length) throw new HttpsError('invalid-argument', 'Add at least one person.')
   const db = getFirestore()

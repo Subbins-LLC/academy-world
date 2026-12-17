@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FURNITURE, type Furniture } from './layout'
 
-const url = (m: string) => `/models/kenney-furniture-kit/${m}.glb`
+declare const __BUILD_ID__: string
+const url = (m: string) => `/models/kenney-furniture-kit/${m}.glb?v=${__BUILD_ID__}`
 
 /**
  * Every copy of one Kenney model is drawn as instances: all 40 desks cost one draw call per material, not 40.

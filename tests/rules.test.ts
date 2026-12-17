@@ -1,6 +1,6 @@
 // Security rules tests (SPEC section 9). Run with: npm run test:rules
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 
@@ -15,6 +15,7 @@ const claims = {
   parent2: { role: 'parent', academyId: A }, // parent of s03
   student1: { role: 'student', academyId: A, studentId: 's01' },
   otherOwner: { role: 'owner', academyId: B },
+  demoOwner: { role: 'owner', academyId: 'demo-locked' },
 }
 const as = (uid: keyof typeof claims) => env.authenticatedContext(uid, claims[uid]).firestore()
 
@@ -29,10 +30,12 @@ beforeAll(async () => {
     const rec = (studentId: string, parentIds: string[]) => ({ academyId: A, studentId, parentIds })
     await setDoc(doc(db, 'academies', A), { name: 'Sunshine English Academy' })
     await setDoc(doc(db, 'academies', B), { name: 'Other Academy' })
+    await setDoc(doc(db, 'academies', 'demo-locked'), { name: 'Shared Demo', demoLocked: true })
+    await setDoc(doc(db, 'classes', 'demo-c1'), { academyId: 'demo-locked', name: 'Eagles', currentUnitId: 'u1' })
     await setDoc(doc(db, 'users/parent1'), { role: 'parent', academyId: A })
     await setDoc(doc(db, 'users/parent2'), { role: 'parent', academyId: A })
     for (const [id, p] of [['s01', 'parent1'], ['s02', 'parent1'], ['s03', 'parent2']] as const) {
-      await setDoc(doc(db, 'students', id), { ...rec(id, [p]), name: id })
+      await setDoc(doc(db, 'students', id), { ...rec(id, [p]), name: id, classId: id === 's03' ? 'class-b' : 'class-a' })
       await setDoc(doc(db, 'memory', id), { ...rec(id, [p]), mistakes: [] })
       await setDoc(doc(db, 'lessons', `${id}-l1`), { ...rec(id, [p]), score: 70 })
       await setDoc(doc(db, 'invoices', `${id}-2026-12`), { ...rec(id, [p]), status: 'paid' })
@@ -40,6 +43,11 @@ beforeAll(async () => {
     await setDoc(doc(db, 'students', 'x01'), { academyId: B, studentId: 'x01', parentIds: [], name: 'x' })
     await setDoc(doc(db, 'staffLog', 'l1'), { academyId: A, who: 'billing', what: 'x' })
     await setDoc(doc(db, 'schedule', 'c1'), { academyId: A, classId: 'class-a', type: 'class' })
+    // Group classes: one for s01's class, one for another class in the same academy.
+    await setDoc(doc(db, 'groupSessions', 'g-a'), { academyId: A, classId: 'class-a', participants: [] })
+    await setDoc(doc(db, 'groupSessions/g-a/turns', 't1'), { who: 's02', text: 'hello' })
+    await setDoc(doc(db, 'groupSessions', 'g-b'), { academyId: A, classId: 'class-b', participants: [] })
+    await setDoc(doc(db, 'groupSessions/g-b/turns', 't1'), { who: 's03', text: 'hi' })
     // One document of every kind in academy A, for the cross-academy sweep below.
     await setDoc(doc(db, 'trialBookings', 't1'), { academyId: A, parentUid: 'parent1', childName: 'x' })
     await setDoc(doc(db, 'staffLog', 'l2'), { academyId: A, who: 'teacher', what: 'x' })
@@ -212,8 +220,30 @@ describe('students', () => {
     await assertFails(getDoc(doc(db, 'students/s03')))
     await assertFails(updateDoc(doc(db, 'memory/s01'), { mistakes: [] }))
   })
+  it("student sees their own class's group class, never another class's transcript", async () => {
+    const db = as('student1')
+    await assertSucceeds(getDoc(doc(db, 'groupSessions/g-a')))
+    await assertSucceeds(getDoc(doc(db, 'groupSessions/g-a/turns/t1')))
+    await assertFails(getDoc(doc(db, 'groupSessions/g-b')))
+    await assertFails(getDoc(doc(db, 'groupSessions/g-b/turns/t1')))
+    await assertFails(getDoc(doc(as('parent1'), 'groupSessions/g-a')))
+    await assertSucceeds(getDoc(doc(as('teacher'), 'groupSessions/g-b/turns/t1')))
+  })
   it('student can read the class schedule', async () => {
     await assertSucceeds(getDoc(doc(as('student1'), 'schedule/c1')))
+  })
+})
+
+describe('the shared live demo academy (demoLocked)', () => {
+  it("its owner can't rename it or add/remove classes, but can still pick a class's unit", async () => {
+    const db = as('demoOwner')
+    await assertFails(updateDoc(doc(db, 'academies/demo-locked'), { name: 'Vandalised' }))
+    await assertFails(setDoc(doc(db, 'classes/demo-new'), { academyId: 'demo-locked', name: 'x' }))
+    await assertFails(deleteDoc(doc(db, 'classes/demo-c1')))
+    await assertSucceeds(updateDoc(doc(db, 'classes/demo-c1'), { currentUnitId: 'u2' }))
+  })
+  it('a normal academy owner keeps full control', async () => {
+    await assertSucceeds(updateDoc(doc(as('owner'), 'academies', A), { name: 'Sunshine English Academy' }))
   })
 })
 

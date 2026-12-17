@@ -27,9 +27,14 @@ service cloud.firestore {
         && (request.resource == null || isStaff(request.resource.data.academyId));
     }
 
+    // The live demo academy is shared by every visitor: its name, colours and teacher settings can't be changed there
+    // (demoLocked is set only by `npm run seed:live`).
+    function demoLocked(a) {
+      return get(/databases/$(database)/documents/academies/$(a)).data.get('demoLocked', false) == true;
+    }
     match /academies/{academyId} {
       allow read: if inAcademy(academyId);
-      allow write: if isOwner(academyId);
+      allow write: if isOwner(academyId) && resource.data.get('demoLocked', false) != true;
     }
 
     // Profiles are written only by the server, so nobody can give themselves a role.
@@ -62,7 +67,10 @@ service cloud.firestore {
     // staff create, edit and publish them. Draft units are staff-only.
     match /classes/{id} {
       allow read: if inAcademy(resource.data.academyId);
-      allow write: if staffCanWrite();
+      // In the shared demo, classes can be edited (unit, teacher) but not added or removed.
+      allow update: if staffCanWrite();
+      allow create: if staffCanWrite() && !demoLocked(request.resource.data.academyId);
+      allow delete: if staffCanWrite() && !demoLocked(resource.data.academyId);
     }
     match /units/{id} {
       allow read: if isStaff(resource.data.academyId)
@@ -91,11 +99,17 @@ service cloud.firestore {
     }
 
     // Group class sessions (Phase 15): the academy's students read the session and its shared turns; the server writes.
+    // Students see only their own class's group session (classmates in the same room), never other classes' transcripts.
+    function canReadGroup(sess) {
+      return isStaff(sess.academyId)
+        || (inAcademy(sess.academyId) && role() == 'student'
+          && get(/databases/$(database)/documents/students/$(request.auth.token.studentId)).data.classId == sess.classId);
+    }
     match /groupSessions/{id} {
-      allow read: if inAcademy(resource.data.academyId) && role() in ['student', 'owner', 'teacher-admin'];
+      allow read: if canReadGroup(resource.data);
       allow write: if false;
       match /turns/{turnId} {
-        allow read: if inAcademy(get(/databases/$(database)/documents/groupSessions/$(id)).data.academyId) && role() in ['student', 'owner', 'teacher-admin'];
+        allow read: if canReadGroup(get(/databases/$(database)/documents/groupSessions/$(id)).data);
         allow write: if false;
       }
     }

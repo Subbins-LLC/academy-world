@@ -13,7 +13,7 @@ import { exec, execSync } from 'node:child_process'
 import { PollyClient, SynthesizeSpeechCommand, type Engine, type VoiceId } from '@aws-sdk/client-polly'
 import { GoogleAuth } from 'google-auth-library'
 import { defineSecret } from 'firebase-functions/params'
-import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
+import type { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { speakable } from './speakable.js'
 
 export const AWS_ACCESS_KEY_ID = defineSecret('AWS_ACCESS_KEY_ID')
@@ -241,7 +241,15 @@ export const isElevenVoice = (v?: string | null) => Boolean(v && /^[A-Za-z0-9]{2
 const elevenModel = () => process.env.ELEVENLABS_MODEL?.trim() || 'eleven_v4'
 const DEFAULT_ELEVEN_VOICE = 'cgSgspJ2msm6clMCkdW9' // Jessica: Ms. Kim's voice (Chris's pick, ElevenLabs pre-made)
 let eleven: ElevenLabsClient | null = null
-const elevenClient = () => (eleven ??= new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY?.trim() || '' }))
+// Loaded on first use: the ElevenLabs SDK is ~90% of this bundle's start-up time, and every function instance
+// (front desk, reports, ...) would otherwise pay for it on a cold start.
+const elevenClient = async () => {
+  if (!eleven) {
+    const { ElevenLabsClient } = await import('@elevenlabs/elevenlabs-js')
+    eleven = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY?.trim() || '' })
+  }
+  return eleven
+}
 // Circuit breaker: after an ElevenLabs failure (no key, plan limit, outage) skip it for a minute so every sentence
 // falls straight back to Chirp 3 HD instead of paying the failed request's latency again and again.
 let elevenDownUntil = 0
@@ -273,7 +281,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
   if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
   let stream: ReadableStream<Uint8Array>
   try {
-    stream = await elevenClient().textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
+    stream = await (await elevenClient()).textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
   } catch (e) {
     elevenFailed(e)
   }
@@ -327,7 +335,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
 async function elevenSynthesize(text: string, voice: string, rate?: number, model?: string): Promise<Buffer> {
   if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
   try {
-    const stream = await elevenClient().textToSpeech.convert(voice, elevenRequest(text, rate, 'mp3_44100_128', model))
+    const stream = await (await elevenClient()).textToSpeech.convert(voice, elevenRequest(text, rate, 'mp3_44100_128', model))
     const parts: Buffer[] = []
     for await (const chunk of stream as AsyncIterable<Uint8Array>) parts.push(Buffer.from(chunk))
     const out = Buffer.concat(parts)

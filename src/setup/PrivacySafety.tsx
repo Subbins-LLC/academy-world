@@ -16,6 +16,7 @@ const KIND_ICON: Record<string, string> = { 'self-harm': '🆘', violence: '⚠�
 export function PrivacySafety() {
   const { t } = useT()
   const academy = useAcademy()
+  const locked = academy.demoLocked === true
   const a = academy.academyId ?? ''
   const [students, setStudents] = useState<Doc[]>([])
   const [log, setLog] = useState<Doc[]>([])
@@ -77,7 +78,7 @@ export function PrivacySafety() {
           <div className="mt-1 text-xs text-slate-500">{usage?.calls ?? 0} {t('aiCalls')} · {usage?.lessonMinutes ?? 0} {t('lessonMinutes')} · {t('estimate')}</div>
           <div className="mt-2 flex items-center gap-2">
             <label className="text-xs font-semibold">{t('monthlyCap')} $<input data-testid="cap-input" type="number" min={1} value={cap} onChange={(e) => (setCap(Number(e.target.value)), setCapEdited(true), setCapSaved(false))} className="ml-1 w-20 rounded border px-1 py-0.5" /></label>
-            <button data-testid="cap-save" onClick={() => void saveCap()} className="rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white">{t('save')}</button>
+            <button data-testid="cap-save" onClick={() => void saveCap()} disabled={locked} className="rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white">{t('save')}</button>
             {capSaved && <span className="text-xs text-emerald-700">{t('saved')}</span>}
           </div>
           <div className="mt-1 text-xs text-slate-500">{t('capHelp')}</div>
@@ -91,7 +92,7 @@ export function PrivacySafety() {
               <span>{s.name}</span>
               <span className="flex gap-1">
                 <button data-testid="pv-export" onClick={() => void doExport(s)} className="rounded bg-slate-100 px-2 py-0.5 text-xs hover:bg-slate-200">{t('export')}</button>
-                <button data-testid="pv-delete" onClick={() => setConfirm({ id: s.id, name: s.name, typed: '' })} className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700 hover:bg-red-100">{t('delete')}</button>
+                <button data-testid="pv-delete" disabled={locked} onClick={() => setConfirm({ id: s.id, name: s.name, typed: '' })} className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700 hover:bg-red-100">{t('delete')}</button>
               </span>
             </div>
           ))}

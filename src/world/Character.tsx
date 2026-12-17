@@ -8,7 +8,9 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 // Animation Library) with tools/blender/build_character.py. Humanoid rig: root, pelvis, spine_01-03, neck_01, Head,
 // clavicle/upperarm/lowerarm/hand _l/_r, fingers, thigh/calf/foot. Animations: Idle_Loop, Idle_Talking_Loop, Walk_Loop...
 export type CharacterName = 'ms-kim' | 'teacher-b' | 'luna' | 'max' | 'sunny' | 'ben' | 'student'
-export const CHARACTER_URL = (name: CharacterName) => `/models/academy/${name}.glb`
+declare const __BUILD_ID__: string
+// ?v=<build id>: every deploy gets fresh model files (the hosting cache and Safari kept an old Ms. Kim otherwise).
+export const CHARACTER_URL = (name: CharacterName) => `/models/academy/${name}.glb?v=${__BUILD_ID__}`
 
 const FINGER = /(index|middle|ring|pinky|thumb)_/
 const RELAX = 0.42 // how far each finger joint follows the idle clip's clench (0 = flat bind pose, 1 = fist)

@@ -102,6 +102,8 @@ async function main() {
     }
   }
   if (n) await batch.commit()
+  // Live only: the shared demo academy is view-only for changes every visitor would see (rename, people, classes).
+  if (live) await db.doc(`academies/${ACADEMY_ID}`).set({ demoLocked: true }, { merge: true })
 
   const counts: Record<string, number> = {}
   for (const [path] of data.docs) counts[path.split('/')[0]] = (counts[path.split('/')[0]] ?? 0) + 1
