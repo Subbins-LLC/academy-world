@@ -1,4 +1,5 @@
 import { useT } from '../lib/i18n'
+import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
 
 // /built: how Academy World was made with Claude Code on Fireworks Nexus. Every number here comes from BUILD_LOG.md
 // (phase start and done-check times) and the repo's own check suite; nothing is estimated.
@@ -39,17 +40,14 @@ const CHECKS: [string, string][] = [
 ]
 
 export function BuiltPage() {
-  const { lang, toggle } = useT()
+  useDocumentScroll('#0f1430')
+  const { lang } = useT()
   const ko = lang === 'ko'
   return (
-    <div data-testid="built-page" className="h-full overflow-y-auto bg-gradient-to-b from-[#141a35] via-[#141a35] to-indigo-950 px-5 py-8 text-slate-100">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-8 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-md shadow-orange-500/30">🏫</span> Academy World
-          </a>
-          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20">{ko ? 'English' : '한국어'}</button>
-        </div>
+    <div data-testid="built-page" className="min-h-full bg-gradient-to-b from-[#0f1430] via-[#0f1430] to-indigo-950 text-slate-100 antialiased">
+      <PublicHeader dark />
+      <div className="mx-auto max-w-4xl px-5 pb-12 pt-8 sm:px-6 md:pt-12">
+
 
         <div className="text-xs font-bold uppercase tracking-widest text-orange-300">{ko ? '만든 과정' : 'How it was built'}</div>
         <h1 className="mt-2 text-4xl font-extrabold leading-tight sm:text-5xl">
@@ -111,11 +109,12 @@ export function BuiltPage() {
         </div>
 
         <div className="mt-12 flex flex-wrap gap-3">
-          <a href="/" className="rounded-xl bg-orange-500 px-5 py-3 font-bold text-white hover:bg-orange-600">{ko ? '라이브 데모 체험' : 'Try the live demo'}</a>
+          <a href="/#demo" className="rounded-xl bg-orange-500 px-5 py-3 font-bold text-white hover:bg-orange-600">{ko ? '라이브 데모 체험' : 'Try the live demo'}</a>
           <a href="/pricing" className="rounded-xl bg-white/10 px-5 py-3 font-bold hover:bg-white/20">{ko ? '요금' : 'Pricing'}</a>
         </div>
         <p className="mt-6 text-xs text-slate-500">{ko ? '자세한 작업 기록: 저장소의 BUILD_LOG.md' : 'Full work log: BUILD_LOG.md in the repository.'}</p>
       </div>
+      <PublicFooter dark />
     </div>
   )
 }

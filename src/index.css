@@ -7,6 +7,12 @@ html, body, #root { height: 100%; margin: 0; }
    pull-to-refresh the page while walking in the 3D campus. */
 @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
 html, body { overscroll-behavior: none; }
+/* Public pages (landing, pricing…) scroll the document: Safari can collapse its toolbars and bounce naturally. */
+html.doc-scroll, html.doc-scroll body, html.doc-scroll #root { height: auto; min-height: 100%; overscroll-behavior: auto; }
+html.doc-scroll { scroll-behavior: smooth; scroll-padding-top: 4.5rem; -webkit-text-size-adjust: 100%; }
+/* Horizontal swipe rows (screenshots on phones) without a visible scrollbar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 canvas { touch-action: none; }
 @media print {
   body * { visibility: hidden; }

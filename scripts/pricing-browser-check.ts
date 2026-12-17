@@ -39,7 +39,7 @@ try {
   check(await until(p, async () => p.getByText('Demo, enter as:').isVisible().catch(() => false), 20000), 'the landing page is in English')
   await p.getByRole('button', { name: '한국어' }).first().click()
   check(await p.getByText('데모로 입장:').isVisible(), 'the landing page is in Korean')
-  await p.getByRole('link', { name: '요금' }).click()
+  await p.getByRole('link', { name: '요금', exact: true }).first().click()
   await p.locator('[data-testid=pricing-page]').waitFor()
   check(((await p.locator('[data-testid=pricing-page]').textContent()) ?? '').includes('학생 1명') && ((await p.locator('[data-testid=price]').textContent()) ?? '').includes('25,000'), 'the pricing page is in Korean with the per-student price (₩25,000)')
   await p.screenshot({ path: `${OUT}/p17-pricing-ko.png` })

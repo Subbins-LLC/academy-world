@@ -1,4 +1,5 @@
 import { useT } from '../lib/i18n'
+import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
 
 const EN = {
   title: 'Privacy at Academy World',
@@ -31,15 +32,13 @@ const KO = {
 
 /** /privacy (SPEC Phase 10). */
 export function PrivacyPage() {
-  const { lang, toggle, t } = useT()
+  useDocumentScroll('#fbf9f5')
+  const { lang } = useT()
   const c = lang === 'ko' ? KO : EN
   return (
-    <div data-testid="privacy-page" className="h-full overflow-y-auto bg-[#fbf9f5] px-6 py-10 text-slate-800">
-      <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
-          <a data-testid="back-home" href="/" className="flex items-center gap-2 py-1 text-lg font-extrabold tracking-tight text-slate-800"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-md shadow-orange-500/30">🏫</span> Academy World</a>
-          <button data-testid="lang-toggle" onClick={toggle} className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50">{t('language')}</button>
-        </div>
+    <div data-testid="privacy-page" className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">
+      <PublicHeader />
+      <div className="mx-auto max-w-2xl px-5 pb-16 pt-8 sm:px-6 md:pt-12">
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{c.title}</h1>
         <div className="mb-6 text-sm text-slate-500">{c.updated}</div>
         {c.sections.map(([h, p]) => (
@@ -49,6 +48,7 @@ export function PrivacyPage() {
           </section>
         ))}
       </div>
+      <PublicFooter />
     </div>
   )
 }
