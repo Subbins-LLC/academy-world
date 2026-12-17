@@ -26,7 +26,7 @@ run() {
 }
 
 run seed     npm run -s seed
-run unit     npx vitest run tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts
+run unit     npx vitest run tests/errors.test.ts tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts
 run rules    npx vitest run tests/rules.test.ts
 run data     npx tsx scripts/check-phase1.ts
 run phase1   npx tsx scripts/browser-check.ts "$OUT/p1"

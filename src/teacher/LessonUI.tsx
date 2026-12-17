@@ -220,7 +220,7 @@ export function LessonUI() {
           {t('demoVoiceOff')}
         </div>
       )}
-      {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : t('teacherError'))}</div>}
+      {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : s.error === 'errVerify' ? t('errVerify') : t('teacherError'))}</div>}
         </div>
       )}
 

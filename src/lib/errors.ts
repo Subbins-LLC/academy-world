@@ -1,6 +1,6 @@
 // One place that turns an error into a sentence a parent, teacher or child can read, in their language.
 // No "Firebase:" prefixes, no "(auth/…)" or "[404]" codes on screen.
-type T = (k: 'errEmailInUse' | 'errBadEmail' | 'errWeakPassword' | 'errWrongPassword' | 'errNetwork' | 'errTooMany' | 'errGeneric') => string
+type T = (k: 'errEmailInUse' | 'errBadEmail' | 'errWeakPassword' | 'errWrongPassword' | 'errNetwork' | 'errTooMany' | 'errGeneric' | 'errVerify') => string
 
 const AUTH: Record<string, Parameters<T>[0]> = {
   'auth/email-already-in-use': 'errEmailInUse',
@@ -25,6 +25,8 @@ export function friendlyError(e: unknown, t: T): string {
   const code = String((e as { code?: string })?.code ?? '')
   if (AUTH[code]) return t(AUTH[code])
   if (/network|unavailable|deadline/i.test(code)) return t('errNetwork')
+  // Our callables only say "unauthenticated" to a signed-in person when the App Check bot test failed.
+  if (code === 'functions/unauthenticated') return t('errVerify')
   // Our own server functions already speak plainly (e.g. "Paste a word list or a textbook page first.").
   if (code.startsWith('functions/') && !/internal|unknown/.test(code)) {
     const msg = String((e as Error).message ?? '')

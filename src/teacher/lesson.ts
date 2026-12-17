@@ -233,7 +233,9 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     const err = e as { code?: string; message?: string }
     const stopped = err.code === 'functions/resource-exhausted'
     // The server's message already says it clearly ("used this month's AI allowance", "today's mission is done").
-    set({ error: stopped ? 'capReached' : 'teacherError', errorMessage: stopped ? pickLang(err.message?.replace(/^Firebase: /, '') ?? '') || null : null, phase: 'listening' })
+    // Signed in but refused as unauthenticated: the App Check bot test failed for this browser (not a lesson problem).
+    const unverified = err.code === 'functions/unauthenticated'
+    set({ error: stopped ? 'capReached' : unverified ? 'errVerify' : 'teacherError', errorMessage: stopped ? pickLang(err.message?.replace(/^Firebase: /, '') ?? '') || null : null, phase: 'listening' })
     t.setMood('neutral')
   }
 }
