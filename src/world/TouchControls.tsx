@@ -76,7 +76,7 @@ export function TouchControls() {
   const knobSize = 'short:h-12 short:w-12 h-14 w-14'
   return (
     <div data-testid="touch-controls" data-hud-block
-      className={`pointer-events-auto absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 touch-none rounded-full bg-white/45 shadow-lg ring-2 ring-white/80 backdrop-blur short:bottom-2 short:left-2 ${ring}`}
+      className={`pointer-events-auto absolute bottom-[calc(4.5rem+var(--dock,0px)+env(safe-area-inset-bottom))] left-4 touch-none rounded-full bg-white/45 shadow-lg ring-2 ring-white/80 backdrop-blur short:bottom-2 short:left-2 ${ring}`}
       ref={pad} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       {/* Four direction zones (top, left, right, bottom) with a small gap-free layout; the whole pad also drags. */}
       <button data-testid="pad-up" data-dir="0,-1" aria-label="Walk forward" className={`${seg} inset-x-0 top-0 h-1/3`}>▲</button>

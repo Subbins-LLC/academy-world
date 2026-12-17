@@ -219,6 +219,25 @@ export function Game() {
     }
   }, [role, academy.demo, academy.academyId])
 
+  // Each role's home screen opens on arrival, once the welcome fly-over ends: parents see their child, owners the
+  // board, teachers the teacher's room. Students stay on the campus (walking in is their experience). Closing it
+  // shows the campus. Skipped in automated checks (they open panels themselves) unless the URL has ?home=1.
+  const homeOpened = useRef(false)
+  useEffect(() => {
+    if (homeOpened.current || !sceneReady || !role) return
+    const q = new URLSearchParams(location.search)
+    if (q.has('e2e') && !q.has('home')) return
+    const home: Panel = role === 'parent' ? 'parent' : role === 'owner' ? 'owner' : role === 'teacher-admin' ? 'teacherRoom' : null
+    if (!home) return
+    const id = setInterval(() => {
+      if (intro.on) return
+      clearInterval(id)
+      homeOpened.current = true
+      setPanel((p) => p ?? home) // never replaces a panel that is already open (a new owner's setup)
+    }, 250)
+    return () => clearInterval(id)
+  }, [sceneReady, role])
+
   const pill = 'rounded-full bg-white/85 px-3 py-1 text-sm font-semibold text-slate-800 shadow'
   const staffLabel = (id: 'frontDesk' | 'billing', name: string, title: string, color: string): LabelSpec => ({
     id: `staff-${id}`,
@@ -279,7 +298,7 @@ export function Game() {
     : null
 
   return (
-    <div className="relative h-full w-full">
+    <div className={`relative h-full w-full ${role && role !== 'student' ? 'has-dock' : ''}`}>
       {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
       <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, quality === 'low' ? 1.25 : 1.5]}
         // Anti-aliasing comes from the SMAA pass in <Effects>; tone mapping happens there too (the composer turns it off here).
@@ -341,9 +360,12 @@ export function Game() {
               {t('endLesson')}
             </button>
           )}
+          {/* Role buttons: inline at the top on tablets and laptops; a labelled dock along the bottom on phones. */}
+          {role && role !== 'student' && (
+          <div data-hud-block className="contents max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(0.6rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:flex max-sm:gap-1.5 max-sm:rounded-2xl max-sm:bg-white/92 max-sm:p-1.5 max-sm:shadow-xl max-sm:ring-1 max-sm:ring-black/5 max-sm:backdrop-blur [&>button]:max-sm:flex [&>button]:max-sm:min-h-[52px] [&>button]:max-sm:flex-1 [&>button]:max-sm:flex-col [&>button]:max-sm:items-center [&>button]:max-sm:justify-center [&>button]:max-sm:gap-0.5 [&>button]:max-sm:px-1 [&>button]:max-sm:py-1.5 [&>button]:max-sm:shadow-none">
           {role === 'owner' && (
             <button data-testid="hud-setup" aria-label={t('setupBtn')} title={t('setupBtn')} onClick={() => setPanel(panel === 'setup' ? null : 'setup')} className="rounded-xl bg-white/90 px-3 py-2 text-sm font-semibold shadow">
-              ⚙️<span className="hidden sm:inline short:!hidden"> {t('setupBtn')}</span>
+              ⚙️<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('setupBtn')}</span>
               {launchLeft > 0 && launch && (
                 <span data-testid="setup-progress" className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                   {launch.length - launchLeft}/{launch.length}
@@ -353,28 +375,30 @@ export function Game() {
           )}
           {role === 'owner' && (
             <button data-testid="hud-owner-board" aria-label={t('ownerBoard')} title={t('ownerBoard')} onClick={() => setPanel(panel === 'owner' ? null : 'owner')} className="rounded-xl bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow">
-              📋<span className="hidden sm:inline short:!hidden"> {t('ownerBoard')}</span>
+              📋<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('ownerBoard')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
             <button data-testid="hud-teacher-room" aria-label={t('teacherRoom')} title={t('teacherRoom')} onClick={() => setPanel(panel === 'teacherRoom' ? null : 'teacherRoom')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              🧑‍🏫<span className="hidden sm:inline short:!hidden"> {t('teacherRoom')}</span>
+              🧑‍🏫<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('teacherRoom')}</span>
             </button>
           )}
           {(role === 'owner' || role === 'teacher-admin') && (
             <button data-testid="hud-units" aria-label={t('weeklyUnits')} title={t('weeklyUnits')} onClick={() => setPanel(panel === 'units' ? null : 'units')} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow">
-              📚<span className="hidden sm:inline short:!hidden"> {t('weeklyUnits')}</span>
+              📚<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('weeklyUnits')}</span>
             </button>
           )}
           {role === 'parent' && (
             <>
               <button data-testid="hud-parent-view" aria-label={t('myChild')} title={t('myChild')} onClick={() => setPanel(panel === 'parent' ? null : 'parent')} className="rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow">
-                👪<span className="hidden sm:inline short:!hidden"> {t('myChild')}</span>
+                👪<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('myChild')}</span>
               </button>
               <button data-testid="hud-front-desk" aria-label={t('chatFrontDesk')} title={t('chatFrontDesk')} onClick={() => setPanel(panel === 'desk' ? null : 'desk')} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow">
-                💬<span className="hidden sm:inline short:!hidden"> {t('chatFrontDesk')}</span>
+                💬<span className="hidden sm:inline short:!hidden max-sm:!block max-sm:text-[11px] max-sm:leading-tight"> {t('chatFrontDesk')}</span>
               </button>
             </>
+          )}
+          </div>
           )}
           {profile && (
             <div className="hidden rounded-xl bg-white/90 px-3 py-2 text-sm shadow lg:block short:!hidden">
@@ -428,7 +452,7 @@ export function Game() {
       </div>
 
       {prompt && (
-        <div className="absolute inset-x-0 bottom-16 flex flex-col items-center gap-2">
+        <div className="absolute inset-x-0 bottom-16 flex flex-col items-center gap-2 max-sm:bottom-[calc(17rem+var(--dock,0px)+env(safe-area-inset-bottom))] short:bottom-3">
           <button data-testid={prompt.id} onClick={prompt.go} className={`rounded-2xl px-6 py-3 text-lg font-bold text-white shadow-xl ${prompt.color}`}>
             {prompt.text}
           </button>
@@ -437,7 +461,7 @@ export function Game() {
               👥 {t('groupClass')}
             </button>
           )}
-          {prompt.hint && <span className="rounded-full bg-black/50 px-3 py-1 text-sm text-white">{prompt.hint}</span>}
+          {prompt.hint && !(touchScreen && prompt.id === 'start-lesson') && <span className="rounded-full bg-black/50 px-3 py-1 text-sm text-white">{prompt.hint}</span>}
         </div>
       )}
 
@@ -457,7 +481,7 @@ export function Game() {
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 
       {!lessonActive && !panel && !chooser && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] text-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+var(--dock,0px)+env(safe-area-inset-bottom))] text-center">
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm text-white">{t(touchScreen ? 'controlsTouch' : 'controls')}</span>
         </div>
       )}

@@ -37,8 +37,8 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
               <div key={id} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${isGoal ? 'bg-amber-50 ring-1 ring-amber-300' : ''}`}>
                 <span className="text-xl">{p.emoji}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-bold">{t(`place.${id}`)}</div>
-                  <div className="truncate text-xs text-slate-500">{i === 0 && !isHere ? `${t('startHere')} · ` : ''}{t(`place.${id}.sub`)}</div>
+                  <div className="text-sm font-bold leading-tight">{t(`place.${id}`)}</div>
+                  <div className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500">{i === 0 && !isHere ? `${t('startHere')} · ` : ''}{t(`place.${id}.sub`)}</div>
                 </div>
                 {isHere ? (
                   <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-700">✓ {t('youAreHere')}</span>

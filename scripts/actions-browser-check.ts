@@ -366,6 +366,8 @@ try {
       check(await until(p, async () => (await count(p, '[data-testid=invite-cards]')) === 0, 3000), 'setup: Close hides the invite card')
     } else check(false, 'setup: the new invite has a printable card')
     for (const d of (await db.collection('invites').where('academyId', '==', ACADEMY).where('name', '==', 'Action Check Kid').get()).docs) await d.ref.delete()
+    // Adding a student also creates the student: remove it so later checks still see the 20 seeded students.
+    for (const d of (await db.collection('students').where('academyId', '==', ACADEMY).where('name', '==', 'Action Check Kid').get()).docs) await d.ref.delete()
 
     // Privacy: Delete, then Cancel, deletes nothing.
     await p.locator('[data-testid=setup-tab-privacy]').click()

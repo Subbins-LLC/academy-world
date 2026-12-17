@@ -37,7 +37,7 @@ function useTalk() {
 
 export function LessonUI() {
   const phone = usePhone()
-  const { t } = useT()
+  const { t, lang } = useT()
   const { teacherName } = useAcademy()
   const s = useLesson((x) => x)
   const talk = useTalk()
@@ -162,9 +162,11 @@ export function LessonUI() {
             <div className="mb-1 font-semibold text-amber-200">
               {t('corrections')} ({s.corrections.length})
             </div>
-            {s.corrections.slice(-3).map((c, i) => (
-              <div key={i} className="truncate">
-                <span className="text-red-300 line-through">{c.said}</span> → <span className="text-emerald-200">{c.better}</span>
+            {/* The fixed sentence is the point: it wraps instead of being cut off. Phones show only the latest one. */}
+            {s.corrections.slice(-3).map((c, i, all) => (
+              <div key={i} className={`mb-1 leading-snug last:mb-0 ${i < all.length - 1 ? 'max-sm:hidden short:hidden' : ''}`}>
+                <span className="text-red-300/90 line-through decoration-red-300/60">{c.said}</span>
+                <span className="block text-emerald-200"><span aria-hidden="true">→ </span>{c.better}</span>
               </div>
             ))}
           </div>
@@ -253,6 +255,20 @@ export function LessonUI() {
           {s.latencies.length > 0 && (
             <div className="mt-2 text-center text-xs text-slate-500">
               ⚡ {t('avgReply')} {(s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length / 1000).toFixed(1)}s
+            </div>
+          )}
+          {/* The best recap is the student's own sentences, fixed: read them aloud once more. */}
+          {s.corrections.length > 0 && (
+            <div data-testid="say-again" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm ring-1 ring-emerald-100">
+              <div className="mb-1.5 font-bold text-emerald-800">🗣️ {lang === 'ko' ? '고친 문장을 한 번 더 소리 내어 말해 보세요' : 'Say these once more, out loud'}</div>
+              <ul className="space-y-1.5">
+                {s.corrections.slice(-3).map((c, i) => (
+                  <li key={i} className="leading-snug">
+                    <span className="block text-xs text-slate-400 line-through">{c.said}</span>
+                    <span className="block font-semibold text-emerald-900">{c.better}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <div data-testid="notes" className="mt-3 rounded-xl bg-indigo-50 p-3 text-sm">

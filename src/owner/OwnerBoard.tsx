@@ -91,7 +91,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
     const t0 = performance.now()
     try {
       const r = (await writeReportsFn()).data
-      setResult(`${t('reportsDone')}: ${r.written}/20 · ${((performance.now() - t0) / 1000).toFixed(1)}s`)
+      setResult(`${t('reportsDone')}: ${r.written}/${r.written + r.failed} · ${((performance.now() - t0) / 1000).toFixed(1)}s`)
     } catch (e) {
       console.error(e)
       setResult(t('somethingWrong'))
@@ -124,6 +124,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         </div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
+
+      <ValueStrip lessons={thisWeek.length} lessonsLast={lessons.filter((l) => ms(l.date) >= weekStart - 7 * KST.DAY && ms(l.date) < now - 7 * KST.DAY).length}
+        minutes={minutesWeek} reports={reports.length} students={students.length}
+        trials={trials.filter((x) => ms(x.createdAt) >= now - 7 * KST.DAY).length} slipping={slipping.length} />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card title={`🗓️ ${t('todaysClasses')}`}>
@@ -362,6 +366,35 @@ function SpeedCard({ academyId }: { academyId: string }) {
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The top of the board: what the AI staff did for this academy this week, in plain numbers (all live). */
+function ValueStrip({ lessons, lessonsLast, minutes, reports, students, trials, slipping }: { lessons: number; lessonsLast: number; minutes: number; reports: number; students: number; trials: number; slipping: number }) {
+  const { lang } = useT()
+  const ko = lang === 'ko'
+  // Staff time the AI took over this week: 10 minutes per weekly report written (the same assumption as /pricing).
+  const hours = (reports * 10) / 60
+  const diff = lessons - lessonsLast
+  const tiles: [string, string, string | null][] = [
+    [String(lessons), ko ? '1:1 AI 수업' : 'one-on-one AI lessons', lessonsLast ? `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)} ${ko ? '지난주 같은 기간 대비' : 'vs same days last week'}` : null],
+    [String(minutes), ko ? '분 영어 말하기' : 'minutes of English spoken', null],
+    [hours ? hours.toFixed(1) : '0', ko ? '시간 직원 업무 절약' : 'staff hours saved', `${reports}/${students} ${ko ? '리포트 작성' : 'reports written'}`],
+    [String(trials), ko ? '써니가 예약한 체험' : 'trials booked by Sunny', slipping ? `${slipping} ${ko ? '명 주의 필요' : 'students need a look'}` : null],
+  ]
+  return (
+    <div data-testid="value-strip" className="mb-3 overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 p-4 text-white shadow-lg">
+      <div className="text-xs font-bold uppercase tracking-wider text-orange-300">{ko ? '이번 주 AI 직원의 성과' : 'What your AI staff did this week'}</div>
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {tiles.map(([n, label, sub]) => (
+          <div key={label} className="rounded-xl bg-white/[0.07] p-3 ring-1 ring-white/10">
+            <div className="text-3xl font-extrabold leading-none tracking-tight">{n}</div>
+            <div className="mt-1.5 text-xs leading-snug text-slate-300">{label}</div>
+            {sub && <div className="mt-1 text-[11px] font-semibold text-slate-400">{sub}</div>}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

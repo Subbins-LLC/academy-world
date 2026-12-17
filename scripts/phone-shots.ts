@@ -51,7 +51,8 @@ const shot = (p: Page, name: string) => p.screenshot({ path: `${OUT}/${name}.jpg
 {
   const { ctx, p } = await enter('parent')
   await p.locator('[data-testid=hud-parent-view]').click()
-  await p.locator('[data-testid=parent-report]').waitFor({ timeout: 30000 })
+  await p.locator('[data-testid=parent-report]').waitFor({ timeout: 60000 })
+  await p.locator('[data-testid=parent-fixes]').waitFor({ timeout: 30000 }).catch(() => {})
   await p.waitForTimeout(2500)
   await shot(p, 'parent')
   await ctx.close()
@@ -61,7 +62,8 @@ const shot = (p: Page, name: string) => p.screenshot({ path: `${OUT}/${name}.jpg
   const { ctx, p } = await enter('owner')
   await p.locator('[data-testid=hud-owner-board]').click()
   await p.locator('[data-testid=owner-board]').waitFor({ timeout: 30000 })
-  await p.waitForTimeout(3500)
+  await p.getByText('Ethan Hwang').first().waitFor({ timeout: 60000 }).catch(() => {})
+  await p.waitForTimeout(2500)
   await shot(p, 'owner')
   await ctx.close()
 }

@@ -56,6 +56,13 @@ for (const size of SIZES) {
       await p.locator('[data-testid=hint]').first().click().catch(() => {})
       await p.waitForTimeout(9000)
       await p.screenshot({ path: `${OUT}/${size}-${role}-lesson-2.png` })
+      await p.locator('[data-testid=type-box]').fill('Yesterday I eated pizza with my brother.')
+      await p.locator('[data-testid=type-box]').press('Enter')
+      await p.waitForTimeout(9000)
+      await p.locator('[data-testid=end-lesson]').click().catch(() => {})
+      await p.locator('[data-testid=scorecard]').waitFor({ timeout: 30000 }).catch(() => {})
+      await p.waitForTimeout(12000)
+      await p.screenshot({ path: `${OUT}/${size}-${role}-scorecard.png` })
     }
     const buttons =await p.$$eval('button', (bs) => bs.filter((x) => (x as HTMLElement).offsetParent).map((x) => (x.textContent || x.getAttribute('aria-label') || '').trim().slice(0, 30)))
     console.log(size, role, errs.length ? 'ERR ' + errs.join('|') : '', '\n  buttons:', buttons.join(' · '))

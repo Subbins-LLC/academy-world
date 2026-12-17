@@ -14,6 +14,14 @@ html.doc-scroll { scroll-behavior: smooth; scroll-padding-top: 4.5rem; -webkit-t
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 canvas { touch-action: none; }
+/* Phones: non-student roles get a bottom dock of role buttons; the joystick and hints sit above it. */
+@media (max-width: 639px) and (min-height: 501px) {
+  .has-dock { --dock: 70px; }
+  /* Panels end above the dock, so a phone can switch between them without closing first. */
+  .has-dock :is([data-testid=parent-view], [data-testid=owner-board], [data-testid=teacher-room], [data-testid=units-panel], [data-testid=setup-panel], [data-testid=desk-chat]) {
+    bottom: calc(var(--dock) + 0.9rem + env(safe-area-inset-bottom)) !important;
+  }
+}
 @media print {
   body * { visibility: hidden; }
   .print-cert, .print-cert * { visibility: visible; }

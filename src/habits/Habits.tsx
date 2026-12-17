@@ -33,7 +33,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
     return (
       <button data-testid="mission-chip" data-hud-block onClick={() => setExpanded(true)}
         className="pointer-events-auto absolute bottom-[200px] right-3 short:bottom-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
-        🎯 {doneToday ? '✅' : t('todaysMission')} <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>
+        🎯 {doneToday ? '✅' : t('todaysMission')} {current > 0 && <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>}
       </button>
     )
   return (

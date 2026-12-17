@@ -14,7 +14,7 @@ const asDocs = (s: { docs: { id: string; data: () => DocumentData }[] }) => s.do
 /** The human teacher's room (SPEC Phase 8): classes, each student's AI lessons and transcripts, Ms. Kim's notes,
  *  practice minutes, flagged moments; notes for Ms. Kim; corrections to Ms. Kim's notes. */
 export function TeacherRoom({ onClose }: { onClose: () => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const { teacherName } = useAcademy()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
@@ -79,7 +79,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
         </div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
-      <div className="flex gap-2 border-b bg-white px-4 py-2">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto border-b bg-white px-4 py-2 [&>button]:shrink-0">
         {classes.map((c) => (
           <button key={c.id} data-testid={`tr-class-${c.id}`} onClick={() => (setClassId(c.id), setSel(null))}
             className={`rounded-full px-3 py-1 text-sm font-semibold ${c.id === classId ? 'bg-emerald-600 text-white' : 'bg-slate-100'}`}>
@@ -88,7 +88,8 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-4 md:grid-cols-[320px_1fr]">
-        <div className="space-y-3">
+        {/* Phones: the class overview (or the picked student) comes first; the list hides while reading a student. */}
+        <div className={`space-y-3 max-md:order-2 ${student ? 'max-md:hidden' : ''}`}>
           <div className="rounded-xl bg-white p-3 shadow-sm">
             <div className="mb-2 text-sm font-bold">{t('students')} ({roster.length})</div>
             {roster.map((s) => (
@@ -115,9 +116,14 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-3 max-md:order-1">
+          {student && (
+            <button data-testid="tr-back" onClick={() => setSel(null)} className="flex items-center gap-1 rounded-lg px-1 py-1 text-sm font-semibold text-emerald-700 md:hidden">
+              ← {lang === 'ko' ? '반 전체 보기' : 'All students'}
+            </button>
+          )}
           {!student ? (
-            <div className="rounded-xl bg-white p-4 text-sm text-slate-400 shadow-sm">{t('pickStudent')}</div>
+            <ClassOverview roster={roster} weekStart={weekStart} className={String(classes.find((c) => c.id === classId)?.name ?? '')} teacherName={teacherName} onPick={setSel} />
           ) : (
             <>
               <NoteForKim studentId={student.id} firstName={student.firstName} notes={studentNotes} authorName={profile?.displayName ?? 'Teacher'} academyId={a} />
@@ -246,6 +252,67 @@ function KimNotesEditor({ memory }: { memory: Doc }) {
           <label className="text-xs font-semibold">{t('interests')}<input className={field} value={interests} onChange={(e) => setInterests(e.target.value)} /></label>
         </div>
       )}
+    </div>
+  )
+}
+
+type RosterRow = { id: string; name: string; firstName: string; lessons: Doc[]; minutesWeek: number; flags: number; last?: Doc }
+
+/** What a teacher wants first: how the class did this week and who needs a look. Shown until a student is picked. */
+function ClassOverview({ roster, weekStart, className, teacherName, onPick }: { roster: RosterRow[]; weekStart: number; className: string; teacherName: string; onPick: (id: string) => void }) {
+  const { t, lang } = useT()
+  const ko = lang === 'ko'
+  const week = roster.flatMap((s) => s.lessons.filter((l) => ms(l.date) >= weekStart))
+  const minutes = roster.reduce((n, s) => n + s.minutesWeek, 0)
+  const avg = week.length ? Math.round(week.reduce((n, l) => n + (Number(l.score) || 0), 0) / week.length) : 0
+  // Who needs a look: no lesson this week first, then flagged moments, then the lowest latest score.
+  const needs = roster
+    .map((s) => {
+      const thisWeek = s.lessons.filter((l) => ms(l.date) >= weekStart).length
+      const days = s.last ? Math.floor((Date.now() - ms(s.last.date)) / 86400000) : null
+      const why = thisWeek === 0
+        ? (days === null ? (ko ? '아직 수업 없음' : 'no lessons yet') : ko ? `${days}일째 수업 없음` : `no lesson for ${days} days`)
+        : s.flags > 0 ? (ko ? `표시된 순간 ${s.flags}개` : `${s.flags} flagged moment${s.flags > 1 ? 's' : ''}`)
+        : Number(s.last?.score ?? 100) < 70 ? (ko ? `최근 점수 ${s.last?.score}` : `latest score ${s.last?.score}`) : ''
+      const rank = thisWeek === 0 ? 0 : s.flags > 0 ? 1 : 2
+      return { s, why, rank, score: Number(s.last?.score ?? 100) }
+    })
+    .filter((x) => x.why)
+    .sort((a, b) => a.rank - b.rank || a.score - b.score)
+    .slice(0, 4)
+  return (
+    <div data-testid="tr-overview" className="space-y-3">
+      <div className="rounded-xl bg-white p-4 shadow-sm">
+        <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">{ko ? `${className} · 이번 주` : `${className} · this week`}</div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            [roster.length, t('students')],
+            [week.length, ko ? `${teacherName} 수업` : `lessons with ${teacherName}`],
+            [minutes, ko ? '분 말하기' : 'minutes spoken'],
+            [week.length ? avg : '—', ko ? '평균 점수' : 'average score'],
+          ].map(([n, l]) => (
+            <div key={String(l)} className="rounded-lg bg-slate-50 p-3">
+              <div className="text-2xl font-extrabold text-slate-900">{n}</div>
+              <div className="text-xs text-slate-500">{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-xl bg-white p-4 shadow-sm">
+        <div className="text-sm font-bold">{ko ? '살펴볼 학생' : 'Who needs a look'}</div>
+        {needs.length === 0 && <div className="mt-2 text-sm text-emerald-700">{ko ? '모든 학생이 이번 주 수업을 잘 했어요.' : 'Everyone practised this week and is on track.'}</div>}
+        <ul className="mt-2 space-y-1.5">
+          {needs.map(({ s, why, rank }) => (
+            <li key={s.id}>
+              <button onClick={() => onPick(s.id)} className="flex w-full items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5 text-left text-sm hover:bg-emerald-50">
+                <span className="font-semibold text-slate-900">{s.name}</span>
+                <span className={`text-xs font-semibold ${rank === 0 ? 'text-rose-600' : rank === 1 ? 'text-amber-700' : 'text-slate-500'}`}>{why} →</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-slate-500">{t('pickStudent')}</p>
+      </div>
     </div>
   )
 }
