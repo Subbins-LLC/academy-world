@@ -11,6 +11,7 @@ import { logStaff } from './office.js'
 import { loadAcademy } from './teacher.js'
 import { teacherFor, teacherNameFor } from './teachers.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
+import { MIN_INSTANCES } from './warm.js'
 
 const CONCURRENCY = 20
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -29,7 +30,7 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
   return out
 }
 
-export const writeReports = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 120, minInstances: 0, memory: '512MiB' }, async (req) => {
+export const writeReports = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 120, minInstances: MIN_INSTANCES, memory: '512MiB' }, async (req) => {
   const t0 = Date.now()
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   const role = req.auth.token.role as string

@@ -9,6 +9,7 @@ import { chat, LLM_SECRETS } from './llm.js'
 import { loadAcademy } from './teacher.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { KST, kstAt, kstDateId, kstDayStart, kstDow, kstLabel, kstMonthId } from './kst.js'
+import { MIN_INSTANCES } from './warm.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
 export const BILLING = { name: 'Ben', label: 'AI billing clerk' }
@@ -58,7 +59,7 @@ type Action =
 
 interface DeskMessage { from: 'parent' | 'desk'; text: string }
 
-export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
+export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: MIN_INSTANCES }, async (req) => {
   const t0 = Date.now()
   const who = staffOrParent(req, ['parent'])
   // Warm-up when a parent signs in or walks toward the office: boots this instance (cold starts take ~25 s) so

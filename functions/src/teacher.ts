@@ -12,6 +12,7 @@ import { teacherFor, teacherNameFor, type TeacherPreset } from './teachers.js'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
+import { MIN_INSTANCES } from './warm.js'
 
 /** Academy settings that shape the lesson (Phase 9). Defaults are the demo academy's. */
 export interface AcademySettings {
@@ -303,7 +304,7 @@ interface TurnInput {
   perf?: { ok: number; fix: number; lastWords: number }
 }
 
-export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: 0, concurrency: 40 }, async (req, res) => {
+export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: MIN_INSTANCES, concurrency: 40 }, async (req, res) => {
   const t0 = Date.now()
   const data = (req.data ?? {}) as TurnInput
   const who = resolveStudent(req)
