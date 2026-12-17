@@ -34,7 +34,7 @@ function crownGeometry(seed: number): THREE.BufferGeometry {
     new THREE.IcosahedronGeometry(0.68, 1).translate(-0.5, 1.7 + rnd() * 0.2, -0.25),
     new THREE.IcosahedronGeometry(0.55, 1).translate(0.05, 2.55, 0.1),
   ]
-  const geo = BufferGeometryUtils.mergeGeometries(blobs.map((b) => b.toNonIndexed()), false)!
+  const geo = BufferGeometryUtils.mergeGeometries(blobs, false)!
   const pos = geo.getAttribute('position')
   const col = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {

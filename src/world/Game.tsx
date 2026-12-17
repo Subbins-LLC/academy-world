@@ -273,12 +273,12 @@ export function Game() {
       {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
       <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, quality === 'low' ? 1.25 : 1.5]}
         // Anti-aliasing comes from the SMAA pass in <Effects>; tone mapping happens there too (the composer turns it off here).
-        gl={{ antialias: false, toneMapping: 4, toneMappingExposure: 0.92, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
+        gl={{ antialias: quality === 'off', toneMapping: 4, toneMappingExposure: 0.92, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
         <SceneStats />
         <Sky />
         {/* Soft distance haze in the sky's horizon colour: the forest fades into the landscape instead of ending. */}
         <fog attach="fog" args={['#e4eef6', 42, 120]} />
-        <SceneEnvironment />
+        {quality !== 'off' && <SceneEnvironment />}
         <hemisphereLight args={['#fff8ec', '#9fb69a', 0.75]} />
         <ambientLight intensity={0.1} />
         {/* warm fill light on the AI teacher, so her face reads well in the close-up */}

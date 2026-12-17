@@ -9,11 +9,27 @@ import { ToneMappingMode } from 'postprocessing'
  * - low: phones (and ?gfx=low): no ambient occlusion, light bloom and grading only.
  * ?gfx=high|medium|low overrides it (handy for comparisons and checks).
  */
-export type Quality = 'high' | 'medium' | 'low'
+export type Quality = 'high' | 'medium' | 'low' | 'off'
+
+/** True when WebGL runs on the CPU (no usable GPU, or a blocklisted driver): full-screen effects would crawl there. */
+function softwareRenderer(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl')
+    if (!gl) return true
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return /swiftshader|llvmpipe|softpipe|software/i.test(name)
+  } catch {
+    return false
+  }
+}
 
 export function pickQuality(): Quality {
   const forced = new URLSearchParams(location.search).get('gfx')
-  if (forced === 'high' || forced === 'medium' || forced === 'low') return forced
+  if (forced === 'high' || forced === 'medium' || forced === 'low' || forced === 'off') return forced
+  // - off: software rendering: the plain lit scene, no effect passes, so it stays usable.
+  if (softwareRenderer()) return 'off'
   const touch = matchMedia('(pointer: coarse)').matches
   const short = Math.min(screen.width, screen.height)
   if (touch && short < 600) return 'low'
@@ -44,6 +60,7 @@ export function SceneEnvironment() {
  * (the renderer's own tone mapping is switched off while the composer runs).
  */
 export function Effects({ quality }: { quality: Quality }) {
+  if (quality === 'off') return null
   const finish = [
     <Bloom key="bloom" mipmapBlur luminanceThreshold={0.92} luminanceSmoothing={0.12} intensity={quality === 'low' ? 0.35 : 0.55} radius={0.7} />,
     // Grade after tone mapping, on display values: grading HDR values can push channels negative (black specks).

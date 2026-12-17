@@ -1,7 +1,7 @@
 // Phase 11 done check: a Pre-A1 and a B1 demo student get clearly different lessons on the same unit;
 // placement gives sensible levels to three scripted students. Needs emulators + seed + dev server.
 // Run: npm run check:levels [screenshot dir]   (the judge reads OPENSCALE_API_KEY from functions/.secret.local, never printed)
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { initializeApp as adminApp } from 'firebase-admin/app'
 import { getAuth as adminAuth } from 'firebase-admin/auth'
 import { getFirestore as adminDb } from 'firebase-admin/firestore'
@@ -34,7 +34,7 @@ const teacherLines = async (p: Page) =>
   (await p.locator('[data-testid=transcript] > div').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => /^Ms\. Kim:/.test(x)).map((x) => x.replace(/^Ms\. Kim:/, ''))
 const errors: string[] = []
 
-async function lesson(browser: Browser, as: string, type: string, lines: string[]) {
+async function lesson(browser: Browser, as: string, type: string, lines: string[], keepOpen = false) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
@@ -56,7 +56,12 @@ async function lesson(browser: Browser, as: string, type: string, lines: string[
     await page.waitForTimeout(1200)
   }
   await until(page, async () => (await phase(page)) === 'listening' || (await phase(page)) === 'done', 30000)
-  return { page, said: await teacherLines(page) }
+  // Read everything needed from this page, then close it: two software-rendered 3D pages at once starve the CPU.
+  const said = await teacherLines(page)
+  const meta = (await page.locator('[data-testid=lesson-meta]').textContent()) ?? ''
+  const shot = await page.screenshot()
+  if (!keepOpen) await ctx.close()
+  return { page, said, meta, shot }
 }
 
 const words = (t: string) => t.split(/\s+/).filter(Boolean).length
@@ -98,15 +103,13 @@ try {
   check(sameUnit, 'both practise the same unit ("Last weekend")')
   const [ra, ka] = [avgSentence(ruby.said), avgSentence(kevin.said)]
   check(ra < ka * 0.85, `Pre-A1 sentences are shorter (${ra.toFixed(1)} vs ${ka.toFixed(1)} words per sentence)`)
-  check(((await ruby.page.locator('[data-testid=lesson-meta]').textContent()) ?? '').includes('Pre-A1') && ((await kevin.page.locator('[data-testid=lesson-meta]').textContent()) ?? '').includes('B1'), 'the board shows each student\'s level')
+  check(ruby.meta.includes('Pre-A1') && kevin.meta.includes('B1'), 'the board shows each student\'s level')
   let j = await judge(ruby.said, kevin.said)
   if (!j.clearly_different) j = await judge(ruby.said, kevin.said)
   check(j.clearly_different, `a judge model rates them clearly different and level-appropriate: ${j.reason}`)
-  await ruby.page.screenshot({ path: `${OUT}/p11-pre-a1.png` })
-  await kevin.page.screenshot({ path: `${OUT}/p11-b1.png` })
+  writeFileSync(`${OUT}/p11-pre-a1.png`, ruby.shot)
+  writeFileSync(`${OUT}/p11-b1.png`, kevin.shot)
   // One 3D page at a time from here (headless software rendering), like one person per browser.
-  await ruby.page.context().close()
-  await kevin.page.context().close()
 
   // ---- Part B: placement for three scripted new students ----
   adminApp({ projectId: 'demo-academy-world' })
@@ -124,12 +127,13 @@ try {
   }
   const results: string[] = []
   // The first one in the browser (chooser offers placement; the scorecard shows the level)…
-  const first = await lesson(browser, `${scripted[0].id}@sunshine.demo`, 'placement', scripted[0].answers)
+  const first = await lesson(browser, `${scripted[0].id}@sunshine.demo`, 'placement', scripted[0].answers, true)
   await until(first.page, async () => (await phase(first.page)) === 'done' || (await first.page.locator('[data-testid=end-lesson]').count()) > 0, 30000)
   if ((await phase(first.page)) !== 'done') await first.page.locator('[data-testid=end-lesson]').click()
   await until(first.page, async () => (await first.page.locator('[data-testid=placement-result]').count()) > 0, 40000)
   results.push(((await first.page.locator('[data-testid=placement-result]').textContent()) ?? '').match(/Pre-A1|A1|A2|B1|B2/)?.[0] ?? '?')
   await first.page.screenshot({ path: `${OUT}/p11-placement.png` })
+  await first.page.context().close()
   // …the other two through the same functions directly.
   const app = initializeApp({ apiKey: 'demo-key', projectId: 'demo-academy-world', appId: 'demo-app' })
   const auth = getAuth(app)

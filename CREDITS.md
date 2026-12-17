@@ -61,3 +61,7 @@ The picture-talk lesson pictures (park, birthday party, rainy street) are SVG dr
 
 Open-source libraries are listed in `package.json` (all permissive licenses). Added this week for invite cards:
 `qrcode` (MIT, https://github.com/soldair/node-qrcode).
+
+## Graphics upgrade and landing media (Dec 16)
+
+No new downloaded assets. Floor planks, tiles, carpet, stone pavers, the lawn variation, the painted sky with clouds and the rounded tree crowns are all generated in code for this project (canvas textures and shaders in `src/world/surfaces.ts`, `src/world/Campus.tsx`, `src/world/Sky.tsx`). Post-processing uses `@react-three/postprocessing` and `postprocessing` (MIT). The landing-page videos and screenshots in `public/media/` were recorded from the app itself (`scripts/record-demo.ts`) with made-up demo data.
