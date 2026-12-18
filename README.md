@@ -176,7 +176,7 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
   10 min, 5 academy sign-ups / hour; a refused call gets a friendly English + Korean message. The shared demo
   academy's logins are public and used by every visitor, so it is limited per IP (the generous IP limit) rather
   than per user, which would otherwise be one budget shared by all judges. The shared demo academies have a daily AI
-  budget (`DEMO_DAILY_CAP_USD`, default $2, set to $3 for the judging window): past it lessons keep working in text,
+  budget (`DEMO_DAILY_CAP_USD`, default $2, set to $6 for the judging window): past it lessons keep working in text,
   the voice falls back to the browser's free voice and the lesson board shows a notice. App Check is enforced on every
   callable: the web app proves it is our own site with a reCAPTCHA Enterprise score key (free up to 10,000
   assessments a month; `VITE_RECAPTCHA_SITE_KEY`), and signed-in calls without a valid App Check token are refused.
