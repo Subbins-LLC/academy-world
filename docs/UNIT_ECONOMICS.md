@@ -40,7 +40,7 @@ per month, pooled per academy) until the next month or until the owner raises it
 student can't cost more than about $5.70: **72% margin (US), 67% (KR)**.
 
 **Pilot ceiling (added Dec 17):** while the pilot is free, no academy can spend more than **$150 of AI a month**,
-whatever the owner types or however many students they add (`PILOT_CEILING_USD` in `functions/src/capRule.ts`).
+whatever the owner types or however many students they add (`PILOT_CEILING_USD` in `functions/src/capRule.ts`). The monthly allowance is the smaller of the enrollment-based figure ($5 per student, $25 minimum) and this ceiling.
 That's about 70 typical students at $80/M. For a bigger pilot, Subbins sets `limits.maxMonthlyUsd` on the academy
 in the Firebase console; the security rules stop owners from changing it. So the most an abusive sign-up can cost is
 $150 a month, and sign-ups are limited to 5 per hour per IP address.
@@ -58,7 +58,7 @@ If the Korean price is quoted including 10% VAT, net revenue is ₩22,727 ($15.6
 
 At $15.57 contribution per student (the $165 voice case), **break-even is 3–24 paying students**.
 The free pilot costs about **$1.94 per student per month** (at $80/M), so a 40-student, one-month pilot costs ~$78.
-The public demo is capped at $0.10 of AI a day.
+The shared public demo has a daily AI/voice budget (`DEMO_DAILY_CAP_USD`): $2 a day by default, raised to $6 for the judging window; past it, lessons continue in text with the free device voice. The shared demo is rebuilt fresh every day at 4 a.m. Korea time.
 
 ## The one real risk: the voice price
 

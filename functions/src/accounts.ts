@@ -45,6 +45,31 @@ export const createAcademy = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds
 
 interface PersonIn { role?: string; name?: string; classId?: string; children?: string[] }
 
+/** Resolve a parent's child entry to one student id, or say why it can't be resolved (duplicate names). */
+export function resolveChild(entry: string, byId: { has(id: string): boolean }, byName: Map<string, string[]>): { id?: string; ambiguous?: string } {
+  const raw = clip(entry, 60)
+  if (!raw) return {}
+  if (byId.has(raw)) return { id: raw }
+  // "Name | id" or "Name (id)" lets an owner disambiguate two students with the same name.
+  const parts = raw.split(/\s*[|()]\s*/).map((x) => x.trim()).filter(Boolean)
+  for (const p of parts) if (byId.has(p)) return { id: p }
+  const hits = byName.get(parts[0].toLowerCase()) ?? []
+  if (hits.length === 1) return { id: hits[0] }
+  if (hits.length > 1) return { ambiguous: parts[0] }
+  return {}
+}
+
+/** Resolve a class by id or by name; duplicate class names are reported, not guessed. */
+export function resolveClass(entry: string, byId: Map<string, unknown>, byName: Map<string, string[]>): { id?: string; ambiguous?: string } {
+  const raw = clip(entry, 80)
+  if (!raw) return {}
+  if (byId.has(raw)) return { id: raw }
+  const hits = byName.get(raw.toLowerCase()) ?? []
+  if (hits.length === 1) return { id: hits[0] }
+  if (hits.length > 1) return { ambiguous: raw }
+  return {}
+}
+
 /** Owner adds people. Students get their records now; everyone gets an invite code to copy. */
 export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   const who = requireOwner(req)
@@ -57,8 +82,17 @@ export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60
     db.collection('students').where('academyId', '==', who.academyId).get(),
   ])
   const classBy = new Map(classes.docs.map((c) => [c.id, c.data()]))
-  const classByName = new Map(classes.docs.map((c) => [String(c.get('name')).toLowerCase(), c.id]))
-  const studentByName = new Map(students.docs.map((s) => [String(s.get('name')).toLowerCase(), s.id]))
+  const classByName = new Map<string, string[]>()
+  for (const c of classes.docs) {
+    const k = String(c.get('name') ?? '').toLowerCase()
+    classByName.set(k, [...(classByName.get(k) ?? []), c.id])
+  }
+  const studentIds = new Set(students.docs.map((s) => s.id))
+  const studentByName = new Map<string, string[]>()
+  for (const s of students.docs) {
+    const k = String(s.get('name') ?? '').toLowerCase()
+    studentByName.set(k, [...(studentByName.get(k) ?? []), s.id])
+  }
   const now = Timestamp.now()
   const batch = db.batch()
   const out: { role: string; name: string; code: string; studentId?: string; error?: string }[] = []
@@ -72,19 +106,30 @@ export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60
     const inv = code()
     const invite: Record<string, unknown> = { academyId: who.academyId, role, name, createdAt: now, createdBy: who.uid, acceptedUids: [] }
     if (role === 'student') {
-      const classId = classBy.has(String(p.classId)) ? String(p.classId) : classByName.get(String(p.classId ?? '').toLowerCase())
-      const cls = classId ? classBy.get(classId) : undefined
+      const cls = resolveClass(String(p.classId ?? ''), classBy, classByName)
+      if (cls.ambiguous) { out.push({ role, name, code: '', error: `Two classes are named "${cls.ambiguous}". Use the class ID instead.` }); continue }
+      const classId = cls.id
+      const c = classId ? classBy.get(classId) : undefined
       const ref = db.collection('students').doc()
-      const level = LEVELS.includes(String(cls?.level)) ? String(cls?.level) : String(cls?.level ?? 'A1')
+      const level = LEVELS.includes(String(c?.level)) ? String(c?.level) : String(c?.level ?? 'A1')
       batch.set(ref, { academyId: who.academyId, studentId: ref.id, name, firstName: name.split(' ')[0], level, classId: classId ?? null, parentIds: [], joinedAt: now })
-      studentByName.set(name.toLowerCase(), ref.id)
+      studentIds.add(ref.id)
+      const key = name.toLowerCase()
+      studentByName.set(key, [...(studentByName.get(key) ?? []), ref.id])
       invite.studentId = ref.id
-      batch.set(db.doc(`streaks/${ref.id}`), { academyId: who.academyId, studentId: ref.id, parentIds: [], current: 0, longest: 0, lastDay: '', days: [], missions: 0, badges: [], cosmetic: 'none' })
+      batch.set(db.doc(`streaks/${ref.id}`), { academyId: who.academyId, studentId: ref.id, parentIds: [], current: 0, longest: 0, lastDay: '', days: [], missionLog: [], missionIds: [], missions: 0, badges: [], cosmetic: 'none' })
       out.push({ role, name, code: inv, studentId: ref.id })
     } else if (role === 'parent') {
-      const kids = (p.children ?? []).map((c) => studentByName.get(clip(c, 60).toLowerCase())).filter(Boolean) as string[]
+      const kids: string[] = []
+      const errors: string[] = []
+      for (const c of p.children ?? []) {
+        const r = resolveChild(c, studentIds, studentByName)
+        if (r.ambiguous) errors.push(`Two students are named "${r.ambiguous}". Add the student ID (for example "${r.ambiguous} (${(studentByName.get(r.ambiguous.toLowerCase()) ?? ['id'])[0]})") instead.`)
+        else if (r.id && !kids.includes(r.id)) kids.push(r.id)
+      }
+      if (errors.length) { out.push({ role, name, code: '', error: errors[0] }); continue }
       invite.parentOf = kids
-      out.push({ role, name, code: inv, ...(kids.length ? {} : { error: 'No matching child found yet; you can still invite them.' }) })
+      out.push({ role, name, code: inv, ...(kids.length || !(p.children ?? []).length ? {} : { error: 'No matching child found yet; you can still invite them.' }) })
     } else out.push({ role, name, code: inv })
     batch.set(db.doc(`invites/${inv}`), invite)
   }
@@ -103,38 +148,103 @@ export const inviteInfo = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 1
   return { academyName: academy.get('name'), name: inv.get('name'), role: inv.get('role') }
 })
 
-/** The signed-in person (any sign-in, e.g. anonymous) joins with the invite's role. */
-export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
+export interface ExistingMember { role?: string; academyId?: string; displayName?: string; studentId?: string }
+export interface InviteDoc { academyId: string; role: string; name?: string; studentId?: string; parentOf?: string[]; acceptedUids?: string[] }
+export type InviteDecision =
+  | { kind: 'join' }
+  | { kind: 'already-member'; role: string; academyId: string }
+  | { kind: 'other-academy' }
+  | { kind: 'used' }
+
+/**
+ * What should happen when `uid` opens an invite. An existing member is never changed or overwritten (an owner
+ * opening their own academy's link stays the owner, and no profile field or role claim changes). A link that
+ * someone else already accepted is spent. Pure, so every role combination can be unit-tested.
+ */
+export function inviteDecision(existing: ExistingMember | null, invite: InviteDoc, uid: string, claim?: { role?: string; academyId?: string }): InviteDecision {
+  const mine = existing?.academyId ? existing : claim?.academyId ? { academyId: claim.academyId, role: claim.role } : null
+  if (mine?.academyId) {
+    if (mine.academyId !== invite.academyId) return { kind: 'other-academy' }
+    // Already in this academy (any role: owner, teacher, student, parent): keep the existing membership exactly.
+    return { kind: 'already-member', role: String(mine.role ?? invite.role), academyId: mine.academyId }
+  }
+  const accepted = invite.acceptedUids ?? []
+  if (accepted.length > 0 && !accepted.includes(uid)) return { kind: 'used' }
+  return { kind: 'join' }
+}
+
+/** Collections whose parentIds lets a parent read their child's records (rules: parentIds array-contains uid). */
+export const PARENT_LINK_COLLECTIONS = ['lessons', 'reports', 'invoices', 'schedule'] as const
+/** Per-student documents (doc id = studentId) that carry parentIds. */
+export const PARENT_LINK_DOCS = ['students', 'memory', 'skills', 'streaks'] as const
+
+/** The signed-in person (any sign-in, e.g. anonymous) joins with the invite's role. Never changes an existing member. */
+export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   await rateLimit(req, RATE_LIMITS.invite)
   const c = clip(req.data?.code, 20).toUpperCase()
   const db = getFirestore()
-  const ref = db.doc(`invites/${c}`)
-  const inv = await ref.get()
+  const invRef = db.doc(`invites/${c}`)
+  const inv = await invRef.get()
   if (!inv.exists) throw new HttpsError('not-found', 'This invite link is not valid.')
-  const d = inv.data()!
+  const d = inv.data() as InviteDoc
   const uid = req.auth.uid
-  if (req.auth.token.academyId && req.auth.token.academyId !== d.academyId) throw new HttpsError('failed-precondition', 'This account already belongs to another academy.')
+  const claim = { role: req.auth.token.role as string | undefined, academyId: req.auth.token.academyId as string | undefined }
 
-  const claims: Record<string, string> = { role: d.role, academyId: d.academyId, ...(d.studentId ? { studentId: d.studentId } : {}) }
-  const batch = db.batch()
-  batch.set(db.doc(`users/${uid}`), { displayName: d.name, role: d.role, academyId: d.academyId, ...(d.studentId ? { studentId: d.studentId } : {}), joinedWith: c })
-  batch.update(ref, { acceptedUids: FieldValue.arrayUnion(uid), acceptedAt: Timestamp.now() })
-  if (d.role === 'parent') {
-    // The parent can now see their children's records (rules check parentIds on each record).
-    for (const sid of (d.parentOf ?? []) as string[]) {
-      batch.update(db.doc(`students/${sid}`), { parentIds: FieldValue.arrayUnion(uid) })
-      for (const col of ['memory', 'lessons', 'reports', 'invoices']) {
-        const snap = col === 'memory' ? null : await db.collection(col).where('academyId', '==', d.academyId).where('studentId', '==', sid).get()
-        if (col === 'memory') {
-          const m = await db.doc(`memory/${sid}`).get()
-          if (m.exists) batch.update(m.ref, { parentIds: FieldValue.arrayUnion(uid) })
-        } else snap!.docs.forEach((x) => batch.update(x.ref, { parentIds: FieldValue.arrayUnion(uid) }))
+  // Collect every child record that needs the parent's uid (reads first: Firestore transactions read before writing).
+  const parentRefs = async (tx: FirebaseFirestore.Transaction, sids: string[]): Promise<FirebaseFirestore.DocumentReference[]> => {
+    const refs: FirebaseFirestore.DocumentReference[] = []
+    for (const sid of sids) {
+      for (const docName of PARENT_LINK_DOCS) {
+        const ref = db.doc(`${docName}/${sid}`)
+        const snap = await tx.get(ref)
+        if (snap.exists && (!snap.get('academyId') || snap.get('academyId') === d.academyId)) refs.push(ref)
+      }
+      for (const col of PARENT_LINK_COLLECTIONS) {
+        const snap = await tx.get(db.collection(col).where('academyId', '==', d.academyId).where('studentId', '==', sid))
+        for (const x of snap.docs) refs.push(x.ref)
       }
     }
+    return refs
   }
-  batch.set(db.collection('staffLog').doc(), { academyId: d.academyId, at: Timestamp.now(), who: 'owner', what: `${d.name} joined as ${d.role === 'teacher-admin' ? 'a teacher' : d.role}` })
-  await batch.commit()
-  await getAuth().setCustomUserClaims(uid, claims)
-  return { academyId: d.academyId, role: d.role, name: d.name }
+
+  const result = await db.runTransaction(async (tx) => {
+    const invSnap = await tx.get(invRef)
+    if (!invSnap.exists) throw new HttpsError('not-found', 'This invite link is not valid.')
+    const invDoc = invSnap.data() as InviteDoc
+    const userRef = db.doc(`users/${uid}`)
+    const userSnap = await tx.get(userRef)
+    const existing: ExistingMember | null = userSnap.exists
+      ? { role: userSnap.get('role'), academyId: userSnap.get('academyId'), displayName: userSnap.get('displayName'), studentId: userSnap.get('studentId') }
+      : null
+    const decision = inviteDecision(existing, invDoc, uid, claim)
+    if (decision.kind === 'other-academy') throw new HttpsError('failed-precondition', 'This account already belongs to another academy. · 이 계정은 이미 다른 학원에 속해 있어요.')
+    if (decision.kind === 'used') throw new HttpsError('already-exists', 'This invite link was already used. Ask your academy for a new one. · 이미 사용된 초대 링크예요. 학원에 새 링크를 요청해 주세요.')
+    const sids = invDoc.role === 'parent' ? (invDoc.parentOf ?? []) : []
+    const links = sids.length ? await parentRefs(tx, sids) : []
+    if (decision.kind === 'already-member') {
+      // Repeat acceptance by the same parent: make sure every child record is linked (older links lacked skills/streaks).
+      // The profile and role are never rewritten.
+      if (decision.role === 'parent' && invDoc.role === 'parent') for (const ref of links) tx.update(ref, { parentIds: FieldValue.arrayUnion(uid) })
+      return { academyId: decision.academyId, role: decision.role, name: existing?.displayName ?? invDoc.name ?? '', alreadyMember: true as const, studentId: existing?.studentId }
+    }
+    // New member: create the profile and the role claims from the invite.
+    tx.set(userRef, { displayName: invDoc.name, role: invDoc.role, academyId: invDoc.academyId, ...(invDoc.studentId ? { studentId: invDoc.studentId } : {}), joinedWith: c })
+    tx.update(invRef, { acceptedUids: FieldValue.arrayUnion(uid), acceptedAt: Timestamp.now() })
+    for (const ref of links) tx.update(ref, { parentIds: FieldValue.arrayUnion(uid) })
+    tx.set(db.collection('staffLog').doc(), { academyId: invDoc.academyId, at: Timestamp.now(), who: 'owner', what: `${invDoc.name} joined as ${invDoc.role === 'teacher-admin' ? 'a teacher' : invDoc.role}` })
+    return { academyId: invDoc.academyId, role: invDoc.role, name: invDoc.name ?? '', alreadyMember: false as const, studentId: invDoc.studentId }
+  })
+
+  // Claims always match the stored profile (for an existing member this only repairs missing claims, never changes a role).
+  if (!result.alreadyMember) {
+    await getAuth().setCustomUserClaims(uid, {
+      role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
+    })
+  } else if (claim.academyId !== result.academyId || claim.role !== result.role) {
+    await getAuth().setCustomUserClaims(uid, {
+      role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
+    })
+  }
+  return result
 })

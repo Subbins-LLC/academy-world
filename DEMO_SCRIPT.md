@@ -1,6 +1,8 @@
 # Demo video: shot list and narration (about 2 minutes)
 
 Live site: https://academy-world-subbins.web.app · Record at 1440×900 (or 1280×720) with sound on, in Chrome.
+Requirements (official, checked Dec 18, 2026): a real human speaker narrating (no AI voiceover), real input in the
+demo, the four parts below, and the exact phrase "My favorite feature about Fireworks Nexus is…".
 Before recording: open the site once (so the demo academy is warm), mute notifications, and use a real microphone
 for the live input in beat 3. If Fireworks is having a slow day the lesson still works (automatic fallback), just
 allow a second more on the first reply. If ElevenLabs is slow on one sentence, that sentence plays in the backup
@@ -87,6 +89,22 @@ academy-world-subbins.web.app."
 
 ---
 
+## One connected story (student → parent → owner)
+
+The three demo beats are one family and one academy, so the video reads as a single story:
+1. **Mina (student)** walks in, Ms. Kim recalls her last lesson and corrects "Last weekend I go to the park with my
+   brother." → the fixed sentence lands in Mina's lesson and memory.
+2. **Mina's parent** opens the same academy, sees that corrected sentence in the parent view, and asks Sunny at the
+   front desk for a trial class for her brother → Sunny books it and hands billing a job.
+3. **The owner** opens the board: the lesson, the trial and the hand-off are already there; one click writes this
+   week's reports for every family in English and Korean, including the sentence Mina fixed.
+
+## Project description (180 characters or fewer)
+
+"AI speaking teachers who remember every student, an AI front desk and weekly parent reports for English academies, in a 3D campus you can walk through."
+
+(Count: 151 characters.)
+
 ## Backup clips to record once (so editing never blocks)
 
 - A full lesson with a real microphone (beat 3a), 60 s.
@@ -100,4 +118,4 @@ academy-world-subbins.web.app."
 - [ ] Video has all four parts, in order, with the exact phrase "My favorite feature about Fireworks Nexus is…".
 - [ ] Demo shows a real input (your voice or typed sentence), not a scripted animation.
 - [ ] No real student, parent or teacher data anywhere on screen (the demo academy is made up).
-- [ ] Submit before 12:59 AM Monday Nampa time (11:59 PM Pacific Sunday).
+- [ ] Submit before 8:59 PM Pacific on Sunday, December 20 (9:59 PM in Nampa, Mountain time; 04:59 UTC Monday).

@@ -158,6 +158,20 @@ export function Game() {
     setGoal(id)
     setTarget([...places[id].walkTo])
   }
+  // "Try a lesson now" on the landing page: once the fly-over ends, the demo student is walked to their teacher
+  // (the beacon and "Where to go" card stay, and walking anywhere else still works).
+  useEffect(() => {
+    if (!sceneReady || role !== 'student') return
+    if (sessionStorage.getItem('aw:autoGuide') !== '1') return
+    const id = setInterval(() => {
+      if (intro.on) return
+      clearInterval(id)
+      sessionStorage.removeItem('aw:autoGuide')
+      goTo('teacher')
+    }, 250)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneReady, role, places])
   const begin = (type: string, pictureId: string | null) => {
     setChooser(false)
     void startLesson(type, pictureId, type === 'mission' ? focus || null : null)

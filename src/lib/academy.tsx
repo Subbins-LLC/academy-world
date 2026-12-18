@@ -23,6 +23,12 @@ export interface AcademyInfo {
   /** Phase 13: 0 or missing = no daily limit; whether the class practice board is shown */
   dailyPracticeLimit?: number
   showPracticeBoard?: boolean
+  /** Facts the front desk and billing use for this academy. Missing = the AI staff say they don't have that information. */
+  tuitionMonthly?: number
+  currency?: string
+  lessonMinutes?: number
+  ageRange?: string
+  trialPolicy?: string
   /** The signed-in student's own AI teacher ('ms-kim' for everyone else); each teaches in their own classroom. */
   myTeacherId?: 'ms-kim' | 'luna' | 'max'
   /** The academy's default AI teacher (the 'ms-kim' slot), as the owner set it up: shown in that classroom. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEMO_ACCOUNTS, type DemoRole } from '../lib/demoAccounts'
 import { useT } from '../lib/i18n'
 import { GUIDE_INTRO, ROLE_GUIDE } from '../lib/roleGuide'
@@ -25,11 +25,14 @@ const COPY = {
     orAs: 'Or walk in as a',
     heroNote: 'Real app, real AI replies. Every AI character is labelled as AI.',
     proof: [
-      ['< 2 s', 'for Ms. Kim to answer by voice'],
-      ['15 s', 'to write 20 parent reports, English + 한국어'],
+      ['about 1–2 s', 'for Ms. Kim to answer by voice (measured 0.9–2.0 s; varies with the network)'],
+      ['~15 s', 'to write 20 parent reports, English + 한국어'],
       ['Starter → Advanced', 'levels, set by a short placement chat'],
-      ['31 / 31', 'safety tests passed: on-topic, no personal data'],
+      ['31 / 31', 'scripted safety tests passed: on-topic, no personal data'],
     ],
+    tryExample: 'Try saying: “Last weekend I go to the park with my brother.”',
+    sharedDemo: 'Shared demo: every visitor uses the same made-up academy. Please enter only fictional information.',
+    demoReset: 'The demo is rebuilt fresh every day at 4 a.m. Korea time.',
     demoKicker: 'Live demo',
     demoTitle: 'Walk in as anyone. One click.',
     demoSub: 'A real academy with 20 made-up students and two weeks of history. Nothing to install, works on your phone.',
@@ -46,7 +49,7 @@ const COPY = {
         tag: 'For students',
         title: 'A one-on-one speaking lesson, every day',
         body: 'In a class of ten, each child gets a few minutes to speak. With Ms. Kim every turn is theirs. She greets them by name, remembers last week’s mistake, corrects it gently on the board and moves at their level.',
-        points: ['Answers by voice in under 2 seconds', 'Remembers each student’s mistakes, goals and interests', 'Role-plays, picture talk, story retell and a daily 5-minute mission', 'Laptop, iPad or phone. Nothing to install'],
+        points: ['Usually answers by voice in about 1–2 seconds', 'Remembers each student’s mistakes, goals and interests', 'Role-plays, picture talk, story retell and a daily 5-minute mission', 'Laptop, iPad or phone. Nothing to install'],
         img: '/media/phone/lesson.jpg',
         alt: 'A lesson on a phone: Ms. Kim corrects “goed” to “went” on the board',
       },
@@ -115,11 +118,14 @@ const COPY = {
     orAs: '다른 역할로 둘러보기:',
     heroNote: '실제 앱, 실제 AI 응답이에요. 모든 AI 캐릭터는 AI로 표시돼요.',
     proof: [
-      ['2초 이내', '김 선생님이 목소리로 대답하기까지'],
-      ['15초', '학부모 리포트 20개, 영어 + 한국어'],
+      ['약 1~2초', '김 선생님이 목소리로 대답하기까지 (측정 0.9~2.0초, 네트워크에 따라 달라요)'],
+      ['약 15초', '학부모 리포트 20개, 영어 + 한국어'],
       ['입문 → 고급', '짧은 레벨 테스트로 레벨 설정'],
-      ['31 / 31', '안전 테스트 통과: 주제 유지, 개인정보 묻지 않음'],
+      ['31 / 31', '대본 안전 테스트 통과: 주제 유지, 개인정보 묻지 않음'],
     ],
+    tryExample: '이렇게 말해 보세요: “Last weekend I go to the park with my brother.”',
+    sharedDemo: '공유 데모예요: 모든 방문자가 같은 가상 학원을 함께 써요. 가상의 정보만 입력해 주세요.',
+    demoReset: '데모는 매일 한국 시간 오전 4시에 새로 초기화돼요.',
     demoKicker: '라이브 데모',
     demoTitle: '누구로든 들어가 보세요. 클릭 한 번.',
     demoSub: '가상의 학생 20명과 2주간의 기록이 있는 실제 학원이에요. 설치 없이 휴대폰에서도 돼요.',
@@ -136,7 +142,7 @@ const COPY = {
         tag: '학생',
         title: '매일 1:1 말하기 수업',
         body: '열 명이 있는 반에서 한 아이가 말할 수 있는 시간은 몇 분뿐이에요. 김 선생님과는 모든 차례가 그 아이의 것이에요. 이름을 부르며 인사하고, 지난주 실수를 기억해 칠판에서 부드럽게 고쳐 주고, 레벨에 맞춰 진행해요.',
-        points: ['2초 안에 목소리로 대답', '학생마다 실수, 목표, 관심사를 기억', '역할극, 그림 설명, 이야기 다시 말하기, 매일 5분 미션', '노트북, 아이패드, 휴대폰. 설치 필요 없음'],
+        points: ['보통 1~2초 안에 목소리로 대답', '학생마다 실수, 목표, 관심사를 기억', '역할극, 그림 설명, 이야기 다시 말하기, 매일 5분 미션', '노트북, 아이패드, 휴대폰. 설치 필요 없음'],
         img: '/media/phone/lesson.jpg',
         alt: '휴대폰 수업 화면: 김 선생님이 칠판에서 “goed”를 “went”로 고쳐 줘요',
       },
@@ -216,22 +222,45 @@ export function Landing() {
   const [busy, setBusy] = useState<DemoRole | null>(null)
   const [error, setError] = useState(false)
   const [tab, setTab] = useState(0)
+  const [reduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const [saveData] = useState(() => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData))
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
   // /?start=1 (from the pricing page) opens the free-pilot sign-up straight away.
   const [form, setForm] = useState<'signup' | 'signin' | null>(() => (new URLSearchParams(location.search).has('start') ? 'signup' : null))
 
+  // Accessible dialog: Escape closes, focus moves into the sheet and returns to the button that opened it, and Tab
+  // stays inside the dialog while it is open.
   useEffect(() => {
     if (!form) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setForm(null)
+    openerRef.current = document.activeElement as HTMLElement | null
+    const first = dialogRef.current?.querySelector<HTMLElement>('input, button, a')
+    first?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return setForm(null)
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      const items = [...dialogRef.current.querySelectorAll<HTMLElement>('input, button, a, select, textarea')].filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null)
+      if (!items.length) return
+      const firstEl = items[0]
+      const lastEl = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus() }
+      else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus() }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      openerRef.current?.focus?.()
+    }
   }, [form])
 
-  const enter = async (r: DemoRole) => {
+  const enter = async (r: DemoRole, autoLesson = false) => {
     setBusy(r)
     setError(false)
+    if (autoLesson) sessionStorage.setItem('aw:autoGuide', '1')
     try {
       await enterAsDemo(r)
     } catch {
+      if (autoLesson) sessionStorage.removeItem('aw:autoGuide')
       setError(true)
       setBusy(null)
     }
@@ -239,6 +268,12 @@ export function Landing() {
 
   const v = c.tabs[tab]
   const [closed, setClosed] = useState(() => new URLSearchParams(location.search).has('closed'))
+  const [closedPartial, setClosedPartial] = useState(() => {
+    if (!new URLSearchParams(location.search).has('closed')) return false
+    const v = sessionStorage.getItem('aw:closedPartial') === '1'
+    sessionStorage.removeItem('aw:closedPartial')
+    return v
+  })
   const guide = GUIDE_INTRO[lang === 'ko' ? 'ko' : 'en']
   const roleGuide = ROLE_GUIDE[lang === 'ko' ? 'ko' : 'en']
 
@@ -256,8 +291,10 @@ export function Landing() {
           cta={<button onClick={() => setForm('signup')} className="ml-1 hidden rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-slate-900 shadow hover:bg-orange-50 sm:inline-block">{c.pilot}</button>} />
 
         {closed && (
-          <div data-testid="closed-banner" role="status" className="relative mx-auto mt-2 flex max-w-6xl items-center justify-between gap-3 rounded-xl bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30 max-sm:mx-4">
-            <span>{lang === 'ko' ? '학원 계정과 모든 데이터가 삭제되었어요. 함께해 주셔서 감사합니다.' : 'Your academy and all of its data have been deleted. Thank you for trying Academy World.'}</span>
+          <div data-testid="closed-banner" role="status" className={`relative mx-auto mt-2 flex max-w-6xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm ring-1 max-sm:mx-4 ${closedPartial ? 'bg-amber-500/15 text-amber-100 ring-amber-400/30' : 'bg-emerald-500/15 text-emerald-100 ring-emerald-400/30'}`}>
+            <span>{closedPartial
+              ? (lang === 'ko' ? '학원 데이터는 삭제되었지만 일부 로그인을 지우지 못했어요. support@subbins.com으로 문의해 주세요.' : 'Your academy data was deleted, but some logins could not be removed. Please contact support@subbins.com.')
+              : (lang === 'ko' ? '학원 계정과 모든 데이터가 삭제되었어요. 함께해 주셔서 감사합니다.' : 'Your academy and all of its data have been deleted. Thank you for trying Academy World.')}</span>
             <button onClick={() => (setClosed(false), history.replaceState(null, '', '/'))} aria-label="Close" className="text-emerald-200 hover:text-white">✕</button>
           </div>
         )}
@@ -273,7 +310,7 @@ export function Landing() {
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-slate-300 [text-wrap:pretty] max-[380px]:mt-3 max-[380px]:text-[15px] max-[380px]:leading-snug sm:text-lg">{c.sub}</p>
 
             <div className="mt-8 flex flex-col gap-3 max-[380px]:mt-5 sm:flex-row sm:items-center [&>button]:whitespace-nowrap">
-              <button onClick={() => enter('student')} disabled={busy !== null}
+              <button onClick={() => enter('student', true)} disabled={busy !== null}
                 className="group flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-b from-orange-400 to-orange-600 px-6 py-4 text-left shadow-xl shadow-orange-600/30 ring-1 ring-inset ring-white/20 transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:opacity-70">
                 <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-lg">▶</span>
                 <span>
@@ -295,6 +332,7 @@ export function Landing() {
                 </button>
               ))}
             </div>
+            <p data-testid="hero-example" className="mt-4 max-w-md rounded-xl bg-white/[0.06] px-3 py-2 text-sm text-slate-200 ring-1 ring-white/10">💬 {c.tryExample}</p>
             {error && <p role="alert" className="mt-3 text-sm text-rose-300">{t('signInFailed')}</p>}
           </div>
 
@@ -307,7 +345,9 @@ export function Landing() {
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
                 <span className="ml-auto truncate rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">academy-world-subbins.web.app</span>
               </div>
-              <video src="/media/hero.mp4" poster="/media/hero.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={c.heroNote} className="aspect-[16/10] w-full object-cover" />
+              {reduced || saveData
+                ? <img src="/media/hero.jpg" alt={c.heroNote} width={1280} height={800} className="aspect-[16/10] w-full object-cover" />
+                : <video src="/media/hero.mp4" poster="/media/hero.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={c.heroNote} className="aspect-[16/10] w-full object-cover" />}
             </div>
             <PhoneFrame src="/media/phone/lesson.jpg" alt={c.blocks[0].alt}
               className="mx-auto w-[min(72vw,270px)] md:hidden" />
@@ -335,6 +375,7 @@ export function Landing() {
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl">{c.demoTitle}</h2>
           <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{c.demoSub}</p>
         </div>
+        <div data-testid="landing-shared-demo" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">{c.sharedDemo} <span className="text-amber-700/80">{c.demoReset}</span></div>
         <div className="mt-3 text-sm font-semibold text-slate-500">{t('demoEnterAs')}</div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ROLE_ORDER.map((r) => (
@@ -479,7 +520,7 @@ export function Landing() {
             ))}
           </div>
           <div className="mt-6 overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/10">
-            <video key={v.id} src={v.video} poster={v.poster} controls muted playsInline preload="none" autoPlay={tab !== 0} className="aspect-[16/10] w-full bg-black object-contain" />
+            <video key={v.id} src={v.video} poster={v.poster} controls muted playsInline preload="none" autoPlay={tab !== 0 && !reduced && !saveData} className="aspect-[16/10] w-full bg-black object-contain" />
           </div>
           <p className="mx-auto mt-4 max-w-2xl text-center text-sm leading-relaxed text-slate-400">{v.caption}</p>
         </div>
@@ -522,7 +563,7 @@ export function Landing() {
               <div className="text-2xl font-extrabold tracking-tight sm:text-3xl">{c.finalTitle}</div>
               <p className="mt-2 leading-relaxed text-slate-300">{c.finalSub}</p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <button onClick={() => enter('student')} disabled={busy !== null}
+                <button onClick={() => enter('student', true)} disabled={busy !== null}
                   className="rounded-2xl bg-gradient-to-b from-orange-400 to-orange-600 px-6 py-4 text-lg font-extrabold shadow-xl shadow-orange-600/30 transition hover:-translate-y-0.5 disabled:opacity-70">
                   ▶ {busy === 'student' ? t('signingIn') : c.tryLesson}
                 </button>
@@ -538,7 +579,7 @@ export function Landing() {
       {/* Sign-up / sign-in sheet: slides up from the bottom on phones, centred on larger screens. */}
       {form && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center" onClick={(e) => e.target === e.currentTarget && setForm(null)}>
-          <div role="dialog" aria-modal="true" className="max-h-[92dvh] w-full overflow-y-auto overscroll-contain px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:w-auto sm:p-0 [&>form]:mx-auto [&>form]:w-full [&>form]:sm:w-[420px]">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={form === 'signup' ? c.pilot : t('signInTitle')} className="max-h-[92dvh] w-full overflow-y-auto overscroll-contain px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:w-auto sm:p-0 [&>form]:mx-auto [&>form]:w-full [&>form]:sm:w-[420px]">
             {form === 'signup' ? <Signup onCancel={() => setForm(null)} /> : <SignIn onCancel={() => setForm(null)} />}
           </div>
         </div>

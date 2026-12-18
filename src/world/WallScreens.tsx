@@ -4,7 +4,7 @@
 import { collection, doc, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { DAY, dayStart, weekStart } from '../../functions/src/kst'
+import { DAY, addLocalDays, dayStart, weekStart } from '../../functions/src/kst'
 import { useAcademy } from '../lib/academy'
 import { db } from '../lib/firebase'
 import { WALL_TEXT, type WallLang } from './wallText'
@@ -171,7 +171,7 @@ export function TeacherWall({ lang, academyId, teacherName, isStaff, position, r
   const H = 760
   const now = Date.now()
   const on = isStaff && academyId
-  const since = weekStart(now, tz) - 7 * DAY
+  const since = addLocalDays(weekStart(now, tz), -7, tz)
   const lessons = useDocs(on ? query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', Timestamp.fromMillis(since))) : null, `tl-${academyId}-${on}`)
   const notes = useDocs(on ? query(collection(db, 'teacherNotes'), where('academyId', '==', academyId), where('active', '==', true)) : null, `tn-${academyId}-${on}`)
   const students = useDocs(on ? query(collection(db, 'students'), where('academyId', '==', academyId)) : null, `ts-${academyId}-${on}`)
@@ -224,7 +224,7 @@ export function TeacherWall({ lang, academyId, teacherName, isStaff, position, r
       g.font = `500 34px ${FONT}`
       latest.forEach((l, i) => {
         const who = names.get(String(l.studentId)) ?? L.student
-        const line = `${l.flagged ? '⚑ ' : ''}${who} · ${L.score} ${l.score ?? '–'} · ${String(l.summary ?? '').replace(/\s+/g, ' ')}`
+        const line = `${l.flagged ? '⚑ ' : ''}${who} · ${l.source === 'group' ? (lang === 'ko' ? '그룹 참여' : 'group') : `${L.score} ${l.score ?? '–'}`} · ${String(l.summary ?? '').replace(/\s+/g, ' ')}`
         g.fillStyle = l.flagged ? '#b91c1c' : '#334155'
         g.fillText(fit(g, line, 1400), 34, 138 + i * 50)
       })
@@ -354,7 +354,7 @@ export function ChildWall({ lang, academyId, parentUid, position, rotY, width }:
   const memory = useDoc(on && kid ? `memory/${kid.id}` : null)
   const mine = lessons.filter((l) => (!kid || l.studentId === kid.id) && ms(l.date) >= week)
   const minutes = mine.reduce((s, l) => s + (Number(l.minutes) || 0), 0)
-  const scores = mine.map((l) => Number(l.score)).filter((n) => !Number.isNaN(n))
+  const scores = mine.filter((l) => l.source !== 'group' && (Number(l.minutes) || 0) >= 2 && typeof l.score === 'number').map((l) => Number(l.score)).filter((n) => !Number.isNaN(n))
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
   const last = ((memory?.lastLessons ?? []) as { summary?: string }[]).slice(-1)[0]?.summary ?? ''
   const name = String(kid?.name ?? '').split(' ')[0]

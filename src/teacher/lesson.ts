@@ -119,6 +119,10 @@ let teacher: Teacher | null = null
 // The reply being streamed: a newer turn (the student interrupted) supersedes it, and "your turn" waits until it's in.
 let turnSeq = 0
 let streaming = false
+// One generation per lesson: a delayed stream, voice response or save from an earlier lesson (or a signed-out
+// user) checks this and is dropped instead of touching the next lesson's state.
+let lessonGen = 0
+let lessonKey = ''
 export function getTeacher(): Teacher {
   if (!teacher) {
     teacher = createBrowserTeacher()
@@ -143,14 +147,18 @@ export function warmTeacher() {
   teacherTurn({ warm: true }).catch(() => (warmedAt = 0))
 }
 
+// Blocked (flagged) turns never go back to the model in the history.
 const history = () =>
-  state.turns.map((t) => ({ role: t.who, text: t.text }))
+  state.turns.filter((t) => t.text && !t.flagged).map((t) => ({ role: t.who, text: t.text }))
 
 async function runTurn(payload: object, isStudentTurn: boolean) {
   const t = getTeacher()
   const sentAt = performance.now()
+  const gen = lessonGen
+  const mine = () => gen === lessonGen && state.active
   let firstVoice = 0
   t.onSpeechStart = () => {
+    if (!mine()) return
     if (!firstVoice) {
       firstVoice = performance.now() - sentAt
       set((s) => ({ lastLatency: Math.round(firstVoice), latencies: [...s.latencies, Math.round(firstVoice)], phase: 'speaking' }))
@@ -161,27 +169,31 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
   // This reply's own bubble (and the student line before it), so a late sentence never lands in a newer bubble.
   const idx = state.turns.length
   set((s) => ({ turns: [...s.turns, { who: 'teacher', text: '' }], hints: [] }))
-  const appendTeacher = (text: string) =>
+  const appendTeacher = (text: string) => {
+    if (!mine()) return
     set((s) => {
       const turns = s.turns.slice()
-      const mine = turns[idx]
-      if (!mine || mine.who !== 'teacher') return {} // the lesson was left while a reply was still arriving
-      turns[idx] = { ...mine, text: mine.text ? `${mine.text} ${text}` : text }
+      const cur = turns[idx]
+      if (!cur || cur.who !== 'teacher') return {} // the lesson was left while a reply was still arriving
+      turns[idx] = { ...cur, text: cur.text ? `${cur.text} ${text}` : text }
       return { turns }
     })
-  const markStudent = (patch: Partial<Turn>) =>
+  }
+  const markStudent = (patch: Partial<Turn>) => {
+    if (!mine()) return
     set((s) => {
       const turns = s.turns.slice()
       const i = idx - 1
       if (i >= 0 && turns[i]?.who === 'student') turns[i] = { ...turns[i], ...patch }
       return { turns }
     })
+  }
 
   try {
     const { stream, data } = await teacherTurn.stream({ ...payload, voice: true, lessonType: state.lessonType, pictureId: state.pictureId, missionFocus: state.missionFocus, perf: perf() })
     data.catch(() => undefined) // errors surface through the stream below; don't leave this promise unhandled
     for await (const ev of stream) {
-      if (seq !== turnSeq) break // the student moved on: drop the rest of this reply
+      if (seq !== turnSeq || !mine()) break // the student moved on or left the lesson: drop the rest of this reply
       if (ev.type === 'say') {
         if (!state.lastServerMs || state.phase === 'thinking' || state.phase === 'starting') set({ lastServerMs: Math.round(performance.now() - sentAt) })
         appendTeacher(ev.text)
@@ -213,8 +225,9 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
         set({ notice: ev.code })
       }
     }
-    if (seq !== turnSeq) return
+    if (seq !== turnSeq || !mine()) return
     const result = await data
+    if (seq !== turnSeq || !mine()) return
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
     set({ end: result.end, level: result.level ?? state.level, turnNo: result.turn, turnTotal: result.total ?? state.turnTotal, notice: result.notice ?? state.notice })
     streaming = false
@@ -227,7 +240,7 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
       }
     }
   } catch (e) {
-    if (seq !== turnSeq) return
+    if (seq !== turnSeq || !mine()) return
     streaming = false
     console.error(e)
     const err = e as { code?: string; message?: string }
@@ -242,6 +255,8 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
 
 export async function startLesson(lessonType = 'unit', pictureId: string | null = null, missionFocus: string | null = null) {
   if (state.active) return
+  lessonGen++
+  lessonKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
   unlockAudio() // called from the click / key press that starts the lesson
   unlockSound()
   void play('bell', 0.4)
@@ -286,21 +301,27 @@ function finish() {
   void saveLesson()
 }
 
-/** The teacher writes back to memory what improved, what still needs work and the next goal (SPEC section 7). */
+/** The teacher writes back to memory what improved, what still needs work and the next goal (SPEC section 7).
+ *  One lesson key per lesson makes retries idempotent; a late answer never lands in a newer lesson or after sign-out. */
 async function saveLesson() {
+  const gen = lessonGen
+  const key = lessonKey
   const turns = state.turns.filter((t) => t.text)
   if (!turns.some((t) => t.who === 'student') || state.saving || state.notes) return
   set({ saving: true, saveError: false })
   try {
     const r = await finishLessonFn({
-      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.flagged ? { flagged: true } : {}) })),
+      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.ok ? { ok: true } : {}), ...(t.flagged ? { flagged: true } : {}) })),
       score: state.score,
       startedAt: state.startedAt,
       lessonType: state.lessonType,
       latencies: state.latencies,
+      lessonKey: key,
     })
+    if (gen !== lessonGen || !state.active) return // the lesson was left or a new one started while saving
     set({ notes: r.data.notes, placement: r.data.placement ?? null, level: r.data.placement?.level ?? state.level, habit: r.data.habit ?? null, saving: false })
   } catch (e) {
+    if (gen !== lessonGen || !state.active) return
     console.error(e)
     set({ saving: false, saveError: true })
   }
@@ -332,11 +353,14 @@ export function lastTeacherText(): string {
 export async function saySlower() {
   const text = lastTeacherText()
   if (!text || state.phase !== 'listening' || state.end) return
+  const gen = lessonGen
   unlockAudio()
   const t = getTeacher()
   t.stop()
   try {
     const r = await saySlowerFn({ text: text.slice(-400) })
+    // A slow "Say it slower" answer must never speak into a lesson that has ended or a new lesson.
+    if (gen !== lessonGen || !state.active) return
     if (r.data.notice) set({ notice: r.data.notice })
     if (r.data.audio) t.speak({ text, audio: r.data.audio })
   } catch (e) {
@@ -345,6 +369,9 @@ export async function saySlower() {
 }
 
 export function leaveLesson() {
+  lessonGen++ // invalidate every in-flight stream, voice response and save from this lesson
+  turnSeq++
+  streaming = false
   stopRoomTone()
   duckMusic(false)
   getTeacher().stop()

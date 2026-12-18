@@ -13,8 +13,11 @@ export function SkillMap({ studentId }: { studentId: string }) {
   const { t } = useT()
   const [items, setItems] = useState<Item[]>([])
   useEffect(() => {
+    setItems([]) // never show the previous student's skills while the new map loads
     if (!studentId) return
-    return onSnapshot(doc(db, 'skills', studentId), (d) => setItems(((d.get('items') ?? []) as Item[]).filter((i) => i.attempts > 0)))
+    let cancelled = false
+    const off = onSnapshot(doc(db, 'skills', studentId), (d) => { if (!cancelled) setItems(((d.get('items') ?? []) as Item[]).filter((i) => i.attempts > 0)) }, () => undefined)
+    return () => { cancelled = true; off() }
   }, [studentId])
   const style = {
     mastered: { dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-900 ring-emerald-200', mark: '✓' },
@@ -56,22 +59,24 @@ export function SkillMap({ studentId }: { studentId: string }) {
   )
 }
 
-/** Lesson scores as bars, oldest left, each labelled with its score (green 70+, amber 40+, red below). */
+/** Earned lesson points as bars, oldest left, each labelled with its points. Points are not percentages: the scale
+ *  is the best lesson shown (at least 60 points, about one full lesson of sentences right first time). */
 export function ScoreChart({ lessons }: { lessons: object[] }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const pts = lessons.map((l) => Number((l as { score?: unknown }).score) || 0).slice(-12)
   if (!pts.length) return null
   const w = 240
   const h = 60
-  const top = 12 // room for the score above each bar
+  const top = 12 // room for the points above each bar
   const bw = w / pts.length
-  const color = (v: number) => (v >= 70 ? '#10b981' : v >= 40 ? '#f59e0b' : '#ef4444')
+  const maxPts = Math.max(60, ...pts)
+  const color = (v: number) => (v >= maxPts * 0.7 ? '#10b981' : v >= maxPts * 0.4 ? '#f59e0b' : '#ef4444')
   return (
     <div>
-      <svg data-testid="score-chart" viewBox={`0 0 ${w} ${h + top + 2}`} className="h-24 w-full" role="img" aria-label={`Scores: ${pts.join(', ')}`}>
+      <svg data-testid="score-chart" viewBox={`0 0 ${w} ${h + top + 2}`} className="h-24 w-full" role="img" aria-label={`${lang === 'ko' ? '수업 포인트' : 'Lesson points'}: ${pts.join(', ')}`}>
         <line x1="0" x2={w} y1={top + h + 0.5} y2={top + h + 0.5} stroke="#e2e8f0" />
         {pts.map((v, i) => {
-          const bh = Math.max(2, (Math.min(100, v) / 100) * h)
+          const bh = Math.max(2, (Math.min(maxPts, v) / maxPts) * h)
           return (
             <g key={i}>
               <rect x={i * bw + 2} y={top + h - bh} width={Math.max(2, bw - 4)} height={bh} rx="2" fill={color(v)} />
@@ -80,14 +85,14 @@ export function ScoreChart({ lessons }: { lessons: object[] }) {
           )
         })}
       </svg>
-      <div className="flex justify-between text-[10px] text-slate-400"><span>{t('chartEarlier')}</span><span>{t('chartLatest')}</span></div>
+      <div className="flex justify-between text-[10px] text-slate-400"><span>{t('chartEarlier')}</span><span>{lang === 'ko' ? '수업 포인트' : 'Lesson points'} · {t('chartLatest')}</span></div>
     </div>
   )
 }
 
 /** Printable monthly certificate (SPEC Phase 12), English or Korean. */
-export function Certificate({ name, level, skills, minutes, lang, academy, teacher }: { name: string; level: string; skills: string[]; minutes: number; lang: 'en' | 'ko'; academy: string; teacher: { en: string; ko: string } }) {
-  const month = new Date().toLocaleDateString(lang === 'ko' ? 'ko-KR' : 'en-US', { month: 'long', year: 'numeric' })
+export function Certificate({ name, level, skills, minutes, lang, academy, teacher, timeZone }: { name: string; level: string; skills: string[]; minutes: number; lang: 'en' | 'ko'; academy: string; teacher: { en: string; ko: string }; timeZone?: string }) {
+  const month = new Date().toLocaleDateString(lang === 'ko' ? 'ko-KR' : 'en-US', { month: 'long', year: 'numeric', ...(timeZone ? { timeZone } : {}) })
   return (
     <div data-testid="certificate" className="print-cert mx-auto w-full max-w-[720px] rounded-xl border-8 border-double border-amber-600 bg-[#fffdf5] p-6 text-center sm:p-10 text-slate-900">
       <div className="text-xs uppercase tracking-[0.3em] text-amber-700">{academy}</div>

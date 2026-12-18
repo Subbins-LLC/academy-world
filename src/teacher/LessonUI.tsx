@@ -136,8 +136,8 @@ export function LessonUI() {
           </div>
         </div>
         {(memory?.nextGoal || memory?.goals?.length || memory?.mistakes?.length || memory?.interests?.length) ? (
-          <details data-testid="remembers" className="mb-2 shrink-0 rounded-lg bg-white/10 px-2 py-1 text-xs text-emerald-50 open:bg-white/15">
-            <summary className="cursor-pointer select-none font-semibold text-amber-200">🧠 {t('remembers')}</summary>
+          <div data-testid="remembers" className="mb-2 shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-emerald-50">
+            <div className="font-semibold text-amber-200">🧠 {t('remembers')}</div>
             <div className="mt-1 space-y-0.5">
               {(memory.nextGoal || memory.goals?.[0]) && (
                 <div><span className="font-semibold text-emerald-200">{t('remembersGoal')}:</span> {memory.nextGoal || memory.goals?.[0]}</div>
@@ -149,23 +149,28 @@ export function LessonUI() {
                 <div><span className="font-semibold text-sky-200">{t('remembersLikes')}:</span> {memory.interests.slice(0, 4).join(', ')}</div>
               )}
             </div>
-          </details>
+          </div>
         ) : null}
         {s.lessonType === 'picture' && s.pictureId && (
           <div data-testid="board-picture" className="mb-2 h-36 shrink-0 overflow-hidden rounded-lg border-4 border-amber-100 bg-white">
             <Picture id={s.pictureId} />
           </div>
         )}
-        <div data-testid="transcript" role="log" aria-live="polite" aria-label={t('board')} className="flex-1 space-y-2 overflow-y-auto pr-1 font-[cursive,system-ui] text-[15px]">
+        <div data-testid="transcript" role="log" aria-live="polite" aria-label={t('board')} className="flex-1 space-y-2 overflow-y-auto pr-1 font-sans text-[15px] leading-snug">
           {s.turns.map((turn, i) => (
             <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
               <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? `${teacherName}:` : `${t('you')}:`}</span>
               {turn.text || <span className="animate-pulse opacity-60">…</span>}
               {turn.ok && <span className="ml-1">✅</span>}
               {turn.fix && (
-                <div data-testid="correction" className="mt-1 rounded-lg bg-amber-200/15 px-2 py-1 text-amber-100">
-                  ✏️ <span className="font-semibold">{turn.fix.better}</span>
-                  {turn.fix.why && <span className="ml-1 text-xs opacity-80">({turn.fix.why})</span>}
+                <div data-testid="correction" className="mt-1.5 rounded-lg bg-amber-300/20 px-2.5 py-2 text-amber-50 ring-1 ring-amber-300/40">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-rose-200">{t('correctionOriginal')}</div>
+                  <div className="text-rose-200 line-through decoration-rose-300/80">{turn.text}</div>
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-wide text-emerald-200">{t('correctionBetter')}</div>
+                  <div className="font-bold text-emerald-100">✏️ {turn.fix.better}</div>
+                  {turn.fix.why && (
+                    <div className="mt-1 text-xs text-amber-100"><span className="font-semibold">{t('correctionWhy')}:</span> {turn.fix.why}</div>
+                  )}
                 </div>
               )}
             </div>
@@ -182,7 +187,8 @@ export function LessonUI() {
             {s.corrections.slice(-3).map((c, i, all) => (
               <div key={i} className={`mb-1 leading-snug last:mb-0 ${i < all.length - 1 ? 'max-sm:hidden short:hidden' : ''}`}>
                 <span className="text-red-300/90 line-through decoration-red-300/60">{c.said}</span>
-                <span className="block text-emerald-200"><span aria-hidden="true">→ </span>{c.better}</span>
+                <span className="block font-semibold text-emerald-200"><span aria-hidden="true">→ </span>{c.better}</span>
+                {c.why && <span className="block text-xs text-amber-100/90">{c.why}</span>}
               </div>
             ))}
           </div>
@@ -278,6 +284,7 @@ export function LessonUI() {
             <Stat label={t('goodSentences')} value={s.turns.filter((x) => x.ok).length} />
             <Stat label={t('corrections')} value={s.corrections.length} />
           </div>
+          <div className="mt-1 text-center text-[11px] text-slate-500">{t('pointsNote')}</div>
           {s.latencies.length > 0 && (
             <div className="mt-2 text-center text-xs text-slate-500">
               ⚡ {t('avgReply')} {(s.latencies.reduce((a, b) => a + b, 0) / s.latencies.length / 1000).toFixed(1)}s

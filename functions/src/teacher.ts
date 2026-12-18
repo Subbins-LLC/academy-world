@@ -314,10 +314,11 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   const who = resolveStudent(req)
 
   // Warm-up ping when the student walks into the classroom: wakes this instance and preloads the student.
+  // No speech is synthesized here: a warm-up must never spend voice credits, bypass the demo voice budget or the
+  // monthly allowance, or go unmetered.
   if (data.warm) {
     await rateLimit(req, RATE_LIMITS.warm)
-    // Also open the voice connection now, so the first greeting isn't slowed by connection setup.
-    await Promise.all([loadStudent(who.studentId, true), synthesize('Hi.', null, undefined, undefined, { elevenModel: 'eleven_flash_v2_5' })])
+    await loadStudent(who.studentId, true)
     return { warm: true, ms: Date.now() - t0 }
   }
 
@@ -325,8 +326,15 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   await checkCap(who.academyId)
   const ctx = await loadStudent(who.studentId, Boolean(data.start))
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
-  // History comes from the browser: remove personal details from every earlier turn too, not just the newest one.
-  const history = (Array.isArray(data.history) ? data.history : []).slice(-12).map((h) => ({ ...h, text: redactPII(String(h.text ?? '')).clean }))
+  // History comes from the browser: remove personal details from every earlier turn, and never send an earlier
+  // message that the safety filter blocked (the browser marks it flagged; the server re-checks every student turn
+  // too, so a crafted request cannot slip blocked content back into the model).
+  const history = (Array.isArray(data.history) ? data.history : [])
+    .slice(-12)
+    .filter((h) => !(h as { flagged?: boolean }).flagged)
+    .map((h) => ({ role: h.role, text: String(h.text ?? '') }))
+    .filter((h) => h.role !== 'student' || checkInput(h.text).verdict === 'ok')
+    .map((h) => ({ role: h.role, text: redactPII(h.text).clean }))
   const rawText = String(data.text ?? '').slice(0, 400).trim()
   const turn = data.start ? 0 : history.filter((h) => h.role === 'student').length + 1
   const lessonType: LessonType = (['unit', 'free', 'roleplay-cafe', 'roleplay-doctor', 'roleplay-club', 'picture', 'story', 'placement', 'mission'] as const).includes(data.lessonType as LessonType) ? (data.lessonType as LessonType) : 'unit'
@@ -434,7 +442,7 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   }
 
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt(ctx) }]
-  for (const h of history) messages.push({ role: h.role === 'teacher' ? 'assistant' : 'user', content: h.role === 'teacher' ? `SAY: ${h.text}` : h.text })
+  for (const h of history) messages.push({ role: h.role === 'teacher' ? 'assistant' : 'user', content: h.role === 'teacher' ? `SAY: ${h.text}` : redactPII(h.text).clean })
   messages.push({
     role: 'user',
     content: data.start

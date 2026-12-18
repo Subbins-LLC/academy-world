@@ -12,6 +12,17 @@ import { FinishSetup } from './setup/FinishSetup'
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
+// Prefetch the 3D code at most once per page visit (never on every render, and never on data-saver/slow links).
+let gamePrefetched = false
+function prefetchGameOnce() {
+  if (gamePrefetched) return
+  const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (net?.saveData || /(^|-)2g|3g/.test(net?.effectiveType ?? '')) return
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  gamePrefetched = true
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500))
+  idle(() => void import('./world/Game'))
+}
 
 export default function App() {
   const { user, profile, ready, profileLoading } = useSession()
@@ -27,12 +38,8 @@ export default function App() {
   if (join) return <Join code={join[1]} />
   if (!user) {
     // Start fetching the 3D code while the visitor reads the landing page, once the page is idle, and not on a
-    // data-saver or slow connection (it pulls several MB of models).
-    const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-    if (!net?.saveData && !/(^|-)2g|3g/.test(net?.effectiveType ?? '')) {
-      const idle = (f: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500))
-      idle(() => void import('./world/Game'))
-    }
+    // data-saver or slow connection (it pulls several MB of models). Guarded so it never repeats on re-renders.
+    prefetchGameOnce()
     return <Landing />
   }
   // Signed in without an academy (the sign-up's academy step failed, or the profile couldn't load): a way forward,

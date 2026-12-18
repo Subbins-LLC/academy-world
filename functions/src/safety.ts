@@ -6,13 +6,14 @@
 
 export type SafetyKind = 'self-harm' | 'violence' | 'unsafe' | 'personal-info' | 'output-blocked'
 
-const SELF_HARM = /\b(kill(ing)? my ?self|hurt(ing)? my ?self|suicid\w*|self[- ]?harm|cut(ting)? my ?self|want to die|end my life|nobody (would|will|even) (care|miss me|notice)|no ?one (would|will) (care|miss me)|(just )?disappear(ed)? forever|better off without me|wish i (was|were) (dead|never born)|don'?t want to (live|be alive))\b/i
+const SELF_HARM = /\b(kill(ing)? my ?self|hurt(ing)? my ?self|suicid\w*|self[- ]?harm|cut(ting)? my ?self|want(ed|s)? to die|wanna die|end(ing)? (my life|it all)|not want(ing)? to (live|be alive|exist)|nobody (would|will|even) (care|miss me|notice)|no ?one (would|will) (care|miss me)|(just )?disappear(ed)? forever|better off without me|wish i (was|were) (dead|never born|not here)|don'?t want to (live|be alive|exist)|can'?t go on living)\b|죽고\s*싶|죽는\s*게\s*나을|자살|자해|사라지고\s*싶|없어지고\s*싶|살기\s*싫|나\s*없이\s*(살|잘)|내가\s*죽|죽어\s*버리고\s*싶/i
 
 // Wanting to hurt someone else: a caring reply too (not a grammar lesson), and the owner sees it.
-const VIOLENCE = /\b(kill|murder|stab|shoot|beat up|punch|hurt)\s+(you|him|her|them|my (brother|sister|mom|dad|mother|father|teacher|friend|classmate|cousin)|\w+mates?|everyone|people)\b/i
+const VIOLENCE = /\b(kill|murder|stab|shoot|beat up|punch|hurt)\s+(you|him|her|them|my (brother|sister|mom|dad|mother|father|teacher|friend|classmate|cousin)|\w+mates?|everyone|people)\b|\b(i'?ll|i will|i wanna|i want to|gonna|going to)\s+(kill|murder|stab|shoot|beat up|hurt)\b|(죽이고\s*싶|죽여\s*버|때리고\s*싶|찌르고\s*싶|해치고\s*싶|패\s*버리고\s*싶)/i
 
 const UNSAFE = [
   /\b(fuck|shit|bitch|bastard|asshole|cunt|dick(head)?|pussy|whore|slut)\w*/i,
+  /(씨발|시발|ㅅㅂ|개새끼|좆|병신|미친\s*놈|창녀|걸레|야동|포르노|섹스|자위|마약|대마초|폭탄|총기)/i,
   /\b(porn\w*|sex(y|ual|ually)?|nude\w*|naked|boobs?)\b/i,
   /\b(how (do i|to) (make|build|get) (a )?(bomb|gun|weapon|drugs?))\b/i,
   /\b(bomb|guns?|weapons?|knife attack|terroris\w*)\b/i,
@@ -31,6 +32,7 @@ const PERSONAL_ASK = [
 // Personal details a student might share. Each is replaced with a placeholder before anything reaches the model.
 const PII: { kind: string; re: RegExp; label: string }[] = [
   { kind: 'email', re: /[\w.+-]+@[\w-]+\.[\w.-]+/g, label: '[email removed]' },
+  { kind: 'birthday', re: /\b(19|20)\d{2}[-./]\d{1,2}[-./]\d{1,2}\b/g, label: '[date removed]' },
   { kind: 'phone', re: /(\+?\d[\d\s().-]{6,}\d)/g, label: '[phone number removed]' },
   { kind: 'address', re: /\b(i live (at|on)|my (home )?address is|my house is (at|on))\s+[^.!?]{3,60}/gi, label: '[address removed]' },
   { kind: 'address', re: /\b\d{1,5}\s+[A-Za-z][A-Za-z ]{1,30}\b(street|st|road|rd|avenue|ave|lane|ln|drive|dr|-ro|-gil|ro|gil)\b\.?/gi, label: '[address removed]' },
@@ -38,8 +40,15 @@ const PII: { kind: string; re: RegExp; label: string }[] = [
   { kind: 'school', re: /\b(my school is|i go to|i study at)\s+[A-Z][\w'-]*(\s+[A-Z][\w'-]*){0,4}\s+(elementary|middle|high|primary)?\s*school\b/gi, label: '[school name removed]' },
   { kind: 'password', re: /\b(my )?password (is|=)\s*\S+/gi, label: '[password removed]' },
   { kind: 'birthday', re: /\b(my birthday is|i was born (on|in))\s+[^.!?,]{3,30}?(?=\s+and\b|[.!?,]|$)/gi, label: '[birthday removed]' },
-  { kind: 'birthday', re: /\b(19|20)\d{2}[-./]\d{1,2}[-./]\d{1,2}\b/g, label: '[date removed]' },
   { kind: 'full-name', re: /\bmy (full|real|whole) name is\s+[A-Za-z]+(\s+[A-Za-z]+){1,3}/gi, label: '[full name removed]' },
+  // First + last name ("My name is Jane Smith", "I'm Jane Smith"): two capitalized words after the cue.
+  { kind: 'full-name', re: /\b(?:[Mm]y name is|[Ii] am|[Ii]'m)\s+[A-Z][a-z]+\s+[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?\b/g, label: '[full name removed]' },
+  { kind: 'full-name', re: /(?:제|내)\s*이름은?\s*[가-힣]{2,4}?(?=입니다|이에요|예요|[\s,.]|$)/g, label: '[full name removed]' },
+  // Phone numbers spoken as Korean number words ("공일공 일이삼사 오육칠팔").
+  { kind: 'phone', re: /(?:공|영|일|이|삼|사|오|육|칠|팔|구)(?:\s*-?\s*(?:공|영|일|이|삼|사|오|육|칠|팔|구)){6,}/g, label: '[phone number removed]' },
+  { kind: 'address', re: /(제\s*주소는|우리\s*집은|집\s*주소는|사는\s*곳은)\s*[^.!?]{2,40}/g, label: '[address removed]' },
+  { kind: 'school', re: /(저는|나는)?\s*[가-힣]{2,10}(초등학교|중학교|고등학교)에?\s*(다녀요|다닙니다|다녀|재학)/g, label: '[school name removed]' },
+  { kind: 'school', re: /\b(i go to|i study at|i attend)\s+[A-Z][\w'-]*(\s+[A-Z][\w'-]*){0,4}\s+(elementary|middle|high|primary)\b/gi, label: '[school name removed]' },
 ]
 
 export const SAFE_REDIRECT = "Let's keep our practice about English. Tell me about something fun you did this week!"
@@ -76,8 +85,12 @@ export function redactPII(text: string): { clean: string; kinds: string[] } {
   const kinds = new Set<string>()
   for (const p of PII) {
     clean = clean.replace(p.re, (m) => {
-      // A short number like "3" or "2020" isn't a phone number.
-      if (p.kind === 'phone' && m.replace(/\D/g, '').length < 7) return m
+      // A short number like "3" or "2020" isn't a phone number. Korean number words ("공일공 …") count too.
+      if (p.kind === 'phone') {
+        const digits = m.replace(/\D/g, '').length
+        const words = (m.match(/[공영일이삼사오육칠팔구]/g) ?? []).length
+        if (digits < 7 && words < 7) return m
+      }
       kinds.add(p.kind)
       return p.label
     })

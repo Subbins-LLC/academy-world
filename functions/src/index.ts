@@ -60,3 +60,4 @@ export { acceptInvite, addPeople, createAcademy, inviteInfo } from './accounts.j
 export { deleteAcademy, deleteStudent, exportStudent } from './privacy.js'
 export { contactUs } from './contact.js'
 export { groupEnd, groupJoin, groupLeave, groupTurn } from './group.js'
+export { demoDailyReset } from './demoReset.js'

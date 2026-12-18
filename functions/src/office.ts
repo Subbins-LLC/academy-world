@@ -3,17 +3,18 @@
 
 import { APP_CHECK } from './guard.js'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
-import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
 import { loadAcademy } from './teacher.js'
 import { academyTz, checkCap, estimateTokens, meter } from './usage.js'
-import { DAY, DEFAULT_TZ, H, at, dateId, dayStart, dow, label, monthId, nextMonthId, tzOf } from './kst.js'
+import { DEFAULT_TZ, H, addLocalDays, at, dateId, dow, label, monthId, nextMonthId, tzOf } from './kst.js'
 import { MIN_INSTANCES } from './warm.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
 export const BILLING = { name: 'Ben', label: 'AI billing clerk' }
-const MONTHLY_FEE = 280000
+// Sunshine English Academy (the shared demo) keeps its made-up tuition when the settings doc has none.
+const DEMO_MONTHLY_FEE = 280000
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
@@ -28,7 +29,7 @@ function staffOrParent(req: CallableRequest, roles: string[]) {
   return { uid: req.auth.uid, role, academyId: req.auth.token.academyId as string }
 }
 
-interface ClassDef { classId: string; className: string; day: number; time: string }
+interface ClassDef { classId: string; className: string; day: number; time: string; minutes?: number }
 interface Slot { id: string; at: number; label: string; classId: string; className: string }
 
 async function loadClasses(academyId: string): Promise<ClassDef[]> {
@@ -39,10 +40,9 @@ async function loadClasses(academyId: string): Promise<ClassDef[]> {
 /** Class sessions in the next `days` days, in the academy's own time zone, soonest first. */
 export function upcomingSlots(classes: ClassDef[], now: number, days = 7, tz = DEFAULT_TZ): Slot[] {
   const out: Slot[] = []
-  const today = dayStart(now, tz)
   for (let i = 0; i <= days; i++) {
-    // Midday of the i-th local day, then back to its midnight (stays right across daylight saving changes).
-    const day = i === 0 ? today : dayStart(today + i * DAY + 12 * H, tz)
+    // Calendar arithmetic in the academy's zone: stays right across daylight-saving changes.
+    const day = addLocalDays(now, i, tz)
     for (const c of classes) {
       if (c.day !== dow(day, tz)) continue
       const slotAt = at(day, c.time, tz)
@@ -51,6 +51,56 @@ export function upcomingSlots(classes: ClassDef[], now: number, days = 7, tz = D
     }
   }
   return out.sort((a, b) => a.at - b.at)
+}
+
+/** Money in the academy's currency. */
+export function formatMoney(amount: number, currency: string): string {
+  if (currency === 'KRW') return `${Math.round(amount).toLocaleString('en-US')} KRW`
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
+  } catch {
+    return `${amount.toLocaleString('en-US')} ${currency}`
+  }
+}
+
+export interface AcademyBilling { tuitionMonthly: number | null; currency: string; lessonMinutes: number | null; ageRange: string | null; trialPolicy: string | null }
+
+/** The academy's own tuition and class facts, read from its settings. Never borrows Sunshine's numbers. */
+export function billingFromAcademy(a: DocumentData | undefined): AcademyBilling {
+  const st = ((a?.settings ?? {}) as Record<string, unknown>)
+  const isDemo = a?.demo === true
+  const tuition = Number(st.tuitionMonthly)
+  const minutes = Number(st.lessonMinutes)
+  const cur = typeof st.currency === 'string' && /^[A-Z]{3}$/.test(st.currency) ? st.currency : isDemo ? 'KRW' : 'USD'
+  return {
+    tuitionMonthly: tuition > 0 ? tuition : isDemo ? DEMO_MONTHLY_FEE : null,
+    currency: cur,
+    lessonMinutes: minutes > 0 ? minutes : isDemo ? 50 : null,
+    ageRange: typeof st.ageRange === 'string' && st.ageRange.trim() ? st.ageRange.trim().slice(0, 40) : isDemo ? '7 to 14' : null,
+    trialPolicy: typeof st.trialPolicy === 'string' && st.trialPolicy.trim() ? st.trialPolicy.trim().slice(0, 80) : isDemo ? 'free 50-minute trial class' : null,
+  }
+}
+
+/** The facts block for the front desk's prompt, built only from this academy's own settings and real schedule. */
+export function buildFacts(academyName: string, b: AcademyBilling, classes: ClassDef[], kids: { firstName: string; studentId: string; level: string; sessions: Slot[] }[], trials: { childName: string; slotLabel: string }[], slots: Slot[]): string {
+  const classLines = [...new Set(classes.map((c) => c.classId))].map((id) => {
+    const cs = classes.filter((c) => c.classId === id)
+    return `${cs[0].className} (${cs.map((c) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][c.day]).join(' and ')} at ${cs[0].time})`
+  })
+  const lines = [
+    `Academy: ${academyName}.`,
+    b.ageRange ? `Ages: ${b.ageRange}.` : 'Ages: not set in the system.',
+    b.lessonMinutes ? `Class length: ${b.lessonMinutes} minutes.` : 'Class length: not set in the system.',
+    b.tuitionMonthly ? `Monthly fee: ${formatMoney(b.tuitionMonthly, b.currency)}.` : 'Monthly fee: not set in the system. Do NOT quote a price; say the academy will confirm it.',
+    b.trialPolicy ? `Trial: ${b.trialPolicy}.` : 'Trial policy: not set in the system. Do NOT promise a free trial; say the academy will confirm it.',
+    `Classes: ${classLines.join('; ') || 'none set up yet'}.`,
+    'Only use the facts above and the ids listed below. If something is not listed or says "not set", say you do not have that information and that the academy will confirm it. Never invent tuition, availability, class times or a trial policy.',
+  ]
+  return lines.join('\n') + `
+
+Parent's children: ${kids.length ? kids.map((k) => `${k.firstName} (studentId ${k.studentId}, ${k.level}, upcoming classes: ${k.sessions.map((s) => `${s.label} [sessionId ${s.id}]`).join('; ') || 'none this week'})`).join(' | ') : 'none yet'}
+Existing trial bookings for this family: ${trials.length ? trials.map((t) => `${t.childName} — ${t.slotLabel}`).join('; ') : 'none'}
+Open times this week (for trials and moved classes): ${slots.map((s) => `${s.label} [slotId ${s.id}]`).join('; ') || 'none'}`
 }
 
 type Action =
@@ -77,29 +127,118 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
   const history = (Array.isArray(req.data?.history) ? (req.data.history as DeskMessage[]) : []).slice(-10)
 
   const now = Date.now()
-  const [userSnap, kidsSnap, classes, academySnap] = await Promise.all([
+  const [userSnap, kidsSnap, classes, academySnap, oneOffsSnap, trialsSnap] = await Promise.all([
     db.doc(`users/${who.uid}`).get(),
     db.collection('students').where('academyId', '==', who.academyId).where('parentIds', 'array-contains', who.uid).get(),
     loadClasses(who.academyId),
     db.doc(`academies/${who.academyId}`).get(),
+    db.collection('schedule').where('academyId', '==', who.academyId).get(),
+    db.collection('trialBookings').where('academyId', '==', who.academyId).get(),
   ])
   const parentName = (userSnap.get('displayName') as string) ?? 'Parent'
   const tz = tzOf(academySnap.get('settings.timezone') ?? academySnap.get('timezone'))
-  const slots = upcomingSlots(classes, now, 7, tz)
+  const allSlots = upcomingSlots(classes, now, 7, tz)
+  // Confirmed schedule changes are respected: a class session a child has cancelled or moved is gone for good,
+  // and a slot with a booked trial is not offered again.
+  const oneOffs = oneOffsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as Record<string, unknown> & { id: string; type?: string; studentId?: string; at?: Timestamp; classId?: string })
+  const absenceIds = new Set(oneOffs.filter((s) => s.type === 'cancelled' || s.type === 'moved').map((s) => String(s.id)))
+  const trials = trialsSnap.docs.map((d) => d.data()).filter((tr) => tr.status !== 'cancelled')
+  const takenByTrial = new Set(trials.filter((tr) => tr.status === 'booked' && tr.slotAt?.toMillis?.() >= now - 2 * H).map((tr) => `${tr.classId}@${dateId(tr.slotAt.toMillis(), tz)}`))
+  const slots = allSlots.filter((s) => !takenByTrial.has(s.id))
   const kids = kidsSnap.docs.map((d) => {
     const s = d.data()
-    const sessions = slots.filter((x) => x.classId === s.classId)
-    return { studentId: d.id, name: s.name as string, firstName: (s.firstName as string) ?? s.name, level: s.level as string, classId: s.classId as string, sessions }
+    const mine = allSlots.filter((x) => x.classId === s.classId && !absenceIds.has(`absence-${d.id}-${x.id}`))
+    // Make-up classes the front desk already booked for this child are real upcoming classes too.
+    const makeups: Slot[] = oneOffs
+      .map((x) => ({ ...x, atMs: x.at?.toMillis?.() ?? 0 }))
+      .filter((x) => x.type === 'makeup' && x.studentId === d.id && x.atMs >= now - 2 * H)
+      .map((x) => ({ id: `makeup:${x.id}`, at: x.atMs, label: `${label(x.atMs, tz)} (make-up class)`, classId: String(x.classId ?? ''), className: 'make-up' }))
+    return { studentId: d.id, name: s.name as string, firstName: (s.firstName as string) ?? s.name, level: s.level as string, classId: s.classId as string, sessions: [...mine, ...makeups].sort((a, b) => a.at - b.at) }
   })
+  const myTrials = trials.filter((tr) => tr.parentUid === who.uid && tr.status === 'booked' && tr.slotAt?.toMillis?.() >= now - 2 * H)
 
   const settings = await loadAcademy(who.academyId)
-  const facts = `Academy: ${academySnap.get('name') ?? settings.name}. English classes for ages 7 to 14, 50 minutes, twice a week, small groups.
-Monthly fee: 280,000 KRW. A free 50-minute trial class is available for new children.
-Every child also gets extra speaking practice with ${settings.teacherName}, the academy's AI teacher, who remembers each child's progress.
-Classes: ${[...new Set(classes.map((c) => c.classId))].map((id) => {
-    const cs = classes.filter((c) => c.classId === id)
-    return `${cs[0].className} (${cs.map((c) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][c.day]).join(' and ')} at ${cs[0].time})`
-  }).join('; ')}.`
+  const billing = billingFromAcademy(academySnap.data())
+  const facts = buildFacts(String(academySnap.get('name') ?? settings.name), billing, classes, kids, myTrials.map((tr) => ({ childName: String(tr.childName), slotLabel: String(tr.slotLabel) })), slots)
+
+  // Execute one validated action. Returns a human summary and optional hand-off.
+  const execute = async (action: Action, t: number): Promise<{ done: null | { type: string; summary: string }; handoff: null | { from: 'front-desk'; to: 'billing'; task: string; result: string }; reply: string }> => {
+    const now2 = Timestamp.fromMillis(t)
+    if (action.type === 'book_trial') {
+      const slot = slots.find((s) => s.id === action.slotId)
+      const childName = clip(action.childName, 30).split(' ')[0]
+      const childAge = Math.max(3, Math.min(18, Math.round(Number(action.childAge) || 0))) || null
+      if (!slot || !childName) {
+        return { done: null, handoff: null, reply: `Sorry, that time isn't open. Open times: ${slots.slice(0, 4).map((s) => s.label).join(', ') || 'none this week'}. Which works for you?` }
+      }
+      // Duplicate protection inside a transaction: the same child cannot be booked twice for the same slot.
+      const trialRef = db.collection('trialBookings').doc()
+      const task = `Prepare a trial welcome pack for ${childName}`
+      const dup = await db.runTransaction(async (tx) => {
+        const existing = await tx.get(db.collection('trialBookings').where('academyId', '==', who.academyId).where('status', '==', 'booked').where('slotAt', '==', Timestamp.fromMillis(slot.at)))
+        const same = existing.docs.find((x) => String(x.get('childName') ?? '').toLowerCase() === childName.toLowerCase() && (x.get('parentUid') === who.uid || x.get('parentUid') == null))
+        if (same) return same.get('slotLabel') as string
+        tx.set(trialRef, {
+          academyId: who.academyId, parentUid: who.uid, parentName, childName, childAge,
+          slotAt: Timestamp.fromMillis(slot.at), slotLabel: slot.label, classId: slot.classId,
+          status: 'booked', bookedBy: 'front-desk', createdAt: now2,
+        })
+        tx.set(db.collection('schedule').doc(`trial-${trialRef.id}`), {
+          type: 'trial', academyId: who.academyId, at: Timestamp.fromMillis(slot.at), classId: slot.classId,
+          label: `Free trial: ${childName}${childAge ? ` (${childAge})` : ''}`, trialId: trialRef.id, parentUid: who.uid,
+        })
+        // Billing's part of the hand-off: a welcome pack with a first-month invoice draft, test mode only.
+        // A first-month amount is included only when the academy has set its tuition.
+        tx.set(db.collection('invoices').doc(`trial-${trialRef.id}`), {
+          academyId: who.academyId, parentIds: [who.uid], studentId: null, childName, type: 'trial-welcome',
+          month: monthId(slot.at, tz), amount: 0, firstMonthDraft: billing.tuitionMonthly, currency: billing.currency, status: 'draft', testMode: true,
+          note: billing.tuitionMonthly
+            ? `Free trial on ${slot.label}. First month ${formatMoney(billing.tuitionMonthly, billing.currency)} only if they join.`
+            : `Free trial on ${slot.label}. Monthly tuition is not set yet, so no amount is shown.`,
+          createdAt: now2,
+        })
+        const log = db.collection('staffLog')
+        tx.set(log.doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: `Booked a free trial for ${childName}${childAge ? ` (age ${childAge})` : ''}, ${slot.label}`, ref: trialRef.id })
+        tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 1), who: 'front-desk', what: `Handed off to billing: ${task.charAt(0).toLowerCase()}${task.slice(1)}`, handoff: 'billing', ref: trialRef.id })
+        tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 2), who: 'billing', what: `Drafted ${childName}'s trial welcome pack and a first-month invoice draft (test mode)`, ref: trialRef.id })
+        return ''
+      })
+      if (dup) return { done: null, handoff: null, reply: `${childName} is already booked for a free trial on ${dup}. Is there another day you would like instead?` }
+      return {
+        done: { type: 'book_trial', summary: `Trial for ${childName}, ${slot.label}` },
+        handoff: { from: 'front-desk', to: 'billing', task, result: `Welcome pack and first-month invoice draft for ${childName} (test mode)` },
+        reply: '',
+      }
+    }
+    // move_class or cancel_class
+    const kid = kids.find((k) => k.studentId === action.studentId)
+    const session = kid?.sessions.find((s) => s.id === action.sessionId && !s.id.startsWith('makeup:'))
+    const target = action.type === 'move_class' ? slots.find((s) => s.id === action.toSlotId && s.classId !== kid?.classId && s.at > (session?.at ?? 0)) : null
+    if (!kid || !session || (action.type === 'move_class' && !target)) {
+      return { done: null, handoff: null, reply: `Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${kid.sessions.slice(0, 3).map((s) => s.label).join(', ') || 'none'}.` : ''} Which one should I change?` }
+    }
+    const base = { academyId: who.academyId, studentId: kid.studentId, parentIds: [who.uid], createdAt: now2, by: 'front-desk' }
+    const batch = db.batch()
+    batch.set(db.collection('schedule').doc(`absence-${kid.studentId}-${session.id}`), { ...base, type: action.type === 'move_class' ? 'moved' : 'cancelled', at: Timestamp.fromMillis(session.at), label: `${kid.firstName}: ${action.type === 'move_class' ? 'moved' : 'cancelled'} (${session.label})` })
+    if (target) batch.set(db.collection('schedule').doc(`makeup-${kid.studentId}-${target.id}`), { ...base, type: 'makeup', at: Timestamp.fromMillis(target.at), classId: target.classId, label: `${kid.firstName}: make-up class (${target.label})` })
+    batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: target ? `Moved ${kid.firstName}'s class from ${session.label} to ${target.label}` : `Cancelled ${kid.firstName}'s class on ${session.label}` })
+    await batch.commit()
+    return { done: { type: action.type, summary: target ? `${kid.firstName}: ${session.label} → ${target.label}` : `${kid.firstName}: cancelled ${session.label}` }, handoff: null, reply: '' }
+  }
+
+  // A confirmed schedule change from the confirmation card: validate and execute the exact action the parent approved.
+  const confirmAction = req.data?.confirmAction as Action | undefined
+  if (confirmAction && (confirmAction.type === 'move_class' || confirmAction.type === 'cancel_class')) {
+    const ca = confirmAction as { type: 'move_class' | 'cancel_class'; studentId?: unknown; sessionId?: unknown; toSlotId?: unknown }
+    const action: Action = ca.type === 'move_class'
+      ? { type: 'move_class', studentId: String(ca.studentId ?? ''), sessionId: String(ca.sessionId ?? ''), toSlotId: String(ca.toSlotId ?? '') }
+      : { type: 'cancel_class', studentId: String(ca.studentId ?? ''), sessionId: String(ca.sessionId ?? '') }
+    const r = await execute(action, now)
+    const reply = r.done
+      ? (confirmAction.type === 'move_class' ? `Done — ${r.done.summary}. I've let the teacher know.` : `Done — ${r.done.summary}. I've let the teacher know.`)
+      : r.reply
+    return { reply, done: r.done, handoff: null, pending: null, ms: Date.now() - t0 }
+  }
 
   const system = `You are ${FRONT_DESK.name}, the ${FRONT_DESK.label} at the academy. You are an AI and say so if asked.
 You chat with a parent on the academy website. Be warm, clear and brief: 1 to 3 short sentences. Reply in the language the parent writes in (English or Korean).
@@ -111,8 +250,6 @@ Facts:
 ${facts}
 
 Parent: ${parentName}
-Their children: ${kids.length ? kids.map((k) => `${k.firstName} (studentId ${k.studentId}, ${k.level}, upcoming classes: ${k.sessions.map((s) => `${s.label} [sessionId ${s.id}]`).join('; ') || 'none this week'})`).join(' | ') : 'none yet'}
-Open times this week (for trials and moved classes): ${slots.map((s) => `${s.label} [slotId ${s.id}]`).join('; ')}
 
 Reply with JSON only:
 {"reply": "what you say to the parent",
@@ -143,59 +280,32 @@ Reply with JSON only:
 
   let done: null | { type: string; summary: string } = null
   let handoff: null | { from: 'front-desk'; to: 'billing'; task: string; result: string } = null
-  const now2 = Timestamp.now()
+  let pending: null | { type: 'move_class' | 'cancel_class'; studentId: string; sessionId: string; toSlotId?: string; summary: string } = null
 
   if (action?.type === 'book_trial') {
-    const slot = slots.find((s) => s.id === action.slotId)
-    const childName = clip(action.childName, 30).split(' ')[0]
-    const childAge = Math.max(3, Math.min(18, Math.round(Number(action.childAge) || 0))) || null
-    if (!slot || !childName) {
-      reply = `Sorry, that time isn't open. Open times: ${slots.slice(0, 4).map((s) => s.label).join(', ')}. Which works for you?`
-    } else {
-      const trialRef = db.collection('trialBookings').doc()
-      const task = `Prepare a trial welcome pack for ${childName}`
-      await db.runTransaction(async (tx) => {
-        tx.set(trialRef, {
-          academyId: who.academyId, parentUid: who.uid, parentName, childName, childAge,
-          slotAt: Timestamp.fromMillis(slot.at), slotLabel: slot.label, classId: slot.classId,
-          status: 'booked', bookedBy: 'front-desk', createdAt: now2,
-        })
-        tx.set(db.collection('schedule').doc(`trial-${trialRef.id}`), {
-          type: 'trial', academyId: who.academyId, at: Timestamp.fromMillis(slot.at), classId: slot.classId,
-          label: `Free trial: ${childName}${childAge ? ` (${childAge})` : ''}`, trialId: trialRef.id, parentUid: who.uid,
-        })
-        // Billing's part of the hand-off: a welcome pack with a first-month invoice draft, test mode only.
-        tx.set(db.collection('invoices').doc(`trial-${trialRef.id}`), {
-          academyId: who.academyId, parentIds: [who.uid], studentId: null, childName, type: 'trial-welcome',
-          month: monthId(slot.at, tz), amount: 0, firstMonthDraft: MONTHLY_FEE, currency: 'KRW', status: 'draft', testMode: true,
-          note: `Free trial on ${slot.label}. First month ${MONTHLY_FEE.toLocaleString('en-US')} KRW only if they join.`, createdAt: now2,
-        })
-        const log = db.collection('staffLog')
-        tx.set(log.doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: `Booked a free trial for ${childName}${childAge ? ` (age ${childAge})` : ''}, ${slot.label}`, ref: trialRef.id })
-        tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 1), who: 'front-desk', what: `Handed off to billing: ${task.charAt(0).toLowerCase()}${task.slice(1)}`, handoff: 'billing', ref: trialRef.id })
-        tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 2), who: 'billing', what: `Drafted ${childName}'s trial welcome pack and a first-month invoice draft (test mode)`, ref: trialRef.id })
-      })
-      done = { type: 'book_trial', summary: `Trial for ${childName}, ${slot.label}` }
-      handoff = { from: 'front-desk', to: 'billing', task, result: `Welcome pack and first-month invoice draft for ${childName} (test mode)` }
-    }
+    const ex = await execute(action, now)
+    reply = ex.reply || reply
+    done = ex.done
+    handoff = ex.handoff
   } else if (action?.type === 'move_class' || action?.type === 'cancel_class') {
+    // Significant schedule changes always get an explicit confirmation step before anything is written.
     const kid = kids.find((k) => k.studentId === action.studentId)
-    const session = kid?.sessions.find((s) => s.id === action.sessionId)
-    const target = action.type === 'move_class' ? slots.find((s) => s.id === action.toSlotId && s.classId !== kid?.classId) : null
+    const session = kid?.sessions.find((s) => s.id === action.sessionId && !s.id.startsWith('makeup:'))
+    const target = action.type === 'move_class' ? slots.find((s) => s.id === action.toSlotId && s.classId !== kid?.classId && s.at > (session?.at ?? 0)) : null
     if (!kid || !session || (action.type === 'move_class' && !target)) {
-      reply = `Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${kid.sessions.slice(0, 3).map((s) => s.label).join(', ')}.` : ''} Which one should I change?`
+      reply = `Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${kid.sessions.slice(0, 3).map((s) => s.label).join(', ') || 'none'}.` : ''} Which one should I change?`
+    } else if (action.type === 'move_class') {
+      const summary = `${kid.firstName}: ${session.label} → ${target!.label}`
+      pending = { type: 'move_class', studentId: kid.studentId, sessionId: session.id, toSlotId: target!.id, summary }
+      reply = `Just to confirm: move ${kid.firstName}'s class from ${session.label} to ${target!.label}?`
     } else {
-      const base = { academyId: who.academyId, studentId: kid.studentId, parentIds: [who.uid], createdAt: now2, by: 'front-desk' }
-      const batch = db.batch()
-      batch.set(db.collection('schedule').doc(`absence-${kid.studentId}-${session.id}`), { ...base, type: action.type === 'move_class' ? 'moved' : 'cancelled', at: Timestamp.fromMillis(session.at), label: `${kid.firstName}: ${action.type === 'move_class' ? 'moved' : 'cancelled'} (${session.label})` })
-      if (target) batch.set(db.collection('schedule').doc(`makeup-${kid.studentId}-${target.id}`), { ...base, type: 'makeup', at: Timestamp.fromMillis(target.at), classId: target.classId, label: `${kid.firstName}: make-up class (${target.label})` })
-      batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: target ? `Moved ${kid.firstName}'s class from ${session.label} to ${target.label}` : `Cancelled ${kid.firstName}'s class on ${session.label}` })
-      await batch.commit()
-      done = { type: action.type, summary: target ? `${kid.firstName}: ${session.label} → ${target.label}` : `${kid.firstName}: cancelled ${session.label}` }
+      const summary = `${kid.firstName}: cancel ${session.label}`
+      pending = { type: 'cancel_class', studentId: kid.studentId, sessionId: session.id, summary }
+      reply = `Just to confirm: cancel ${kid.firstName}'s class on ${session.label}?`
     }
   }
 
-  return { reply, done, handoff, ms: Date.now() - t0 }
+  return { reply, done, handoff, pending, ms: Date.now() - t0 }
 })
 
 /** The billing clerk drafts next month's invoices (test mode) and flags unpaid ones, with polite reminder drafts. Nothing is sent. */
@@ -208,13 +318,22 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
   const tz = await academyTz(who.academyId)
   const thisMonth = monthId(now, tz)
   const nextMonth = nextMonthId(now, tz)
-  const [students, invoices] = await Promise.all([
+  const [students, invoices, academySnap] = await Promise.all([
     db.collection('students').where('academyId', '==', who.academyId).get(),
     db.collection('invoices').where('academyId', '==', who.academyId).where('month', '==', thisMonth).get(),
+    db.doc(`academies/${who.academyId}`).get(),
   ])
   await checkCap(who.academyId)
   const unpaid = invoices.docs.filter((d) => d.get('status') === 'unpaid')
   const names = new Map(students.docs.map((d) => [d.id, (d.get('firstName') as string) ?? d.get('name')]))
+  const billing = billingFromAcademy(academySnap.data())
+  // No tuition configured: never draft invoices with an invented price. The owner is told what to set.
+  if (!billing.tuitionMonthly) {
+    await logStaff(who.academyId, 'billing', `Could not draft ${nextMonth} invoices: monthly tuition is not set in Academy setup > Settings`)
+    return { drafted: 0, flagged: unpaid.length, month: nextMonth, needsTuition: true, ms: Date.now() - t0 }
+  }
+  const fee = billing.tuitionMonthly
+  const feeText = formatMoney(fee, billing.currency)
 
   // One model call for all reminder drafts (English and Korean). Drafts only; the academy decides whether to send.
   let drafts: Record<string, { en: string; ko: string }> = {}
@@ -223,7 +342,7 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
       'STAFF_MODEL',
       [
         { role: 'system', content: `You are ${BILLING.name}, the ${BILLING.label} at an English academy. Write short, kind payment reminder drafts for parents. Sign as "${BILLING.name} (AI billing clerk)". Reply with JSON only.` },
-        { role: 'user', content: `Unpaid ${thisMonth} tuition (280,000 KRW) for: ${unpaid.map((d) => `${d.get('studentId')} = ${names.get(d.get('studentId'))}`).join(', ')}.\nReturn {"<studentId>": {"en": "2 sentences", "ko": "2 sentences in natural Korean"}} for each.` },
+        { role: 'user', content: `Unpaid ${thisMonth} tuition (${feeText}) for: ${unpaid.map((d) => `${d.get('studentId')} = ${names.get(d.get('studentId'))}`).join(', ')}.\nReturn {"<studentId>": {"en": "2 sentences", "ko": "2 sentences in natural Korean"}} for each.` },
       ],
       { maxTokens: 900, temperature: 0.3, json: true },
     )
@@ -239,7 +358,7 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
   const ts = Timestamp.now()
   for (const s of students.docs) {
     batch.set(db.doc(`invoices/${s.id}-${nextMonth}`), {
-      academyId: who.academyId, studentId: s.id, parentIds: s.get('parentIds') ?? [], month: nextMonth, amount: MONTHLY_FEE, currency: 'KRW',
+      academyId: who.academyId, studentId: s.id, parentIds: s.get('parentIds') ?? [], month: nextMonth, amount: fee, currency: billing.currency,
       status: 'draft', testMode: true, createdAt: ts, by: 'billing',
     }, { merge: true })
   }
@@ -249,5 +368,5 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
   }
   batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: ts, who: 'billing', what: `Drafted ${students.size} invoices for ${nextMonth} (test mode) and flagged ${unpaid.length} unpaid for ${thisMonth} with reminder drafts` })
   await batch.commit()
-  return { drafted: students.size, month: nextMonth, flagged: unpaid.length, ms: Date.now() - t0 }
+  return { drafted: students.size, flagged: unpaid.length, month: nextMonth, currency: billing.currency, needsTuition: false, ms: Date.now() - t0 }
 })

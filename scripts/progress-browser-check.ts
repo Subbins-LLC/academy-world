@@ -66,20 +66,23 @@ const lessons = [
 ]
 for (const [i, answers] of lessons.entries()) {
   const history: { role: string; text: string }[] = []
-  const turns: { who: string; text: string; fix?: object }[] = []
+  const turns: { who: string; text: string; fix?: object; ok?: boolean }[] = []
   const g = (await turn({ start: true, history, lessonType: 'unit' })).data.say
   turns.push({ who: 'teacher', text: g }); history.push({ role: 'teacher', text: g })
   for (const a of answers) {
     const { stream, data } = await turn.stream({ text: a, history, lessonType: 'unit' })
     const says: string[] = []
     let fix: { better: string; why: string } | undefined
+    let ok = false
     for await (const ev of stream as AsyncIterable<{ type: string; text?: string; better?: string; why?: string }>) {
       if (ev.type === 'say') says.push(ev.text!)
       if (ev.type === 'fix') fix = { better: ev.better!, why: ev.why! }
+      if (ev.type === 'ok') ok = true
     }
     await data
     const r = says.join(' ')
-    turns.push({ who: 'student', text: a, ...(fix ? { fix } : {}) }, { who: 'teacher', text: r })
+    // Same as the browser sends: a correction, or (when the teacher marked it correct) ok: true.
+    turns.push({ who: 'student', text: a, ...(fix ? { fix } : ok ? { ok: true } : {}) }, { who: 'teacher', text: r })
     history.push({ role: 'student', text: a }, { role: 'teacher', text: r })
   }
   await finish({ turns, score: 40 + i * 20, startedAt: Date.now() - 150000, lessonType: 'unit' })

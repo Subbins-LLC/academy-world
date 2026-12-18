@@ -98,10 +98,17 @@ try {
 
   // Hold Space on a browser without speech recognition (e.g. Firefox): the lesson says so plainly instead of
   // ignoring the key, the Talk button is off, and Space never scrolls the page or throws.
-  // Close the first lesson page first: two 3D scenes in one software-rendered browser starve the second page.
+  // This part runs in its own fresh browser process: a second page in the same process competes with the first
+  // page's software-rendered 3D scene as it shuts down, which is what once made the guide take over 40 s to load.
   {
     await page.close()
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    await browser.close()
+    const b2 = await chromium.launch({
+      channel: 'chrome',
+      headless: true,
+      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+    })
+    const ctx = await b2.newContext({ viewport: { width: 1280, height: 720 } })
     const p = await ctx.newPage()
     const noVoiceErrs: string[] = []
     p.on('pageerror', (e) => noVoiceErrs.push(e.message))
@@ -112,12 +119,14 @@ try {
     })
     await p.goto(URL)
     await p.getByRole('button', { name: 'Demo Student' }).click()
-    await p.locator('[data-testid=guide]').waitFor({ timeout: 40000 })
+    // Wait until the app has finished signing in (the loading text is gone) before looking for the campus guide.
+    await p.waitForFunction(() => !document.body.innerText.trim().startsWith('Loading'), null, { timeout: 30000 }).catch(() => undefined)
+    await p.locator('[data-testid=guide]').waitFor({ timeout: 60000 })
     await p.locator('[data-testid=go-teacher]').click()
-    await p.locator('[data-testid=start-lesson]').waitFor({ timeout: 25000 })
+    await p.locator('[data-testid=start-lesson]').waitFor({ timeout: 40000 })
     await p.locator('[data-testid=start-lesson]').click()
     await p.locator('[data-testid=lt-unit]').click()
-    await until(p, async () => (await phase(p)) === 'listening', 25000)
+    await until(p, async () => (await phase(p)) === 'listening', 30000)
     const label = (await p.locator('[data-testid=lesson-phase]').textContent())?.trim()
     check(label === 'Your turn: type your answer', `no voice input: the phase says what to do ("${label}")`)
     check((await p.locator('[data-testid=no-voice-hint]').count()) > 0, 'no voice input: a visible hint says so (not only a tooltip)')
@@ -128,12 +137,14 @@ try {
     await p.keyboard.up('Space')
     const after = await p.evaluate(() => window.scrollY)
     check(before === after && noVoiceErrs.length === 0, 'no voice input: holding Space does nothing harmful (no scroll, no errors)')
-    await ctx.close()
+    await b2.close()
+    check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
+    console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 2 browser checks passed')
+    process.exit(failed ? 1 : 0)
   }
 
-  check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
 } finally {
-  await browser.close()
+  await browser.close().catch(() => undefined)
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll Phase 2 browser checks passed')
 process.exit(failed ? 1 : 0)

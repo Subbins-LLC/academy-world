@@ -66,6 +66,16 @@ export function dow(ms: number, tz = DEFAULT_TZ): number {
   return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()
 }
 
+/**
+ * Local midnight `days` calendar days after the local day containing `ms` (negative = before). Calendar arithmetic,
+ * so daylight-saving changes (23-hour and 25-hour days) never shift the result to 23:00 or 01:00.
+ */
+export function addLocalDays(ms: number, days: number, tz = DEFAULT_TZ): number {
+  const p = parts(tz, ms)
+  const d = new Date(Date.UTC(p.y, p.m - 1, p.d + days))
+  return midnight(tz, d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate())
+}
+
 /** UTC ms of Monday 00:00 local time of the week containing `ms`. */
 export function weekStart(ms: number, tz = DEFAULT_TZ): number {
   const p = parts(tz, ms)

@@ -50,12 +50,30 @@ type NavItem = { href: string; label: string; testId?: string }
 export function PublicHeader({ dark = false, extra, cta }: { dark?: boolean; extra?: ReactNode; cta?: ReactNode }) {
   const { t, toggle, lang } = useT()
   const [scrolled, setScrolled] = useState(false)
+  const [menu, setMenu] = useState(false)
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8)
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
+  useEffect(() => {
+    if (!menu) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }
+    const onDown = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('[data-public-menu]')) setMenu(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [menu])
+  const mobileLinks: NavItem[] = [
+    { href: '/#how', label: lang === 'ko' ? '기능' : 'Product' },
+    { href: '/#demo', label: lang === 'ko' ? '라이브 데모' : 'Live demo' },
+    { href: '/pricing', label: t('pricing') },
+    { href: '/built', label: lang === 'ko' ? '만든 과정' : 'How it was built' },
+    { href: '/privacy', label: lang === 'ko' ? '개인정보 처리방침' : 'Privacy' },
+    { href: '/terms', label: lang === 'ko' ? '이용약관' : 'Terms' },
+    { href: '/contact', label: lang === 'ko' ? '문의하기' : 'Contact' },
+  ]
   const links: NavItem[] = [
     { href: '/#how', label: lang === 'ko' ? '기능' : 'Product' },
     { href: '/pricing', label: t('pricing') },
@@ -80,6 +98,18 @@ export function PublicHeader({ dark = false, extra, cta }: { dark?: boolean; ext
             {lang === 'en' ? '한국어' : 'English'}
           </button>
           {cta}
+          {/* Phones: one menu button keeps Product, Pricing, How it was built and the legal pages reachable. */}
+          <div data-public-menu className="relative lg:hidden">
+            <button data-testid="public-menu" aria-label={t('menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}
+              className={`rounded-lg px-2.5 py-2 text-base font-bold ${muted}`}>☰</button>
+            {menu && (
+              <div data-testid="public-menu-list" className={`absolute right-0 top-11 z-40 w-56 overflow-hidden rounded-2xl shadow-xl ring-1 ${dark ? 'bg-[#131a3d] text-white ring-white/15' : 'bg-white text-slate-800 ring-slate-900/10'}`}>
+                {mobileLinks.map((l) => (
+                  <a key={l.href} href={l.href} onClick={() => setMenu(false)} className={`block px-4 py-3 text-sm font-semibold ${dark ? 'hover:bg-white/10' : 'hover:bg-slate-50'}`}>{l.label}</a>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
       </div>
     </header>

@@ -29,33 +29,48 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   const [reportLang, setReportLang] = useState<'en' | 'ko'>(lang)
   const [copied, setCopied] = useState(false)
   const [cert, setCert] = useState(false)
+  const [loadErr, setLoadErr] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
 
   useEffect(() => {
     if (!a || !uid) return
+    setLoadErr(false)
     const mine = (c: string) => query(collection(db, c), where('academyId', '==', a), where('parentIds', 'array-contains', uid))
+    const onErr = (e: unknown) => { console.error(e); setLoadErr(true) }
     const subs = [
       onSnapshot(mine('students'), (s) => {
         const list = s.docs.map((d) => ({ id: d.id, ...d.data() }))
         setKids(list)
-        setSel((cur) => cur ?? list[0]?.id ?? null)
-      }),
-      onSnapshot(mine('lessons'), (s) => setLessons(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
-      onSnapshot(mine('reports'), (s) => (setReports(s.docs.map((d) => ({ id: d.id, ...d.data() }))), setReportsLoaded(true))),
-      onSnapshot(query(collection(db, 'trialBookings'), where('academyId', '==', a), where('parentUid', '==', uid)), (s) => setTrials(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
+        setSel((cur) => (cur && list.some((k) => k.id === cur) ? cur : list[0]?.id ?? null))
+      }, onErr),
+      onSnapshot(mine('lessons'), (s) => setLessons(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr),
+      onSnapshot(mine('reports'), (s) => (setReports(s.docs.map((d) => ({ id: d.id, ...d.data() }))), setReportsLoaded(true)), onErr),
+      onSnapshot(query(collection(db, 'trialBookings'), where('academyId', '==', a), where('parentUid', '==', uid)), (s) => setTrials(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr),
     ]
     return () => subs.forEach((u) => u())
-  }, [a, uid])
+  }, [a, uid, retryTick])
 
-  useEffect(() => {
-    if (!sel) return
-    return onSnapshot(doc(db, 'memory', sel), (d) => setMemory(d.exists() ? { id: d.id, ...d.data() } : null))
-  }, [sel])
-  // The skill map feeds the certificate.
+  // Child-specific records: cleared the moment another child is picked, so one child's memory, skills or
+  // certificate never shows under another child while the new data loads.
   const [skills, setSkills] = useState<Doc | null>(null)
+  const [childLoaded, setChildLoaded] = useState(false)
+  const [childErr, setChildErr] = useState(false)
+  const [childTick, setChildTick] = useState(0)
   useEffect(() => {
+    setMemory(null)
+    setSkills(null)
+    setChildLoaded(false)
+    setChildErr(false)
+    setCert(false)
+    setCopied(false)
     if (!sel) return
-    return onSnapshot(doc(db, 'skills', sel), (d) => setSkills(d.exists() ? { id: d.id, ...d.data() } : null))
-  }, [sel])
+    let cancelled = false
+    const onErr = (e: unknown) => { console.error(e); if (!cancelled) setChildErr(true) }
+    const u1 = onSnapshot(doc(db, 'memory', sel), (d) => { if (!cancelled) { setMemory(d.exists() ? { id: d.id, ...d.data() } : null); setChildLoaded(true) } }, onErr)
+    // The skill map feeds the certificate.
+    const u2 = onSnapshot(doc(db, 'skills', sel), (d) => { if (!cancelled) setSkills(d.exists() ? { id: d.id, ...d.data() } : null) }, onErr)
+    return () => { cancelled = true; u1(); u2() }
+  }, [sel, childTick])
 
   const kid = kids.find((k) => k.id === sel)
   const kidLessons = lessons.filter((l) => l.studentId === sel).sort((x, y) => ms(y.date) - ms(x.date))
@@ -75,8 +90,9 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   const fixCount = recent.reduce((n, l) => n + ((l.corrections ?? []) as unknown[]).length, 0)
   const skillItems = ((skills?.items ?? []) as { status: string; attempts: number }[]).filter((x) => x.attempts > 0)
   const masteredCount = skillItems.filter((x) => x.status === 'mastered').length
-  // Trend over completed lessons only: a lesson left after a minute shouldn't read as a collapse in progress.
-  const scores = [...recent].reverse().filter((l) => (Number(l.minutes) || 0) >= 2).map((l) => Number(l.score) || 0)
+  // Trend over completed one-on-one lessons only: a lesson left after a minute, or a group class (participation,
+  // not correctness), shouldn't read as a collapse or a jump in progress.
+  const scores = [...recent].reverse().filter((l) => (Number(l.minutes) || 0) >= 2 && l.source !== 'group' && typeof l.score === 'number').map((l) => Number(l.score) || 0)
   const delta = scores.length > 1 ? scores[scores.length - 1] - scores[0] : 0
 
   return (
@@ -96,6 +112,15 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
 
       <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
         <RoleHowTo role="parent" className="mb-3" />
+        {(loadErr || childErr) && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200">
+            <span>{t('loadFailed')} {t('offlineNote')}</span>
+            <button data-testid="parent-retry" onClick={() => { setRetryTick((n) => n + 1); setChildTick((n) => n + 1) }} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white">{t('retry')}</button>
+          </div>
+        )}
+        {!loadErr && reportsLoaded && kids.length === 0 && (
+          <div data-testid="parent-no-children" className="rounded-2xl bg-white p-4 text-sm text-slate-600 shadow-sm ring-1 ring-slate-900/[0.05]">{t('noChildrenYet')}</div>
+        )}
         {kids.length > 1 && (
           <div className="mb-3 flex gap-1 rounded-xl bg-slate-200/60 p-1">
             {kids.map((k) => (
@@ -125,7 +150,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               </div>
               {scores.length > 1 && (
                 <div className="mt-3 text-sm text-indigo-100">
-                  {ko ? '수업 점수 ' : 'Lesson score '}<span className="font-bold text-white">{scores[0]} → {scores[scores.length - 1]}</span>
+                  {ko ? '수업 포인트 ' : 'Lesson points '}<span className="font-bold text-white">{scores[0]} → {scores[scores.length - 1]}</span>
                   {delta !== 0 && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${delta > 0 ? 'bg-emerald-400/25 text-emerald-100' : 'bg-white/15'}`}>{delta > 0 ? '+' : ''}{delta}</span>}
                 </div>
               )}
@@ -175,15 +200,16 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               )}
             </div>
 
-            {sel && <HabitsLine studentId={sel} first={first} />}
-            {sel && <SkillMap studentId={sel} />}
+            {sel && !childLoaded && !childErr && <div aria-label={t('loading')} className="h-16 animate-pulse rounded-2xl bg-white/70" />}
+            {sel && <HabitsLine key={sel} studentId={sel} first={first} />}
+            {sel && <SkillMap key={sel} studentId={sel} />}
 
             <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/[0.05]">
               <div className="flex items-center justify-between gap-2">
                 <div className="font-bold text-slate-900">{t('progress')}</div>
                 <button data-testid="print-certificate" onClick={() => setCert(true)} className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-200">🎓 {t('certificate')}</button>
               </div>
-              <ScoreChart lessons={[...kidLessons].reverse()} />
+              <ScoreChart lessons={[...kidLessons].reverse().filter((l) => l.source !== 'group')} />
             </div>
 
             {memory && (
@@ -204,7 +230,9 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
                   <li key={l.id} className="flex gap-3 py-2.5">
                     <span className="w-14 shrink-0 text-xs font-semibold text-slate-500">{label(ms(l.date), academy.timezone).split(',')[0]}</span>
                     <span className="flex-1 leading-snug text-slate-700">{l.summary}</span>
-                    <span className={`shrink-0 self-start rounded-full px-2 py-0.5 text-xs font-bold ${Number(l.score) >= 70 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{l.score}</span>
+                    <span className="shrink-0 self-start rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                      {typeof l.score === 'number' ? `${l.score} ${ko ? '점' : 'pts'}` : l.source === 'group' ? (ko ? '그룹 참여' : 'group') : ''}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -229,7 +257,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               ))}
             </div>
           </div>
-          <Certificate name={String(kid.name)} level={levelName(kid.level, reportLang)} minutes={Number(memory?.practiceMinutesTotal ?? 0)}
+          <Certificate name={String(kid.name)} level={levelName(kid.level, reportLang)} minutes={Number(memory?.practiceMinutesTotal ?? 0)} timeZone={academy.timezone}
             academy={academy.name} teacher={{ en: academy.teacherName, ko: academy.teacherNameKo }}
             skills={((skills?.items ?? []) as { key: string; label: string; status: string; attempts: number }[])
               .filter((i) => i.attempts > 0 && !i.key.startsWith('mistake:')) // achievements, not the mistake list
@@ -244,7 +272,12 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
 function HabitsLine({ studentId, first }: { studentId: string; first: string }) {
   const { t, lang } = useT()
   const [s, setS] = useState<DocumentData | null>(null)
-  useEffect(() => onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? d.data() : null)), [studentId])
+  useEffect(() => {
+    setS(null)
+    let cancelled = false
+    const off = onSnapshot(doc(db, 'streaks', studentId), (d) => { if (!cancelled) setS(d.exists() ? d.data() : null) }, () => undefined)
+    return () => { cancelled = true; off() }
+  }, [studentId])
   if (!s) return null
   const badges: { id: string }[] = s.badges ?? []
   const n = Number(s.current ?? 0)

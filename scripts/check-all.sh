@@ -26,7 +26,7 @@ run() {
 }
 
 run seed     npm run -s seed
-run unit     npx vitest run tests/errors.test.ts tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts tests/rateLimit.test.ts tests/hedge.test.ts tests/levels.test.ts tests/timezone.test.ts tests/voice.test.ts
+run unit     npx vitest run tests/errors.test.ts tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts tests/rateLimit.test.ts tests/hedge.test.ts tests/levels.test.ts tests/timezone.test.ts tests/voice.test.ts tests/release.test.ts
 run rules    npx vitest run tests/rules.test.ts
 run data     npx tsx scripts/check-phase1.ts
 run phase1   npx tsx scripts/browser-check.ts "$OUT/p1"
@@ -37,6 +37,7 @@ run memory   npx tsx scripts/memory-browser-check.ts "$OUT/p3"
 run office   npx tsx scripts/office-browser-check.ts "$OUT/p4"
 run teacher  npx tsx scripts/teacher-browser-check.ts "$OUT/p8"
 run setup    npx tsx scripts/setup-browser-check.ts "$OUT/p9"
+run accounts npx tsx scripts/accounts-check.ts
 run safety   npx tsx scripts/safety-suite.ts
 run abuse    npx tsx scripts/abuse-check.ts
 run privacy  npx tsx scripts/privacy-browser-check.ts "$OUT/p10"

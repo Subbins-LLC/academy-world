@@ -1,11 +1,12 @@
 import { InviteCards, type InviteCard } from './InviteCards'
 import { LaunchChecklist, useLaunchSteps, type LaunchStepId } from './LaunchChecklist'
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useRef, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { friendlyError } from '../lib/errors'
 import { TEACHERS } from '../../functions/src/teachers'
 import { LEVELS, levelName } from '../../functions/src/levels'
 import { timeZones } from '../../functions/src/kst'
@@ -117,8 +118,19 @@ function Settings() {
       'settings.dailyPracticeLimit': Math.max(0, Math.floor(Number(f.dailyPracticeLimit) || 0)),
       'settings.showPracticeBoard': f.showPracticeBoard !== false,
       'settings.timezone': f.timezone || 'Asia/Seoul',
+      // Academy facts for the front desk and billing. Blank = not set (the AI staff say they don't know).
+      'settings.tuitionMonthly': Number(f.tuitionMonthly) > 0 ? Math.round(Number(f.tuitionMonthly)) : null,
+      'settings.currency': f.currency || 'KRW',
+      'settings.lessonMinutes': Number(f.lessonMinutes) > 0 ? Math.round(Number(f.lessonMinutes)) : null,
+      'settings.ageRange': (f.ageRange ?? '').trim(),
+      'settings.trialPolicy': (f.trialPolicy ?? '').trim(),
     })
     setSaved(true)
+  }
+  const [saveErr, setSaveErr] = useState(false)
+  const saveSafe = async () => {
+    setSaveErr(false)
+    try { await save() } catch (e) { console.error(e); setSaveErr(true) }
   }
   const field = 'w-full rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
   return (
@@ -155,9 +167,28 @@ function Settings() {
         <input data-testid="set-practice-board" type="checkbox" checked={f.showPracticeBoard !== false} onChange={(e) => (setF({ ...f, showPracticeBoard: e.target.checked }), setSaved(false))} />
         {t('showPracticeBoard')}
       </label>
+      <label className="font-semibold">{t('tuitionMonthly')}
+        <input data-testid="set-tuition" type="number" min={0} step={1} className={field} value={f.tuitionMonthly ?? ''} placeholder={t('tuitionMonthlyHint')} onChange={(e) => (setF({ ...f, tuitionMonthly: e.target.value === '' ? undefined : Number(e.target.value) }), setSaved(false))} />
+        <span className="block pt-1 text-xs font-normal text-slate-500">{t('tuitionMonthlyHint')}</span>
+      </label>
+      <label className="font-semibold">{t('currency')}
+        <select data-testid="set-currency" className={field} value={f.currency ?? 'KRW'} onChange={(e) => (setF({ ...f, currency: e.target.value }), setSaved(false))}>
+          {['KRW', 'USD', 'JPY', 'CNY', 'EUR', 'GBP', 'AUD', 'CAD'].map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="font-semibold">{t('classMinutes')}
+        <input data-testid="set-minutes" type="number" min={0} step={5} className={field} value={f.lessonMinutes ?? ''} onChange={(e) => (setF({ ...f, lessonMinutes: e.target.value === '' ? undefined : Number(e.target.value) }), setSaved(false))} />
+      </label>
+      <label className="font-semibold">{t('ageRange')}
+        <input data-testid="set-ages" className={field} value={f.ageRange ?? ''} onChange={(e) => (setF({ ...f, ageRange: e.target.value }), setSaved(false))} placeholder="7 to 14" />
+      </label>
+      <label className="font-semibold md:col-span-2">{t('trialPolicy')}
+        <input data-testid="set-trial" className={field} value={f.trialPolicy ?? ''} onChange={(e) => (setF({ ...f, trialPolicy: e.target.value }), setSaved(false))} placeholder="free 50-minute trial class" />
+      </label>
       <div className="flex items-center gap-3 md:col-span-2">
-        <button data-testid="set-save" onClick={() => void save()} disabled={a.demoLocked} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-50">{t('save')}</button>
+        <button data-testid="set-save" onClick={() => void saveSafe()} disabled={a.demoLocked} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-50">{t('save')}</button>
         {saved && <span data-testid="set-saved" className="text-emerald-700">{t('saved')}</span>}
+        {saveErr && <span role="alert" className="text-red-700">{t('sendFailed')}</span>}
         <span className="text-xs text-slate-500">{t('aiLabelNote')}</span>
       </div>
     </div>
@@ -170,16 +201,33 @@ function Classes() {
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
+  const [clsErr, setClsErr] = useState<string | null>(null)
   const [f, setF] = useState({ name: '', level: 'A1', days: [1, 3] as number[], time: '16:00', aiTeacherId: 'ms-kim' })
   useEffect(() => {
     if (!a) return
-    return onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
+    return onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.error(e); setClsErr('Couldn’t load classes.') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a])
   const add = async () => {
     if (!f.name.trim() || f.days.length === 0) return
-    const ref = await addDoc(collection(db, 'classes'), { academyId: a, name: f.name.trim(), level: f.level, days: f.days, time: f.time, aiTeacherId: f.aiTeacherId, currentUnitId: null, createdAt: serverTimestamp() })
-    for (const day of f.days) await addDoc(collection(db, 'schedule'), { type: 'class', academyId: a, classId: ref.id, className: f.name.trim(), day, time: f.time, minutes: 50 })
-    setF({ ...f, name: '' })
+    setClsErr(null)
+    try {
+      // One atomic batch: the class and all of its schedule entries are created together or not at all, so an
+      // interrupted or failed write can never leave a class with no class days on the schedule.
+      const ref = doc(collection(db, 'classes'))
+      const batch = writeBatch(db)
+      batch.set(ref, { academyId: a, name: f.name.trim(), level: f.level, days: f.days, time: f.time, aiTeacherId: f.aiTeacherId, currentUnitId: null, createdAt: serverTimestamp() })
+      for (const day of f.days) batch.set(doc(collection(db, 'schedule')), { type: 'class', academyId: a, classId: ref.id, className: f.name.trim(), day, time: f.time, minutes: 50 })
+      await batch.commit()
+      setF({ ...f, name: '' })
+    } catch (e) {
+      console.error(e)
+      setClsErr(friendlyError(e, t))
+    }
+  }
+  const setClassTeacher = async (id: string, aiTeacherId: string) => {
+    setClsErr(null)
+    try { await updateDoc(doc(db, 'classes', id), { aiTeacherId }) } catch (e) { console.error(e); setClsErr(friendlyError(e, t)) }
   }
   const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
   return (
@@ -199,6 +247,7 @@ function Classes() {
         </label>
         <button data-testid="cls-add" onClick={() => void add()} disabled={locked || !f.name.trim() || f.days.length === 0} title={f.days.length === 0 ? t('pickADay') : undefined} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-40">{t('addClass')}</button>
       </div>
+      {clsErr && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{clsErr}</div>}
       <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
         {classes.length === 0 && <div className="text-slate-400">{t('noClassesYet')}</div>}
         {classes.map((c) => (
@@ -206,7 +255,7 @@ function Classes() {
             <span className="font-semibold">{c.name}</span>
             <span className="flex items-center gap-2 text-slate-500">{levelName(c.level, lang)} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} ·
               <select data-testid="cls-row-teacher" aria-label={`${t('aiTeacher')}: ${c.name}`} value={c.aiTeacherId ?? 'ms-kim'}
-                onChange={(e) => void updateDoc(doc(db, 'classes', c.id), { aiTeacherId: e.target.value })}
+                onChange={(e) => void setClassTeacher(c.id, e.target.value)}
                 className="rounded border border-slate-200 bg-white px-1 py-0.5 text-base text-slate-700">
                 {Object.values(TEACHERS).map((tch) => <option key={tch.id} value={tch.id}>{tch.name}</option>)}
               </select>
@@ -230,6 +279,7 @@ function People() {
   const [csv, setCsv] = useState('')
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState<PersonOut[]>([])
+  const [sendErr, setSendErr] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   useEffect(() => {
     if (!a) return
@@ -240,10 +290,14 @@ function People() {
   const send = async (people: PersonIn[]) => {
     if (!people.length) return
     setBusy(true)
+    setSendErr(null)
     try {
       setLast((await addPeopleFn({ people })).data.people)
       setF({ ...f, name: '', children: [] })
       setCsv('')
+    } catch (e) {
+      console.error(e)
+      setSendErr(friendlyError(e, t))
     } finally {
       setBusy(false)
     }
@@ -270,7 +324,7 @@ function People() {
                 <option value="">{t('pickClass')}</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             )}
-            {f.role === 'parent' && <input className={field} placeholder={t('childName')} value={(f.children ?? []).join(';')} onChange={(e) => setF({ ...f, children: e.target.value.split(';') })} />}
+            {f.role === 'parent' && <input className={field} placeholder={t('childName')} title={t('inviteChildHint')} value={(f.children ?? []).join(';')} onChange={(e) => setF({ ...f, children: e.target.value.split(';') })} />}
             <button data-testid="pp-add" disabled={locked || busy || !f.name.trim()} onClick={() => void send([f])} className="rounded-lg bg-orange-500 px-4 py-2 font-bold text-white disabled:opacity-40">{t('add')}</button>
           </div>
         </div>
@@ -280,6 +334,7 @@ function People() {
           <textarea data-testid="pp-csv" rows={5} className={`${field} w-full font-mono text-base sm:text-xs`} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'student, Jiho Kim, Starfish\nparent, Minji Kim, Jiho Kim\nteacher, Mr. Lee'} />
           <button data-testid="pp-import" disabled={locked || busy || !csv.trim()} onClick={() => void send(parseCsv(csv))} className="mt-1 rounded-lg bg-slate-800 px-4 py-2 font-bold text-white disabled:opacity-40">{t('import')}</button>
         </div>
+        {sendErr && <div role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{sendErr}</div>}
         {last.some((p) => p.error) && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{last.filter((p) => p.error).map((p) => `${p.name}: ${p.error}`).join(' · ')}</div>}
       </div>
       <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
@@ -293,6 +348,7 @@ function People() {
           )}
         </div>
         <div className="mb-2 text-xs text-slate-500">{t('inviteHelp')}</div>
+        <div data-testid="invite-test-tip" className="mb-2 rounded-lg bg-sky-50 p-2 text-xs text-sky-900">{t('inviteTestTip')}</div>
         {sorted.length === 0 && <div className="text-slate-400">—</div>}
         {sorted.map((i) => (
           <div key={i.id} data-testid="pp-invite" data-code={i.id} data-name={i.name} className="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5 last:border-0">

@@ -50,7 +50,6 @@ export async function updateSkills(academyId: string, studentId: string, lessonI
   const ref = db.doc(`skills/${studentId}`)
   const now = Timestamp.now()
   const studentTurns = ev.turns.filter((t) => t.who === 'student')
-  const correctTurns = studentTurns.filter((t) => !t.fix)
   const unitGrammar = ev.unit?.grammarPoint?.name
   const unitPhrases = ev.unit?.targetPhrases ?? []
 
@@ -78,21 +77,29 @@ export async function updateSkills(academyId: string, studentId: string, lessonI
       it.status = last3.length === 3 && last3[2].correct && rightIn3 >= 2 && it.correct >= 2 ? 'mastered' : 'practising'
     }
 
-    // 1. This week's unit: the grammar point and target phrases.
-    if (unitGrammar) {
+    // Evidence only: a skill is recorded when the lesson actually shows something about it. No evidence (no
+    // attempt, no correction, no marked-correct sentence) leaves the skill unknown — it is never counted as correct.
+    // 1. This week's unit: the grammar point. Incorrect when a correction points at it; correct only when the
+    //    teacher marked a student sentence ok and no correction pointed at the grammar point.
+    if (unitGrammar && studentTurns.length > 0) {
       const mistakes = ev.corrections.filter((c) => mentions(unitGrammar, `${c.note ?? ''} ${c.better}`))
-      touch(`grammar:${norm(unitGrammar)}`, unitGrammar, 'grammar', studentTurns.length > 0 && mistakes.length === 0)
+      const anyOk = studentTurns.some((t) => t.ok === true)
+      if (mistakes.length > 0) touch(`grammar:${norm(unitGrammar)}`, unitGrammar, 'grammar', false)
+      else if (anyOk) touch(`grammar:${norm(unitGrammar)}`, unitGrammar, 'grammar', true)
     }
+    // Target phrases: only when the student actually used one in a sentence.
     for (const p of unitPhrases.slice(0, 3)) {
       const used = studentTurns.some((t) => overlap(p, t.text) >= 0.6 || norm(t.text).includes(norm(p)))
       if (used) touch(`phrase:${norm(p)}`, p, 'phrase', true)
-      else if (studentTurns.length) touch(`phrase:${norm(p)}`, p, 'phrase', false)
     }
-    // 2. The student's own recurring mistakes (from memory): a lesson with no correction on one counts as correct.
+    // 2. The student's own recurring mistakes (from memory): incorrect when a correction points at one; correct
+    //    only when there was a corrected-free attempt the teacher marked ok.
     for (const m of (ev.memoryMistakes ?? []).slice(0, 4)) {
       const label = m.split(':')[0].trim()
       const corrected = ev.corrections.some((c) => mentions(label, `${c.note ?? ''} ${c.said} ${c.better}`))
-      if (studentTurns.length >= 2) touch(`mistake:${norm(label)}`, label, 'grammar', !corrected && correctTurns.length > 0)
+      const anyOk = studentTurns.some((t) => t.ok === true)
+      if (studentTurns.length >= 2 && corrected) touch(`mistake:${norm(label)}`, label, 'grammar', false)
+      else if (studentTurns.length >= 2 && anyOk) touch(`mistake:${norm(label)}`, label, 'grammar', true)
     }
 
     tx.set(ref, {

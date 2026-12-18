@@ -38,6 +38,9 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
               ? 'Pick what to practise. Ms. Kim starts by remembering your last lesson; tap Talk and speak (or type).'
               : 'Pick what to practise. Ms. Kim starts by remembering your last lesson; hold Space (or type) to answer.'}
         </div>
+        <div data-testid="try-sentence" className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          💬 {t('trySentence')}
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LESSON_CHOICES.map((c) => (
             <button key={c.type} data-testid={`lt-${c.type}`}

@@ -20,6 +20,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
   const { t, lang } = useT()
   const { timezone: tz } = useAcademy()
   const [s, setS] = useState<Doc | null>(null)
+  const academy = useAcademy()
   const phone = usePhone()
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
@@ -27,7 +28,11 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
     return onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? { id: d.id, ...d.data() } : null))
   }, [studentId])
   const today = dateId(Date.now(), tz)
-  const doneToday = (s?.days ?? []).includes(today)
+  const configured = Math.max(0, Math.floor(Number(academy.dailyPracticeLimit) || 0))
+  // Off (0) = the standard one mission a day; a positive limit N allows up to N missions a day.
+  const limit = configured || 1
+  const doneToday = Array.isArray(s?.missionLog) ? s.missionLog.filter((d: string) => d === today).length : (s?.days ?? []).includes(today) ? 1 : 0
+  const limitReached = doneToday >= limit
   const current = Number(s?.current ?? 0)
   const badges: { id: string }[] = s?.badges ?? []
   const unlocked = Math.max(1, Math.floor((current + Number(s?.missions ?? 0)) / 1)) // cosmetic unlock steps
@@ -35,7 +40,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
     return (
       <button data-testid="mission-chip" data-hud-block onClick={() => setExpanded(true)}
         className="pointer-events-auto absolute bottom-[200px] right-3 short:bottom-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-sm font-bold text-slate-800 shadow-xl">
-        🎯 {doneToday ? '✅' : t('todaysMission')} {current > 0 && <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>}
+        🎯 {limitReached ? '✅' : t('todaysMission')} {current > 0 && <span className="rounded-full bg-orange-100 px-1.5 text-orange-700">🔥 {current}</span>}
       </button>
     )
   return (
@@ -46,10 +51,11 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
         <div data-testid="streak" className="rounded-full bg-orange-100 px-2 py-0.5 text-sm font-bold text-orange-700">🔥 {current}</div>
       </div>
       <div className="mt-1 text-xs text-slate-500">{t('missionFocus')}: <b>{focus}</b></div>
-      <button data-testid="start-mission" disabled={doneToday} onClick={onStart}
+      <button data-testid="start-mission" disabled={limitReached} onClick={onStart}
         className="mt-2 w-full rounded-xl bg-orange-500 px-3 py-2 text-sm font-bold text-white disabled:bg-emerald-500">
-        {doneToday ? `✅ ${t('missionDoneToday')}` : `▶ ${t('startMission')}`}
+        {limitReached ? `✅ ${t('missionDoneToday')}` : `▶ ${t('startMission')}`}
       </button>
+      {configured > 0 && <div className="mt-1 text-[11px] text-slate-500">{lang === 'ko' ? `오늘 ${doneToday}/${limit} 미션 완료` : `${doneToday}/${limit} missions today`}</div>}
       {badges.length > 0 && (
         <div data-testid="badges" className="mt-2 flex flex-wrap gap-1">
           {badges.map((b) => <span key={b.id} title={t(`badge.${b.id}` as 'badge.first-mission')} className="rounded-full bg-amber-100 px-1.5 text-sm">{t(`badge.${b.id}` as 'badge.first-mission').split(' ')[0]}</span>)}

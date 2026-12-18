@@ -163,7 +163,7 @@ try {
     // Tap the ground to walk
     {
       const before = await pos(p)
-      await p.touchscreen.tap(195, 330)
+      await p.touchscreen.tap(195, 400) // open ground below the guide card (the guide grew with the shared-demo notice)
       await p.waitForTimeout(1500)
       const after = await pos(p)
       check(Math.hypot(after[0] - before[0], after[1] - before[1]) > 0.8, 'phone: tapping the ground walks there')

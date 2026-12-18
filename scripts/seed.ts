@@ -11,7 +11,7 @@ import { getFirestore, type WriteBatch } from 'firebase-admin/firestore'
 import { Firestore } from '@google-cloud/firestore'
 import { OAuth2Client } from 'google-auth-library'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../src/lib/demoAccounts'
-import { ACADEMY_ID, buildDemoData } from './demoData'
+import { ACADEMY_ID, DEMO_COLLECTIONS, buildDemoData } from '../functions/src/demoData'
 
 const LIVE_PROJECT = 'academy-world-subbins'
 const live = process.argv.includes('--live')
@@ -56,23 +56,27 @@ async function clearEmulators() {
   }
 }
 
-/** Live: remove only the demo academy's documents, so a re-seed gives a fresh demo. */
-async function clearLiveDemoAcademy() {
-  const collections = ['users', 'students', 'memory', 'lessons', 'schedule', 'trialBookings', 'invoices', 'staffLog', 'reports', 'classes', 'units', 'teacherNotes', 'invites', 'safetyLog', 'usage', 'streaks', 'skills']
+/** Live: remove only the demo academy's documents (including group sessions and their nested turns). */
+export async function clearLiveDemoAcademy(db: ReturnType<typeof getFirestore>) {
   let n = 0
-  for (const c of collections) {
+  for (const c of DEMO_COLLECTIONS) {
     const snap = await db.collection(c).where('academyId', '==', ACADEMY_ID).get()
-    const writer = db.bulkWriter()
-    snap.docs.forEach((d) => void writer.delete(d.ref))
-    await writer.close()
+    if (c === 'groupSessions') {
+      // Nested turns subcollection: recursive delete removes them too.
+      for (const d of snap.docs) await db.recursiveDelete(d.ref)
+    } else {
+      const writer = db.bulkWriter()
+      snap.docs.forEach((d) => void writer.delete(d.ref))
+      await writer.close()
+    }
     n += snap.size
   }
   await db.doc(`academies/${ACADEMY_ID}`).delete()
-  console.log(`Cleared ${n} demo documents from ${LIVE_PROJECT}`)
+  return n
 }
 
 async function main() {
-  if (live) await clearLiveDemoAcademy()
+  if (live) { const n = await clearLiveDemoAcademy(db); console.log(`Cleared ${n} demo documents from ${LIVE_PROJECT}`) }
   else await clearEmulators()
   const data = buildDemoData()
 

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useT } from '../lib/i18n'
+import { calcPricing, parseField, REPORT_MIN, WEEKS, INVOICE_HOURS } from '../lib/pricingCalc'
 import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
 
 // Per student per month (Chris, Dec 15): $20 USD / 25,000 KRW.
@@ -7,10 +8,6 @@ const PRICE_USD = 20
 const PRICE_KRW = 25000
 // Measured usage pattern behind the calculator (README "Business"): about 3 AI lessons a week plus daily missions.
 const LESSONS_PER_MONTH = 12
-// The time the calculator counts as saved, shown to the visitor as assumptions (they can see and judge each one).
-const REPORT_MIN = 10 // minutes a person spends writing one weekly parent report
-const WEEKS = 4.3
-const INVOICE_HOURS = 3 // drafting a month's invoices and chasing the unpaid list
 
 const CONTENT = {
   en: {
@@ -31,7 +28,7 @@ const CONTENT = {
       ['Your owner’s board', 'Classes, practice minutes, students slipping, trials and what the AI staff did'],
       ['Three AI teachers, group classes, units', 'For kids, teens and adults; units drafted from a textbook page'],
     ],
-    allowance: 'Fair use: $5 of AI per student each month, pooled across your academy. That covers a typical month of lessons and daily missions.',
+    allowance: 'Fair use: $5 of AI per student each month, pooled across your academy (at least $25). That covers a typical month of lessons and daily missions. During the free pilot there is also a $150 a month ceiling per academy that the owner cannot raise.',
     cta: 'Start your free pilot',
     demo: 'or take a lesson in the demo first',
     calcKicker: 'Does it pay for itself?',
@@ -45,8 +42,18 @@ const CONTENT = {
     wage: 'Staff cost per hour',
     hoursSaved: 'staff hours back each month',
     hoursValue: (v: string) => `worth ${v}`,
-    keep: (k: number, n: number) => k <= 0 ? 'Pays for itself from the time saved alone.' : `Pays for itself if it keeps ${k} of ${n} students from leaving.`,
+    keep: (k: number, n: number) => k <= 0 ? 'Estimated staff time saved alone covers the cost.' : `Pays for itself if it keeps ${k} of ${n} students from leaving.`,
     keepSub: (pct: string) => `That is ${pct} of your students. Parents who see progress every week tend to stay.`,
+    hoursSavedLabel: 'estimated staff hours back each month',
+    estimateNote: 'Estimated from staff time, not measured money saved. Actual savings depend on what staff do with the time.',
+    impossible: (n: number) => `Even if all ${n} students stayed, the estimated staff time saved does not cover the cost at this tuition.`,
+    invalidBlank: 'Enter your tuition per student to see the break-even.',
+    invalidZero: 'With zero tuition there is no tuition income to compare, so break-even does not apply.',
+    invalidNegTuition: 'Tuition cannot be negative. Enter an amount above zero.',
+    invalidBigTuition: 'That tuition looks unrealistically high. Enter an amount up to 10,000,000.',
+    invalidNegWage: 'Staff cost cannot be negative. Enter 0 or more.',
+    invalidBigWage: 'That hourly cost looks unrealistically high. Enter an amount up to 100,000.',
+    wageBlank: 'Enter a staff cost to value the time',
     assumptions: (n: number) => `Assumes ${REPORT_MIN} minutes to write each weekly report by hand (${n} reports × ${WEEKS} weeks) and ${INVOICE_HOURS} hours a month on invoices and the unpaid list. Parent messages and trial bookings answered after hours are not counted.`,
     currency: (v: number) => `$${Math.round(v).toLocaleString('en-US')}`,
     defTuition: 250,
@@ -80,7 +87,7 @@ const CONTENT = {
       ['원장 보드', '수업, 연습 시간, 주의 학생, 체험 예약, AI 직원의 업무'],
       ['AI 선생님 3명, 그룹 수업, 단원', '어린이·청소년·성인용. 교재 페이지로 단원 초안 작성'],
     ],
-    allowance: '공정 사용: 학생 1명당 월 $5 상당의 AI를 학원 전체가 함께 써요. 수업과 매일 미션을 하는 보통 한 달에 충분해요.',
+    allowance: '공정 사용: 학생 1명당 월 $5 상당의 AI를 학원 전체가 함께 써요(최소 $25). 수업과 매일 미션을 하는 보통 한 달에 충분해요. 무료 파일럿 기간에는 학원당 월 $150 상한도 있어 원장님이 올릴 수 없어요.',
     cta: '무료 파일럿 시작하기',
     demo: '또는 먼저 데모 수업 해 보기',
     calcKicker: '비용만큼 효과가 있을까요?',
@@ -94,8 +101,18 @@ const CONTENT = {
     wage: '직원 시간당 인건비',
     hoursSaved: '매달 돌려받는 직원 시간',
     hoursValue: (v: string) => `${v} 상당`,
-    keep: (k: number, n: number) => k <= 0 ? '절약한 시간만으로도 비용이 해결돼요.' : `학생 ${n}명 중 ${k}명이 그만두지 않으면 비용이 해결돼요.`,
+    keep: (k: number, n: number) => k <= 0 ? '예상 직원 업무 절감 시간만으로도 비용이 해결돼요.' : `학생 ${n}명 중 ${k}명이 그만두지 않으면 비용이 해결돼요.`,
     keepSub: (pct: string) => `학생의 ${pct}예요. 매주 성장을 보는 학부모는 계속 다니는 경우가 많아요.`,
+    hoursSavedLabel: '매달 예상 직원 업무 절감 시간',
+    estimateNote: '직원 시간을 기준으로 한 예상치이며 실제 절감액이 아니에요. 실제 절감은 남는 시간을 어떻게 쓰는지에 따라 달라져요.',
+    impossible: (n: number) => `학생 ${n}명이 모두 남아도 이 수강료로는 예상 직원 업무 절감 시간이 비용을 덮지 못해요.`,
+    invalidBlank: '학생 1명당 수강료를 입력하면 손익분기점을 계산해 드려요.',
+    invalidZero: '수강료가 0이면 비교할 수강 수입이 없어 손익분기점을 계산할 수 없어요.',
+    invalidNegTuition: '수강료는 음수일 수 없어요. 0보다 큰 금액을 입력해 주세요.',
+    invalidBigTuition: '수강료가 너무 큰 것 같아요. 10,000,000 이하로 입력해 주세요.',
+    invalidNegWage: '인건비는 음수일 수 없어요. 0 이상을 입력해 주세요.',
+    invalidBigWage: '시간당 인건비가 너무 큰 것 같아요. 100,000 이하로 입력해 주세요.',
+    wageBlank: '시간의 가치를 계산하려면 인건비를 입력해 주세요',
     assumptions: (n: number) => `주간 리포트를 직접 쓰면 1개당 ${REPORT_MIN}분(${n}개 × ${WEEKS}주), 청구서와 미납 확인에 월 ${INVOICE_HOURS}시간이 든다고 가정했어요. 퇴근 후 학부모 문의와 체험 예약은 계산에 넣지 않았어요.`,
     currency: (v: number) => `₩${(Math.round(v / 1000) * 1000).toLocaleString('ko-KR')}`,
     defTuition: 300000,
@@ -122,16 +139,24 @@ export function PricingPage() {
   const [n, setN] = useState(40)
   const [tuitionIn, setTuition] = useState<string | null>(null)
   const [wageIn, setWage] = useState<string | null>(null)
-  const tuition = Number(tuitionIn ?? c.defTuition) || 0
-  const wage = Number(wageIn ?? c.defWage) || 0
+  // Switching language changes the currency and the default numbers: reset typed inputs to that language's
+  // defaults so a dollar amount is never silently read as won (or the other way around).
+  useEffect(() => { setTuition(null); setWage(null) }, [lang])
   const unit = ko ? PRICE_KRW : PRICE_USD
+  const tuitionRaw = tuitionIn ?? String(c.defTuition)
+  const wageRaw = wageIn ?? String(c.defWage)
+  const res = calcPricing({ students: n, tuition: parseField(tuitionRaw), wage: parseField(wageRaw), pricePerStudent: unit })
   const cost = n * unit
   const monthly = ko ? `₩${cost.toLocaleString('ko-KR')}` : `$${cost.toLocaleString('en-US')}`
   const perLesson = ko ? `₩${Math.round(PRICE_KRW / LESSONS_PER_MONTH).toLocaleString('ko-KR')}` : `$${(PRICE_USD / LESSONS_PER_MONTH).toFixed(2)}`
-  const hours = Math.round((n * REPORT_MIN * WEEKS) / 60 + INVOICE_HOURS)
-  const timeValue = hours * wage
-  const keep = tuition > 0 ? Math.ceil(Math.max(0, cost - timeValue) / tuition) : 0
-  const pct = `${Math.max(1, Math.round((keep / n) * 100))}%`
+  const invalidMsg = res.kind === 'invalid'
+    ? res.reason === 'tuition-blank' ? c.invalidBlank
+      : res.reason === 'tuition-zero' ? c.invalidZero
+      : res.reason === 'tuition-negative' ? c.invalidNegTuition
+      : res.reason === 'tuition-unrealistic' ? c.invalidBigTuition
+      : res.reason === 'wage-negative' ? c.invalidNegWage
+      : c.invalidBigWage
+    : null
   const field = 'mt-1.5 w-full rounded-xl border-0 bg-white/10 px-3 py-2.5 text-lg font-bold text-white ring-1 ring-inset ring-white/15 focus:bg-white/15 focus:ring-2 focus:ring-orange-400'
 
   return (
@@ -207,11 +232,31 @@ export function PricingPage() {
             </div>
 
             <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-4 rounded-2xl bg-emerald-500/10 p-4 ring-1 ring-emerald-400/25">
-              <div className="text-4xl font-extrabold text-emerald-300">{hours}</div>
-              <div className="text-sm leading-snug text-emerald-100">{c.hoursSaved}<br /><span className="font-bold">{c.hoursValue(c.currency(timeValue))}</span></div>
+              <div data-testid="roi-hours" className="text-4xl font-extrabold text-emerald-300">{res.kind === 'ok' ? res.hours : '—'}</div>
+              <div className="text-sm leading-snug text-emerald-100">{c.hoursSavedLabel}<br />
+                <span className="font-bold">{res.kind === 'ok' ? (res.wageGiven ? c.hoursValue(c.currency(res.timeValue)) : c.wageBlank) : '—'}</span>
+                {res.kind === 'ok' && <span className="block text-[11px] font-normal text-emerald-200/80">{c.estimateNote}</span>}
+              </div>
             </div>
-            <div data-testid="roi-result" className="mt-4 text-lg font-extrabold leading-snug [text-wrap:balance]">{c.keep(keep, n)}</div>
-            {keep > 0 && <div className="mt-1 text-sm text-slate-400">{c.keepSub(pct)}</div>}
+            {res.kind === 'invalid' ? (
+              <div data-testid="roi-result" data-invalid={res.reason} role="status" className="mt-4 text-base font-bold leading-snug text-amber-200 [text-wrap:balance]">{invalidMsg}</div>
+            ) : res.coveredByTime ? (
+              <>
+                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug text-emerald-200 [text-wrap:balance]">{c.keep(0, res.students)}</div>
+                <div className="mt-1 text-sm text-slate-400">{c.estimateNote}</div>
+              </>
+            ) : res.impossible ? (
+              <>
+                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug text-amber-200 [text-wrap:balance]">{c.impossible(res.students)}</div>
+                <div className="mt-1 text-sm text-slate-400">{c.estimateNote}</div>
+              </>
+            ) : (
+              <>
+                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug [text-wrap:balance]">{c.keep(res.keep, res.students)}</div>
+                <div className="mt-1 text-sm text-slate-400">{c.keepSub(`${res.pct}%`)}</div>
+                <div className="mt-1 text-xs text-slate-500">{c.estimateNote}</div>
+              </>
+            )}
             <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-relaxed text-slate-500">{c.assumptions(n)}</p>
           </div>
         </div>

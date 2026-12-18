@@ -1,5 +1,5 @@
 import { friendlyError } from '../lib/errors'
-import { collection, doc, onSnapshot, query, updateDoc, where, type DocumentData } from 'firebase/firestore'
+import { collection, doc, onSnapshot, query, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import { db, functions } from '../lib/firebase'
@@ -48,17 +48,22 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
   const [source, setSource] = useState('')
   const [busy, setBusy] = useState<'draft' | 'photo' | 'save' | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [msgErr, setMsgErr] = useState(false)
+  const [loadErr, setLoadErr] = useState(false)
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     if (!a) return
+    setLoadErr(false)
+    const onErr = (e: unknown) => { console.error(e); setLoadErr(true) }
     const u1 = onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => {
       const list: Doc[] = s.docs.map((d) => ({ id: d.id, ...d.data() }) as Doc).sort((x, y) => String(x.name).localeCompare(String(y.name)))
       setClasses(list)
       setClassId((cur) => cur ?? list[0]?.id ?? null)
-    })
-    const u2 = onSnapshot(query(collection(db, 'units'), where('academyId', '==', a)), (s) => setUnits(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
+    }, onErr)
+    const u2 = onSnapshot(query(collection(db, 'units'), where('academyId', '==', a)), (s) => setUnits(s.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr)
     return () => (u1(), u2())
-  }, [a])
+  }, [a, tick])
 
   const cls = classes.find((c) => c.id === classId)
   const classUnits = useMemo(() => units.filter((u) => u.classId === classId).sort((x, y) => (x.week ?? 0) - (y.week ?? 0)), [units, classId])
@@ -81,29 +86,50 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cls, classUnits, unitId, autoOpened])
 
+  const unitFields = () => (form ? {
+    title: form.title.trim(),
+    grammarPoint: { name: form.grammarName.trim(), explanation: form.explanation.trim(), examples: lines(form.examples) },
+    targetPhrases: lines(form.phrases),
+    vocabulary: form.vocabulary.split(',').map((x) => x.trim()).filter(Boolean),
+    practicePrompts: lines(form.prompts),
+  } : {})
   const save = async (patch: Record<string, unknown> = {}) => {
-    if (!unit || !form) return
+    if (!unit || !form) return false
     setBusy('save')
+    setMsgErr(false)
     try {
-      await updateDoc(doc(db, 'units', unit.id), {
-        title: form.title.trim(),
-        grammarPoint: { name: form.grammarName.trim(), explanation: form.explanation.trim(), examples: lines(form.examples) },
-        targetPhrases: lines(form.phrases),
-        vocabulary: form.vocabulary.split(',').map((x) => x.trim()).filter(Boolean),
-        practicePrompts: lines(form.prompts),
-        ...patch,
-      })
+      await updateDoc(doc(db, 'units', unit.id), { ...unitFields(), ...patch })
       setMsg(t('saved'))
+      return true
+    } catch (e) {
+      console.error(e)
+      setMsgErr(true)
+      setMsg(friendlyError(e, t))
+      return false
     } finally {
       setBusy(null)
     }
   }
 
+  // Publish + assign in one atomic batch: either both happen or neither does, so a partial failure can never leave
+  // a draft assigned as this week's unit (or a published unit that was never assigned).
   const makeCurrent = async () => {
-    if (!unit || !cls) return
-    if (unit.status !== 'published') await save({ status: 'published' })
-    await updateDoc(doc(db, 'classes', cls.id), { currentUnitId: unit.id })
-    setMsg(t('nowCurrent'))
+    if (!unit || !cls || !form) return
+    setBusy('save')
+    setMsgErr(false)
+    try {
+      const batch = writeBatch(db)
+      batch.update(doc(db, 'units', unit.id), { ...unitFields(), ...(unit.status !== 'published' ? { status: 'published' } : {}) })
+      batch.update(doc(db, 'classes', cls.id), { currentUnitId: unit.id })
+      await batch.commit()
+      setMsg(t('nowCurrent'))
+    } catch (e) {
+      console.error(e)
+      setMsgErr(true)
+      setMsg(friendlyError(e, t))
+    } finally {
+      setBusy(null)
+    }
   }
 
   const draft = async (photo?: File) => {
@@ -125,9 +151,11 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
       if (!photo) setSource('')
       setUnitId(r.unitId)
       setForm(null)
+      setMsgErr(false)
       setMsg(`${t('drafted')} ${((performance.now() - t0) / 1000).toFixed(1)}s. ${t('reviewThenPublish')}`)
     } catch (e) {
       console.error(e)
+      setMsgErr(true)
       setMsg(friendlyError(e, t))
     } finally {
       setBusy(null)
@@ -146,6 +174,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
         <div className="text-xl font-extrabold">📚 {t('weeklyUnits')}</div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
+      {loadErr && <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-red-50 px-4 py-2 text-sm text-red-800"><span>{t('loadFailed')}</span><button onClick={() => setTick((n) => n + 1)} className="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{t('retry')}</button></div>}
       <div className="flex gap-2 border-b bg-white px-4 py-2">
         {classes.map((c) => (
           <button key={c.id} data-testid={`class-tab-${c.id}`} onClick={() => (setClassId(c.id), setUnitId(null), setForm(null))}
@@ -190,7 +219,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="rounded-xl bg-white p-4 shadow-sm">
-          {msg && <div data-testid="units-msg" className="mb-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{msg}</div>}
+          {msg && <div data-testid="units-msg" role={msgErr ? 'alert' : 'status'} className={`mb-2 rounded-lg px-3 py-2 text-sm ${msgErr ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'}`}>{msg}</div>}
           {!unit || !form ? (
             <div className="text-sm text-slate-400">{t('pickUnit')}</div>
           ) : (

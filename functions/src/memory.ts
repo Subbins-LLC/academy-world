@@ -50,12 +50,14 @@ Return {"level": "Pre-A1" | "A1" | "A2" | "B1" | "B2", "reason": "one short sent
 }
 
 interface FinishInput {
-  turns?: { who: 'teacher' | 'student'; text: string; fix?: { better: string; why: string }; flagged?: boolean }[]
+  turns?: { who: 'teacher' | 'student'; text: string; fix?: { better: string; why: string }; flagged?: boolean; ok?: boolean }[]
   score?: number
   startedAt?: number
   latencies?: number[]
   studentId?: string
   lessonType?: string
+  /** One key per lesson from the browser, so a retried save is idempotent. */
+  lessonKey?: string
 }
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -122,53 +124,132 @@ Return JSON with exactly these keys:
   }
 }
 
+/** Notes used when the memory model is temporarily unavailable, so a completed lesson is never lost. */
+export function fallbackNotes(
+  turns: { who: string; text: string; fix?: { better: string; why: string } }[],
+  memory: Record<string, unknown> | null,
+): LessonNotes {
+  const said = turns.filter((t) => t.who === 'student')
+  const fixed = said.filter((t) => t.fix)
+  const first = said[0]?.text ?? ''
+  const lastFix = fixed[fixed.length - 1]?.fix?.better ?? ''
+  const m = memory ?? {}
+  const oldMistakes = Array.isArray(m.mistakes) ? (m.mistakes as unknown[]).map((x) => clip(x, 140)).filter(Boolean) : []
+  const oldInterests = Array.isArray(m.interests) ? (m.interests as unknown[]).map((x) => clip(x, 40)).filter(Boolean) : []
+  return {
+    summary: clip(`Said "${first}"${lastFix ? ` and practised "${lastFix}"` : ''}.`, 240),
+    improved: fixed.length ? 'Tried the corrected sentences.' : 'Answered in full sentences.',
+    needsWork: lastFix ? `Keep practising: "${lastFix}".` : 'Keep building longer answers.',
+    nextGoal: clip(m.nextGoal, 200) || 'Practise one more conversation next time.',
+    newPhrase: '',
+    mistakes: oldMistakes.slice(0, 4),
+    interests: oldInterests.slice(0, 5),
+  }
+}
+
+interface NotesView { summary: string; improved: string; needsWork: string; nextGoal: string; newPhrase: string }
+interface SavedLessonResult { lessonId: string; notes: NotesView; minutes: number; placement: { level: string; reason: string } | null; habit: { streak: number; newBadges: string[] } | null; fallbackNotes?: boolean }
+
 export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
   const who = resolveStudent(req)
   await rateLimit(req, RATE_LIMITS.finish)
   const data = (req.data ?? {}) as FinishInput
-  const turns = (Array.isArray(data.turns) ? data.turns : [])
+  type SavedTurn = { who: 'student' | 'teacher'; text: string; fix?: { better: string; why: string }; flagged?: boolean; ok?: boolean }
+  const turns: SavedTurn[] = (Array.isArray(data.turns) ? data.turns : [])
     .slice(0, 40)
     // Saved transcripts never keep personal details (phone numbers, addresses...).
-    .map((t) => ({ who: t.who === 'student' ? 'student' : 'teacher', text: redactPII(clip(t.text, 400)).clean, ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.flagged ? { flagged: true } : {}) }))
+    .map((t): SavedTurn => {
+      // A message the safety filter blocked is never kept or sent on: it stays marked as flagged, without its text.
+      const who: SavedTurn['who'] = t.who === 'student' ? 'student' : 'teacher'
+      if (t.flagged) return { who, text: '[message removed by the safety filter]', flagged: true }
+      return { who, text: redactPII(clip(t.text, 400)).clean, ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.ok ? { ok: true } : {}) }
+    })
     .filter((t) => t.text)
   const studentTurns = turns.filter((t) => t.who === 'student')
   if (studentTurns.length === 0) throw new HttpsError('failed-precondition', 'Nothing to save yet')
+
+  const db = getFirestore()
+  // Idempotent save: the browser sends a lesson key (one per lesson). A retry after a dropped connection finds the
+  // saved lesson and returns it instead of writing a second lesson or counting the mission twice.
+  const key = typeof data.lessonKey === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(data.lessonKey) ? data.lessonKey : ''
+  const lessonRef = key ? db.doc(`lessons/${who.studentId}-${key}`) : db.collection('lessons').doc()
+  if (key) {
+    const prev = await lessonRef.get()
+    if (prev.exists && prev.get('studentId') === who.studentId) {
+      const p = prev.data()!
+      const saved: SavedLessonResult = {
+        lessonId: lessonRef.id,
+        notes: { summary: String(p.summary ?? ''), improved: String(p.improved ?? ''), needsWork: String(p.needsWork ?? ''), nextGoal: String(p.nextGoal ?? ''), newPhrase: String(p.newPhrase ?? '') },
+        minutes: Number(p.minutes) || 1,
+        placement: (p.placement as { level: string; reason: string } | undefined) ?? null,
+        habit: p.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key) : null,
+        fallbackNotes: Boolean(p.notesFallback),
+      }
+      return saved
+    }
+  }
 
   await checkCap(who.academyId)
   if (data.lessonType === 'mission') await checkDailyLimit(who.academyId, who.studentId)
   const ctx = await loadStudent(who.studentId, true)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   const score = Math.max(0, Math.min(1000, Math.round(Number(data.score) || 0)))
-  const corrections = turns.filter((t) => t.fix).map((t) => `"${t.text}" -> "${t.fix!.better}"`)
-  const transcript = turns.map((t) => `${t.who === 'teacher' ? 'Teacher' : ctx.firstName}: ${t.text}`).join('\n')
+  // Only turns that actually reached the AI teacher go to the notes model (blocked turns are left out).
+  const notesTurns = turns.filter((t) => !(t as { flagged?: boolean }).flagged)
+  const corrections = notesTurns.filter((t) => t.fix).map((t) => `"${t.text}" -> "${t.fix!.better}"`)
+  const transcript = notesTurns.map((t) => `${t.who === 'teacher' ? 'Teacher' : ctx.firstName}: ${t.text}`).join('\n')
 
   const unitLine = ctx.unit ? `This week's unit: "${ctx.unit.title}" (grammar: ${ctx.unit.grammarPoint.name}).` : ''
   const tMem0 = Date.now()
-  const placement = data.lessonType === 'placement' ? await assessLevel(ctx.firstName, transcript) : null
-  const notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, `${unitLine}\n${transcript}`, corrections, score)
+  // A temporary AI provider failure must never throw away a completed lesson: fall back to simple, honest notes.
+  let placement: { level: string; reason: string } | null = null
+  if (data.lessonType === 'placement') {
+    try {
+      placement = await assessLevel(ctx.firstName, transcript)
+    } catch (e) {
+      console.warn(`[finishLesson] placement model failed, keeping the current level: ${(e as Error).message}`)
+    }
+  }
+  let notes: LessonNotes
+  let notesFallback = false
+  try {
+    notes = await writeNotes({ firstName: ctx.firstName, memory: ctx.memory as Record<string, unknown> | null }, `${unitLine}\n${transcript}`, corrections, score)
+  } catch (e) {
+    console.warn(`[finishLesson] memory model failed, saving the lesson with fallback notes: ${(e as Error).message}`)
+    notes = fallbackNotes(notesTurns, ctx.memory as Record<string, unknown> | null)
+    notesFallback = true
+  }
 
-  const db = getFirestore()
   const now = Timestamp.now()
   const startedAt = Number(data.startedAt) || Date.now()
   const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000))
   const studentDoc = await db.doc(`students/${who.studentId}`).get()
   const parentIds = (studentDoc.get('parentIds') as string[]) ?? []
-  const lessonRef = db.collection('lessons').doc(`${who.studentId}-${now.toMillis()}`)
   const lats = (Array.isArray(data.latencies) ? data.latencies : []).map(Number).filter((n) => n > 0 && n < 60000)
 
+  const fixCount = turns.filter((t) => t.fix).length
+  const okCount = turns.filter((t) => t.ok).length
+  // Flagged moments for the teacher's room: the safety filter stepped in, or a completed lesson where every
+  // sentence needed correcting. Incomplete lessons and group sessions never raise a flag.
+  const flagged = turns.some((t) => (t as { flagged?: boolean }).flagged)
+  const lowPerformance = minutes >= 2 && studentTurns.length >= 3 && fixCount >= 3 && fixCount >= studentTurns.length && okCount === 0
+  const flagReason = flagged ? 'The content filter stepped in during this lesson.' : lowPerformance ? 'Every sentence needed correcting; may need easier practice.' : null
+
   const prevLessons = ((ctx.memory?.lastLessons ?? []) as { date?: unknown; summary: string; score?: number }[]).slice(0, 2)
-  await db.runTransaction(async (tx) => {
+  const existingLesson = await db.runTransaction(async (tx) => {
+    const cur = await tx.get(lessonRef)
+    // Two saves racing with the same key: the second one sees the first one's lesson and returns it untouched.
+    if (cur.exists) return cur.data() as Record<string, unknown>
     tx.set(lessonRef, {
       academyId: who.academyId, studentId: who.studentId, parentIds, date: now, minutes, source: 'live',
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
       unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
       lessonType: clip(data.lessonType ?? 'unit', 30), level: placement?.level ?? ctx.level,
+      ...(key ? { clientKey: key } : {}),
       ...(placement ? { placement } : {}),
       teacherNoteIds: ctx.teacherNotes.map((n) => n.id),
-      // Flagged moments for the teacher's room: the safety filter stepped in, or the lesson went badly.
-      ...(turns.some((t) => (t as { flagged?: boolean }).flagged)
-        ? { flagged: true, flagReason: 'The content filter stepped in during this lesson.' }
-        : score < 15 && studentTurns.length >= 3 ? { flagged: true, flagReason: 'Very low score; may need easier practice.' } : {}),
+      ...(flagReason ? { flagged: true, flagReason } : {}),
+      ...(notesFallback ? { notesFallback: true } : {}),
       score, summary: notes.summary, improved: notes.improved, needsWork: notes.needsWork, nextGoal: notes.nextGoal, newPhrase: notes.newPhrase,
       avgReplyMs: lats.length ? Math.round(lats.reduce((a, b) => a + b, 0) / lats.length) : null,
     })
@@ -193,7 +274,19 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
       academyId: who.academyId, at: now, who: 'teacher',
       what: `Finished a ${minutes}-minute lesson with ${ctx.firstName} (score ${score}, ${corrections.length} corrections) and updated memory`,
     })
+    return null
   })
+  if (existingLesson) {
+    // Lost a race with an identical save: return what the winner stored.
+    const saved: SavedLessonResult = {
+      lessonId: lessonRef.id,
+      notes: { summary: String(existingLesson.summary ?? ''), improved: String(existingLesson.improved ?? ''), needsWork: String(existingLesson.needsWork ?? ''), nextGoal: String(existingLesson.nextGoal ?? ''), newPhrase: String(existingLesson.newPhrase ?? '') },
+      minutes: Number(existingLesson.minutes) || minutes,
+      placement: (existingLesson.placement as { level: string; reason: string } | undefined) ?? null,
+      habit: data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null,
+    }
+    return saved
+  }
   // Skill map (Phase 12): from this lesson's evidence.
   void updateSkills(who.academyId, who.studentId, lessonRef.id, {
     corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
@@ -205,7 +298,8 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
     tokensIn: estimateTokens(transcript) + 400, tokensOut: 250, lessonMinutes: minutes,
     firstMs: Date.now() - tMem0,
   })
-  // Practice habits (Phase 13): a finished mission counts for today's streak.
-  const habit = data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId) : null
-  return { lessonId: lessonRef.id, notes, minutes, placement, habit }
+  // Practice habits (Phase 13): a finished mission counts for today's streak. Keyed by the lesson key so a retry
+  // can never count the same mission twice.
+  const habit = data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null
+  return { lessonId: lessonRef.id, notes, minutes, placement, habit, fallbackNotes: notesFallback }
 })

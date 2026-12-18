@@ -35,6 +35,7 @@ export function Join({ code }: { code: string }) {
   function friendly(e: unknown) {
     const c = String((e as { code?: string }).code ?? '')
     if (c.endsWith('not-found')) return t('inviteInvalid')
+    if (c.endsWith('already-exists')) return t('inviteUsed')
     if (c.endsWith('failed-precondition')) return t('inviteOtherAcademy')
     return t('inviteFailed')
   }

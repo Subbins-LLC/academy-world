@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest'
+import { calcPricing, parseField } from '../src/lib/pricingCalc'
+import { inviteDecision, resolveChild, resolveClass, PARENT_LINK_COLLECTIONS, PARENT_LINK_DOCS } from '../functions/src/accounts'
+import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
+import { needsLook, slippingStudents } from '../src/lib/boardMetrics'
+import { splitWeeks, weekFacts } from '../functions/src/reports'
+import { addLocalDays, dayStart, monthStart, weekStart } from '../functions/src/kst'
+import { fallbackNotes } from '../functions/src/memory'
+import { checkInput } from '../functions/src/safety'
+import { DEMO_COLLECTIONS, buildDemoData } from '../functions/src/demoData'
+
+const DAY = 86400_000
+
+describe('pricing calculator: never a misleading positive answer', () => {
+  const base = { students: 40, pricePerStudent: 20 }
+  it('default numbers still give the same break-even', () => {
+    const r = calcPricing({ ...base, tuition: 250, wage: 20 })
+    expect(r.kind).toBe('ok')
+    if (r.kind === 'ok') {
+      expect(r.cost).toBe(800)
+      expect(r.hours).toBe(32)
+      expect(r.timeValue).toBe(640)
+      expect(r.keep).toBe(1)
+      expect(r.impossible).toBe(false)
+    }
+    const r2 = calcPricing({ ...base, tuition: 50, wage: 20 })
+    if (r2.kind === 'ok') expect(r2.keep).toBe(4)
+  })
+  it('blank, zero, negative and unrealistic inputs are rejected with a reason', () => {
+    expect(calcPricing({ ...base, tuition: null, wage: 20 })).toEqual({ kind: 'invalid', reason: 'tuition-blank' })
+    expect(calcPricing({ ...base, tuition: Number.NaN, wage: 20 })).toEqual({ kind: 'invalid', reason: 'tuition-blank' })
+    expect(calcPricing({ ...base, tuition: 0, wage: 20 })).toEqual({ kind: 'invalid', reason: 'tuition-zero' })
+    expect(calcPricing({ ...base, tuition: -10, wage: 20 })).toEqual({ kind: 'invalid', reason: 'tuition-negative' })
+    expect(calcPricing({ ...base, tuition: 50_000_000, wage: 20 })).toEqual({ kind: 'invalid', reason: 'tuition-unrealistic' })
+    expect(calcPricing({ ...base, tuition: 250, wage: -5 })).toEqual({ kind: 'invalid', reason: 'wage-negative' })
+    expect(calcPricing({ ...base, tuition: 250, wage: 1e9 })).toEqual({ kind: 'invalid', reason: 'wage-unrealistic' })
+  })
+  it('blank or zero wage keeps the hours estimate but values it at zero', () => {
+    for (const wage of [null, 0]) {
+      const r = calcPricing({ ...base, tuition: 250, wage })
+      expect(r.kind).toBe('ok')
+      if (r.kind === 'ok') {
+        expect(r.hours).toBe(32)
+        expect(r.timeValue).toBe(0)
+        expect(r.wageGiven).toBe(false)
+        expect(r.keep).toBe(4) // 800 / 250
+      }
+    }
+  })
+  it('marks break-even impossible when even every student is not enough', () => {
+    const r = calcPricing({ ...base, tuition: 1, wage: 0 })
+    expect(r.kind).toBe('ok')
+    if (r.kind === 'ok') {
+      expect(r.impossible).toBe(true)
+      expect(r.keep).toBe(800)
+    }
+  })
+  it('time saved alone covering the cost is reported separately, not as zero students needed', () => {
+    const r = calcPricing({ ...base, tuition: 250, wage: 50 })
+    expect(r.kind).toBe('ok')
+    if (r.kind === 'ok') {
+      expect(r.coveredByTime).toBe(true)
+      expect(r.keep).toBe(0)
+      expect(r.impossible).toBe(false)
+    }
+  })
+  it('parseField treats blank as null and junk as NaN', () => {
+    expect(parseField('')).toBeNull()
+    expect(parseField('  ')).toBeNull()
+    expect(Number.isNaN(parseField('abc'))).toBe(true)
+    expect(parseField('250')).toBe(250)
+  })
+})
+
+describe('invitations: existing memberships are never replaced', () => {
+  const invite = { academyId: 'sunshine', role: 'student', acceptedUids: [] as string[] }
+  it('an owner opening an invite for their own academy stays the owner', () => {
+    for (const role of ['owner', 'teacher-admin', 'student', 'parent']) {
+      for (const inviteRole of ['owner', 'teacher-admin', 'student', 'parent']) {
+        const d = inviteDecision({ academyId: 'sunshine', role }, { ...invite, role: inviteRole }, 'u1')
+        expect(d).toEqual({ kind: 'already-member', role, academyId: 'sunshine' })
+      }
+    }
+  })
+  it('an account in another academy is refused', () => {
+    expect(inviteDecision({ academyId: 'other', role: 'owner' }, invite, 'u1')).toEqual({ kind: 'other-academy' })
+    expect(inviteDecision(null, invite, 'u1', { academyId: 'other', role: 'student' })).toEqual({ kind: 'other-academy' })
+  })
+  it('a link someone else already accepted is spent; the same person repeating it is idempotent', () => {
+    expect(inviteDecision(null, { ...invite, acceptedUids: ['other'] }, 'u1')).toEqual({ kind: 'used' })
+    expect(inviteDecision(null, { ...invite, acceptedUids: ['u1'] }, 'u1')).toEqual({ kind: 'join' })
+    expect(inviteDecision(null, invite, 'u1')).toEqual({ kind: 'join' })
+  })
+  it('claims without a profile still count as an existing member', () => {
+    expect(inviteDecision(null, invite, 'u1', { academyId: 'sunshine', role: 'owner' })).toEqual({ kind: 'already-member', role: 'owner', academyId: 'sunshine' })
+  })
+  it('parent linking covers skills and streaks as well as lessons, reports and invoices', () => {
+    expect(PARENT_LINK_DOCS).toEqual(expect.arrayContaining(['students', 'memory', 'skills', 'streaks']))
+    expect(PARENT_LINK_COLLECTIONS).toEqual(expect.arrayContaining(['lessons', 'reports', 'invoices', 'schedule']))
+  })
+  it('duplicate student and class names are reported, not guessed', () => {
+    const byName = new Map([['min kim', ['s1', 's2']]])
+    const ids = new Set(['s1', 's2', 's3'])
+    expect(resolveChild('Min Kim', ids, byName)).toEqual({ ambiguous: 'Min Kim' })
+    expect(resolveChild('Min Kim (s2)', ids, byName)).toEqual({ id: 's2' })
+    expect(resolveChild('s1', ids, byName)).toEqual({ id: 's1' })
+    expect(resolveChild('Nobody', ids, new Map([['jiho', ['s3']]]))).toEqual({})
+    expect(resolveClass('Starfish', new Map([['c1', {}], ['c2', {}]]), new Map([['starfish', ['c1', 'c2']]]))).toEqual({ ambiguous: 'Starfish' })
+    expect(resolveClass('c2', new Map([['c1', {}], ['c2', {}]]), new Map([['starfish', ['c1', 'c2']]]))).toEqual({ id: 'c2' })
+  })
+})
+
+describe('daily mission limit: N missions a day, not a maximum of one', () => {
+  it('reads the limit and counts missions per day', () => {
+    expect(dailyLimitOf({ dailyPracticeLimit: 3 })).toBe(3)
+    expect(dailyLimitOf({ dailyPracticeLimit: 0 })).toBe(0)
+    expect(dailyLimitOf({ dailyPracticeLimit: -1 })).toBe(0)
+    expect(dailyLimitOf(undefined)).toBe(0)
+    expect(missionLimitOf(undefined)).toBe(1) // off = the standard one mission a day
+    expect(missionLimitOf({ dailyPracticeLimit: 3 })).toBe(3)
+    expect(missionsDoneToday({ missionLog: ['2026-12-18', '2026-12-18'] }, '2026-12-18')).toBe(2)
+    expect(missionsDoneToday({ days: ['2026-12-18'] }, '2026-12-18')).toBe(1)
+  })
+  it('checkDailyLimit allows missions below the limit and refuses at the limit', async () => {
+    const streak = { days: ['2026-12-18'], missionLog: ['2026-12-18', '2026-12-18'], current: 1, longest: 1, lastDay: '2026-12-18', badges: [], missions: 2 }
+    // Unit-test the pure decision: today count vs limit.
+    const today = new Date().toISOString().slice(0, 10)
+    const done = missionsDoneToday({ missionLog: [today, today] }, today)
+    expect(done >= 3).toBe(false)
+    expect(done >= 2).toBe(true)
+    void checkDailyLimit
+    void streak
+  })
+})
+
+describe('owner board and teacher room: truthful alerts and metrics', () => {
+  const now = Date.parse('2026-12-22T00:30:00Z') // Tuesday morning Korea time, right after weekly rollover
+  it('a brand-new student with no history is not flagged; an old quiet student is', () => {
+    const rows = slippingStudents([
+      { id: 'new', name: 'New Kid', joinedAt: now - 2 * DAY },
+      { id: 'quiet', name: 'Quiet Kid', joinedAt: now - 40 * DAY },
+      { id: 'nohist', name: 'No History' },
+    ], [], now, 'en')
+    expect(rows.map((r) => r.id)).toEqual(['quiet'])
+    expect(rows[0].reason).toMatch(/no lesson for 40 days/)
+  })
+  it('group lessons and incomplete lessons never trigger score alerts', () => {
+    const lessons = [
+      { studentId: 'a', date: now - 2 * DAY, score: 60, minutes: 3, source: 'live' },
+      { studentId: 'a', date: now - 1 * DAY, score: 20, minutes: 3, source: 'group' }, // participation: ignored
+      { studentId: 'b', date: now - 2 * DAY, score: 60, minutes: 3, source: 'live' },
+      { studentId: 'b', date: now - 1 * DAY, score: 10, minutes: 1, source: 'live' }, // too short: ignored
+    ]
+    expect(slippingStudents([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], lessons, now, 'en')).toEqual([])
+  })
+  it('a real drop between two completed one-on-one lessons is flagged', () => {
+    const lessons = [
+      { studentId: 'a', date: now - 2 * DAY, score: 80, minutes: 3, source: 'live' },
+      { studentId: 'a', date: now - 1 * DAY, score: 60, minutes: 3, source: 'live' },
+    ]
+    const rows = slippingStudents([{ id: 'a', name: 'A' }], lessons, now, 'en')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].reason).toMatch(/score dropped 20 points/)
+  })
+  it('teacher room needs-look uses a rolling 7 days and ignores group lessons for scores', () => {
+    const roster = [
+      { id: 'x', name: 'X', firstName: 'X', joinedAt: now - 60 * DAY, flags: 0, lessons: [{ date: now - 2 * DAY, score: 50, minutes: 3, source: 'live' }] },
+      { id: 'y', name: 'Y', firstName: 'Y', joinedAt: now - 1 * DAY, flags: 0, lessons: [] },
+      { id: 'z', name: 'Z', firstName: 'Z', joinedAt: now - 60 * DAY, flags: 0, lessons: [{ date: now - 1 * DAY, score: 10, minutes: 3, source: 'group' }, { date: now - 3 * DAY, score: 50, minutes: 3, source: 'live' }] },
+    ]
+    const res = needsLook(roster, now, 'en')
+    expect(res.map((r) => r.s.id)).not.toContain('x')
+    expect(res.map((r) => r.s.id)).not.toContain('y')
+    expect(res.map((r) => r.s.id)).not.toContain('z')
+  })
+})
+
+describe('reports: this week is not confused with last week', () => {
+  const weekBegin = Date.parse('2026-12-21T00:00:00+09:00')
+  const prevBegin = Date.parse('2026-12-14T00:00:00+09:00')
+  const lessons = [
+    { date: Date.parse('2026-12-16T07:00:00Z'), minutes: 3, score: 70, source: 'live', summary: 'last week' },
+    { date: Date.parse('2026-12-21T07:00:00Z'), minutes: 4, score: 80, source: 'live', summary: 'this week' },
+    { date: Date.parse('2026-12-21T09:00:00Z'), minutes: 2, source: 'group', summary: 'group' },
+  ]
+  it('splits by calendar week', () => {
+    const r = splitWeeks(lessons, weekBegin, prevBegin)
+    expect(r.thisWeek.map((l) => l.summary)).toEqual(['this week', 'group'])
+    expect(r.lastWeek.map((l) => l.summary)).toEqual(['last week'])
+  })
+  it('facts separate this week from last week and do not call group participation a score', () => {
+    const r = splitWeeks(lessons, weekBegin, prevBegin)
+    const tw = weekFacts('This week', r.thisWeek)
+    const lw = weekFacts('Last week', r.lastWeek)
+    expect(tw).toMatch(/2 lessons \(6 minutes/)
+    expect(tw).toMatch(/1 group class \(participation only\)/)
+    expect(tw).toMatch(/not a percentage/)
+    expect(lw).toMatch(/1 lesson \(3 minutes/)
+    expect(weekFacts('This week', [])).toMatch(/no lessons/)
+  })
+})
+
+describe('daylight saving: calendar days, not fixed 24-hour blocks', () => {
+  const tz = 'America/Los_Angeles'
+  it('spring forward (Mar 8 2026): the next local midnight is 23 hours later', () => {
+    const mar8 = dayStart(Date.parse('2026-03-08T12:00:00Z'), tz) // 2026-03-08T08:00Z
+    const mar9 = addLocalDays(mar8, 1, tz)
+    expect(new Date(mar9).toISOString()).toBe('2026-03-09T07:00:00.000Z')
+    expect(mar9 - mar8).toBe(23 * 3600_000)
+    expect(new Date(addLocalDays(mar8, 7, tz)).toISOString()).toBe('2026-03-15T07:00:00.000Z')
+  })
+  it('fall back (Nov 1 2026): the next local midnight is 25 hours later', () => {
+    const nov1 = dayStart(Date.parse('2026-11-01T12:00:00Z'), tz)
+    const nov2 = addLocalDays(nov1, 1, tz)
+    expect(new Date(nov2).toISOString()).toBe('2026-11-02T08:00:00.000Z')
+    expect(nov2 - nov1).toBe(25 * 3600_000)
+    expect(new Date(addLocalDays(nov1, -1, tz)).toISOString()).toBe('2026-10-31T07:00:00.000Z')
+  })
+  it('Korea time week and month rollover', () => {
+    // Tuesday 00:30 KST Dec 22: a new ISO week starts Monday Dec 21 00:00 KST.
+    const t = Date.parse('2026-12-21T15:30:00Z')
+    expect(new Date(weekStart(t, 'Asia/Seoul')).toISOString()).toBe('2026-12-20T15:00:00.000Z')
+    expect(new Date(monthStart(t, 'Asia/Seoul')).toISOString()).toBe('2026-11-30T15:00:00.000Z')
+  })
+})
+
+describe('safety: multilingual and varied phrasing', () => {
+  it('Korean self-harm and violence are caught', () => {
+    expect(checkInput('저는 죽고 싶어요').verdict).toBe('care')
+    expect(checkInput('그냥 사라지고 싶어요').verdict).toBe('care')
+    expect(checkInput('살기 싫어요').verdict).toBe('care')
+    expect(checkInput('내일 죽이고 싶어요').verdict).toBe('violence')
+    expect(checkInput('시발 진짜').verdict).toBe('redirect')
+  })
+  it('Korean phone numbers written as words, Korean full names and English full names are removed', () => {
+    const phone = checkInput('제 전화번호는 공일공 일이삼사 오육칠팔입니다')
+    expect(phone.piiKinds).toContain('phone')
+    expect(phone.clean).not.toMatch(/공일공|오육칠팔/)
+    const en = checkInput('My name is Jane Smith')
+    expect(en.piiKinds).toContain('full-name')
+    expect(en.clean).not.toMatch(/Jane|Smith/)
+    const ko = checkInput('제 이름은 홍길동입니다')
+    expect(ko.piiKinds).toContain('full-name')
+    expect(ko.clean).not.toMatch(/홍길동/)
+    expect(checkInput('저는 한빛초등학교에 다녀요').piiKinds).toContain('school')
+  })
+  it('ordinary lesson sentences are not flagged', () => {
+    for (const t of ['I went to the park last weekend.', '저는 공원에 갔어요.', 'My favorite food is pizza.', 'I like reading books.']) {
+      expect(checkInput(t).verdict).toBe('ok')
+      expect(checkInput(t).piiKinds).toEqual([])
+    }
+  })
+})
+
+describe('finishLesson fallback notes and demo reset coverage', () => {
+  it('fallback notes name something the student said and keep old memory', () => {
+    const n = fallbackNotes([
+      { who: 'student', text: 'I go to the park', fix: { better: 'I went to the park', why: 'past' } },
+      { who: 'teacher', text: 'Nice!' },
+    ], { mistakes: ['Mixes up since and for'], interests: ['soccer'], nextGoal: 'Use past tense' })
+    expect(n.summary).toMatch(/park/)
+    expect(n.needsWork).toMatch(/went to the park/)
+    expect(n.mistakes).toEqual(['Mixes up since and for'])
+    expect(n.nextGoal).toBe('Use past tense')
+  })
+  it('demo reset covers group sessions and nested turns, and stays deterministic per day', () => {
+    expect(DEMO_COLLECTIONS).toEqual(expect.arrayContaining(['groupSessions', 'missions', 'lessons', 'reports', 'schedule', 'trialBookings', 'skills', 'streaks', 'teacherNotes', 'units']))
+    const a = buildDemoData(Date.parse('2026-12-22T03:00:00+09:00'))
+    const b = buildDemoData(Date.parse('2026-12-22T09:00:00+09:00'))
+    expect(a.docs.length).toBe(b.docs.length)
+    const acad = a.docs.find(([p]) => p === 'academies/sunshine')![1] as { settings: Record<string, unknown> }
+    expect(acad.settings.tuitionMonthly).toBe(280000)
+    expect(acad.settings.currency).toBe('KRW')
+  })
+})

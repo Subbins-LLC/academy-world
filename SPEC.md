@@ -1,7 +1,7 @@
 # Academy World — build spec (Fireworks Buildathon, Startup track)
 
 Owner: Subbins LLC · Build agent: Claude Code on Fireworks Nexus (Nexus Auto)
-Build week: starts Mon Dec 14 evening, Nampa time (once Nexus is connected) · Due: 12:59 AM Mon Dec 21 Nampa time (11:59 PM Pacific Sun Dec 20)
+Build week: starts Mon Dec 14 evening, Nampa time (once Nexus is connected) · Due: Sun Dec 20, 8:59 PM Pacific (9:59 PM Sun Dec 20 in Nampa, Mountain time; Mon Dec 21 04:59 UTC) — official deadline checked Dec 18, 2026
 
 ## 1. What it is
 Academy World is an online academy campus in low-poly 3D, in the browser. Students walk into a classroom, and an AI teacher who remembers them runs a short lesson by voice. Next door, AI office staff answer parents, handle trial-class sign-ups and billing, and write weekly reports. The owner watches it all from one board.
@@ -146,7 +146,7 @@ Build in this order. Each phase ends with a done check. **Don't start the next p
 - *Done check:* the owner's board shows this month's lesson minutes and cost estimate, matching the lessons actually run.
 
 **Phase 18: Demo video and submit (Sat to Sun)**
-- Sat: record clips and edit the demo video (section 12). Sun: buffer, final fixes, final deploy; submit before 12:59 AM Mon Nampa time.
+- Sat: record clips and edit the demo video (section 12). Sun: buffer, final fixes, final deploy; submit before 8:59 PM Pacific (9:59 PM Nampa).
 
 **Stretch, only if Phases 6 to 17 are done:** pronunciation feedback (needs a speech model Chris picks), textbook photo import (needs a vision model Chris picks), weekly lesson-plan suggestions for the human teacher.
 

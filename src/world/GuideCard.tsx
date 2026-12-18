@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useT } from '../lib/i18n'
+import { useAcademy } from '../lib/academy'
 import { usePhone } from '../lib/useMedia'
 import { ROLE_PLACES, type Place, type PlaceId } from './guide'
 
@@ -9,6 +10,7 @@ import { ROLE_PLACES, type Place, type PlaceId } from './guide'
  */
 export function GuideCard({ role, goal, here, places, onGo }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void }) {
   const { t, lang } = useT()
+  const academy = useAcademy()
   const [open, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
   const phone = usePhone()
   const [more, setMore] = useState(false)
@@ -34,6 +36,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
             ? '이 3D 캠퍼스가 내 학원이에요. 갈 곳 옆의 “데려다 줘”를 누르거나 직접 걸어가세요.'
             : 'This 3D campus is your academy. Press “Take me there” to walk somewhere, or walk there yourself.'}
         </p>
+        {academy.demo && <div data-testid="shared-demo-notice" className="mx-3 mb-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] leading-snug text-amber-900 ring-1 ring-amber-200">{t('sharedDemoNotice')}</div>}
         <div className="space-y-1.5 px-2 pb-2">
           {ids.map((id, i) => {
             const p = places[id]

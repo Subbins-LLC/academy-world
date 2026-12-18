@@ -95,7 +95,7 @@ try {
     }
   }
   const board = (await pages[1].locator('[data-testid=group-class]').textContent()) ?? ''
-  check(/Group score: [1-9]/.test(board), `the group score counts clean sentences (${board.match(/Group score: \d+/)?.[0]})`)
+  check(/Group participation: [1-9]/.test(board), `group participation counts the sentences shared (${board.match(/Group participation: \d+/)?.[0]})`)
   await pages[1].screenshot({ path: `${OUT}/p15-group-mid.png` })
 
   // End the class: each student's own turns are saved as a lesson for them.
