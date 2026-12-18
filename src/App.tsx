@@ -14,7 +14,7 @@ import { FinishSetup } from './setup/FinishSetup'
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
 
 export default function App() {
-  const { user, profile, ready } = useSession()
+  const { user, profile, ready, profileLoading } = useSession()
   const { t } = useT()
   const loading = <div className="flex h-full items-center justify-center text-slate-600">{t('loading')}</div>
   if (location.pathname === '/privacy') return <PrivacyPage />
@@ -22,7 +22,7 @@ export default function App() {
   if (location.pathname === '/built') return <BuiltPage />
   if (location.pathname === '/terms') return <TermsPage />
   if (location.pathname === '/contact') return <ContactPage />
-  if (!ready) return loading
+  if (!ready || (user && profileLoading && !profile)) return loading
   const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
   if (join) return <Join code={join[1]} />
   if (!user) {

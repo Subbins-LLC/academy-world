@@ -4,7 +4,10 @@
   "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf",
   "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
  ],
- "swapImages": {},
+ "swapImages": {
+  "T_Superhero_Male_Dark": "tools/blender/textures/male_light_skin.png",
+  "T_Eye_Brown": "tools/blender/textures/eye_brown_clean.png"
+ },
  "recolor": [
   {
    "type": "tint",

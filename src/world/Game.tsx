@@ -37,7 +37,7 @@ import { GuideCard } from './GuideCard'
 import { LoadingScreen, SceneReady } from './LoadingScreen'
 import { ChildWall, MissionWall, OwnerWall, TeacherWall } from './WallScreens'
 import { CHILD_WALL, MISSION_WALL, otherTeacherAt, placeAt, placesFor, ROLE_PLACES, type PlaceId } from './guide'
-import { PraiseSparkles } from './Sparkles'
+import { PraiseSparkles, sparkleStats } from './Sparkles'
 import { teacherBody } from '../teacher/body'
 import { startMusic, stopMusic, useMuted, setMuted, useMusicOn, setMusicOn } from '../sound/sound'
 
@@ -319,7 +319,7 @@ export function Game() {
         <Suspense fallback={null}>
           <FurnitureView />
           <TeacherCharacter look={teacherShown(myTeacherId).look} pos={myStation.pos} room={myStation.room} active={canLesson} />
-          <PraiseSparkles at={[myStation.pos[0], 1.55, myStation.pos[1] + 0.2]} burstAt={praise} />
+          <PraiseSparkles at={[myStation.pos[0], 1.45, myStation.pos[1] + 0.15]} burstAt={praise} />
           <OfficeStaff />
           <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
           <SceneReady onReady={markReady} />
@@ -542,6 +542,7 @@ function SceneStats() {
       info: () => ({ ...last.current }),
       doors: () => ({ ...doorState }),
       praised: () => teacherBody.praisedAt,
+      sparkles: () => ({ ...sparkleStats }),
       cam: () => camera.position.toArray(),
       frames: () => {
         const f = [...frames.current].sort((a, b) => a - b)

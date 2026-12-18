@@ -4,7 +4,8 @@
   "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf"
  ],
  "swapImages": {
-  "T_Superhero_Female_Dark_BaseColor": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png"
+  "T_Superhero_Female_Dark_BaseColor": "tools/blender/textures/female_light_skin.png",
+  "T_Eye_Brown": "tools/blender/textures/eye_brown_clean.png"
  },
  "recolor": [
   {
@@ -36,5 +37,6 @@
   "Interact"
  ],
  "jaw": true,
- "out": "public/models/academy/teacher-b.glb"
+ "out": "public/models/academy/teacher-b.glb",
+ "removeBrows": true
 }

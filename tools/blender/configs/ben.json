@@ -5,7 +5,8 @@
   "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Eyebrows_Regular.gltf"
  ],
  "swapImages": {
-  "T_Superhero_Male_Dark": "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png"
+  "T_Superhero_Male_Dark": "tools/blender/textures/male_light_skin.png",
+  "T_Eye_Brown": "tools/blender/textures/eye_brown_clean.png"
  },
  "recolor": [
   {

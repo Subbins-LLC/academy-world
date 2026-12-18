@@ -3,7 +3,10 @@
  "parts": [
   "${SOURCES}/dl-ubc/x/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf"
  ],
- "swapImages": {},
+ "swapImages": {
+  "T_Superhero_Female_Dark_BaseColor": "tools/blender/textures/female_dark_skin.png",
+  "T_Eye_Brown": "tools/blender/textures/eye_brown_clean.png"
+ },
  "recolor": [
   {
    "type": "tint",
@@ -32,5 +35,6 @@
   "Idle_Talking_Loop"
  ],
  "jaw": false,
- "out": "public/models/academy/sunny.glb"
+ "out": "public/models/academy/sunny.glb",
+ "removeBrows": true
 }

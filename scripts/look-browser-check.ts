@@ -87,6 +87,9 @@ try {
   await page.keyboard.press('Enter')
   const praised = await until(page, async () => Number(await page.evaluate('window.__scene.praised()')) > 0, 25000)
   check(praised, 'a correct sentence triggers the praise reaction (sparkles + chime)')
+  await page.waitForTimeout(300)
+  const sp = (await page.evaluate('window.__scene.sparkles()')) as { bursts: number; peakRadius: number; maxRadius: number }
+  check(sp.bursts > 0 && sp.peakRadius > 0 && sp.peakRadius <= 0.05, `praise sparkles stay little stars and never cover the screen (largest ${sp.peakRadius.toFixed(3)} m; was 2.8 m)`)
   await page.screenshot({ path: `${OUT}/p14-praise.png` })
   await until(page, async () => (await phase(page)) === 'listening', 40000)
   await page.locator('[data-testid=end-lesson]').click()

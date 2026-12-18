@@ -20,6 +20,8 @@ interface Session {
   ready: boolean
   /** Signed in, but the profile couldn't be loaded (offline, server trouble): not the same as having no academy. */
   profileError: boolean
+  /** Signed in, and the profile is still being read (so "no profile" is not yet known to mean "no academy"). */
+  profileLoading: boolean
   enterAsDemo: (r: DemoRole) => Promise<void>
   leave: () => Promise<void>
   /** Re-read the role after the server changed it (sign-up, accepting an invite). */
@@ -33,16 +35,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [ready, setReady] = useState(false)
   const [profileError, setProfileError] = useState(false)
+  const [profileLoading, setProfileLoading] = useState(false)
 
   const loadProfile = async (u: User | null) => {
     setProfileError(false)
     if (!u) return setProfile(null)
+    setProfileLoading(true)
     try {
       const snap = await getDoc(doc(db, 'users', u.uid))
       setProfile(snap.exists() ? ({ uid: u.uid, ...snap.data() } as Profile) : null)
     } catch {
       setProfile(null)
       setProfileError(true)
+    } finally {
+      setProfileLoading(false)
     }
   }
 
@@ -76,7 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
   const leave = () => signOut(auth)
 
-  return <SessionContext.Provider value={{ user, profile, ready, profileError, enterAsDemo, leave, refresh }}>{children}</SessionContext.Provider>
+  return <SessionContext.Provider value={{ user, profile, ready, profileError, profileLoading, enterAsDemo, leave, refresh }}>{children}</SessionContext.Provider>
 }
 
 export const useSession = () => useContext(SessionContext)

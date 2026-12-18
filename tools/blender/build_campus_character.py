@@ -214,6 +214,11 @@ for o in bpy.data.objects:
 
 # ---------- 4. Friendlier brows: thinner, inner ends lifted (no frown) ----------
 brows = next((o for o in bpy.data.objects if o.type == 'MESH' and o.name.lower().startswith('eyebrows')), None)
+if brows and cfg.get('removeBrows'):
+    # Female faces carry soft painted brows in their cleaned texture (tools/blender/prep_faces.py); the stock brow
+    # cards read as heavy and stern in the close-up.
+    bpy.data.objects.remove(brows, do_unlink=True)
+    brows = None
 if brows:
     bmw = brows.matrix_world; inv = bmw.inverted()
     cz = sum((bmw @ v.co).z for v in brows.data.vertices) / len(brows.data.vertices)

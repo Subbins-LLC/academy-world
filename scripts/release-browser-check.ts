@@ -115,6 +115,26 @@ try {
     await ctx.close()
   }
 
+  // ---- "Try a lesson now" goes straight into the demo lesson (no flash of "Finish setting up your academy") ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    await ctx.addInitScript(() => {
+      const w = window as unknown as { __finishSeen?: boolean }
+      w.__finishSeen = false
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid=finish-setup], [data-testid=finish-creating]')) w.__finishSeen = true
+      }).observe(document, { childList: true, subtree: true })
+    })
+    const p = await ctx.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(BASE + '/')
+    await p.getByRole('button', { name: /Try a lesson now/ }).first().click()
+    const inGame = await until(p, async () => (await p.locator('[data-testid=room]').count()) > 0, 40000)
+    const flashed = await p.evaluate(() => Boolean((window as unknown as { __finishSeen?: boolean }).__finishSeen))
+    check(inGame && !flashed, 'landing "Try a lesson now" goes straight into the demo campus, never flashing "Finish setting up your academy"')
+    await ctx.close()
+  }
+
   // ---- A new academy signs up from the landing page, then closes ----
   const stamp = Date.now().toString(36)
   const ACADEMY = `Release Check ${stamp}`
