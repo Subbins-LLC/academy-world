@@ -1,4 +1,5 @@
 import { useT } from '../lib/i18n'
+import { usePhone } from '../lib/useMedia'
 import { PICTURE_IDS } from './pictures'
 
 export const LESSON_CHOICES = [
@@ -14,6 +15,7 @@ export const LESSON_CHOICES = [
 /** Pick the kind of lesson (SPEC Phase 11). A student who hasn't been placed yet does the placement chat first. */
 export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacement: boolean; onPick: (type: string, pictureId: string | null) => void; onClose: () => void }) {
   const { t, lang } = useT()
+  const phone = usePhone()
   return (
     <div data-testid="lesson-chooser" className="absolute inset-x-0 bottom-16 mx-auto w-[min(640px,94vw)] rounded-2xl bg-white p-4 text-slate-800 shadow-2xl">
       <div className="mb-2 flex items-center justify-between">
@@ -29,8 +31,12 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
         <>
         <div className="mb-2 text-xs leading-snug text-slate-500">
           {lang === 'ko'
-            ? '연습할 것을 고르세요. 김 선생님이 지난 수업을 기억하며 시작해요. 스페이스를 누른 채(또는 입력해서) 대답하세요.'
-            : 'Pick what to practise. Ms. Kim starts by remembering your last lesson; hold Space (or type) to answer.'}
+            ? phone
+              ? '연습할 것을 고르세요. 김 선생님이 지난 수업을 기억하며 시작해요. 말하기 버튼을 누르고 말하거나 입력하세요.'
+              : '연습할 것을 고르세요. 김 선생님이 지난 수업을 기억하며 시작해요. 스페이스를 누른 채(또는 입력해서) 대답하세요.'
+            : phone
+              ? 'Pick what to practise. Ms. Kim starts by remembering your last lesson; tap Talk and speak (or type).'
+              : 'Pick what to practise. Ms. Kim starts by remembering your last lesson; hold Space (or type) to answer.'}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LESSON_CHOICES.map((c) => (
