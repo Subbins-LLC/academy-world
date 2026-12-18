@@ -8,6 +8,7 @@ import { levelName } from '../../functions/src/levels'
 import { Certificate, ScoreChart, SkillMap } from '../progress/SkillMap'
 import { useSession } from '../lib/session'
 import { useAcademy } from '../lib/academy'
+import { RoleHowTo } from '../ui/RoleHowTo'
 
 type Doc = DocumentData & { id: string }
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : 0)
@@ -94,6 +95,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
       </div>
 
       <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+        <RoleHowTo role="parent" className="mb-3" />
         {kids.length > 1 && (
           <div className="mb-3 flex gap-1 rounded-xl bg-slate-200/60 p-1">
             {kids.map((k) => (

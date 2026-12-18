@@ -3,7 +3,8 @@
 Live site: https://academy-world-subbins.web.app · Record at 1440×900 (or 1280×720) with sound on, in Chrome.
 Before recording: open the site once (so the demo academy is warm), mute notifications, and use a real microphone
 for the live input in beat 3. If Fireworks is having a slow day the lesson still works (automatic fallback), just
-allow a second more on the first reply.
+allow a second more on the first reply. If ElevenLabs is slow on one sentence, that sentence plays in the backup
+voice and the next sentence is Ms. Kim's voice again; record the take again if it happens.
 
 Each beat below maps to the submission's four parts.
 
@@ -41,7 +42,7 @@ on DeepSeek V4.1 Flash on Fireworks, so a student hears the teacher's first word
 ## 3. A working demo with real input (75 s)
 
 **3a. The star: the teacher with memory (40 s)**
-1. Landing → **Demo Student** → the fly-over lands you in the courtyard.
+1. Landing → **Try a lesson now** (the orange button on the first screen; it enters as Demo Student) → the fly-over lands you in the courtyard. (The "Demo Student" card in the "Walk in as anyone" section does the same.)
 2. **Where to go → Talk to Ms. Kim → Take me there.** Your avatar walks into the classroom; the camera moves in.
 3. Click **Talk to Ms. Kim** → **This week's unit**.
 4. She greets Mina by name and recalls last lesson. Hold **Space** and say, as a student would:
@@ -50,7 +51,7 @@ on DeepSeek V4.1 Flash on Fireworks, so a student hears the teacher's first word
 6. Say one more sentence and let her praise it. (Optional: click **Say it slower** to hear her repeat it more slowly.)
 
 **3b. The office (20 s)**
-7. Sign out → **Parent** → **Take me there** (front desk).
+7. Sign out → **Parent** (in the hero under "Or walk in as", or the Parent card) → **Take me there** (front desk).
 8. Type: *"Can my son try a class on Friday?"* She books a free trial and hands billing a job; the paper flies to Ben.
 
 **3c. The owner (15 s)**

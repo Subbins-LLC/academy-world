@@ -1,6 +1,6 @@
 // Abuse protection: the rate-limit rules and counter keys (pure; no emulator needed).
 import { describe, expect, it } from 'vitest'
-import { RATE_LIMITS, RATE_MESSAGE, rateKeys } from '../functions/src/rateLimit'
+import { RATE_LIMITS, RATE_MESSAGE, rateKeys, rateKeysFor } from '../functions/src/rateLimit'
 
 describe('rate limits', () => {
   it('the brief’s examples are in the rules: 30 teacher replies / user / 10 min, 5 report runs / user / hour', () => {
@@ -33,6 +33,21 @@ describe('rate limits', () => {
     const keys = rateKeys(RATE_LIMITS.invite, undefined, '198.51.100.4')
     expect(keys).toHaveLength(1)
     expect(keys[0].id).toMatch(/^invite_ip_/)
+  })
+  it('the shared demo academy is limited per IP only (one public login, many judges)', () => {
+    const demo = rateKeysFor(RATE_LIMITS.teacher, 'demo-student-uid', '203.0.113.9', true)
+    expect(demo).toHaveLength(1)
+    expect(demo[0].id).toMatch(/^teacher_ip_/)
+    expect(demo[0].max).toBe(RATE_LIMITS.teacher.ipMax)
+    // A real academy keeps both the per-user and the per-IP counter.
+    const real = rateKeysFor(RATE_LIMITS.teacher, 'student-uid', '203.0.113.9', false)
+    expect(real).toHaveLength(2)
+    expect(real[0].id).toMatch(/^teacher_u_student-uid_/)
+    expect(real[0].max).toBe(RATE_LIMITS.teacher.max)
+    // No IP readable at all: the demo login still gets the per-user limit instead of no limit.
+    const noIp = rateKeysFor(RATE_LIMITS.teacher, 'demo-student-uid', '', true)
+    expect(noIp).toHaveLength(1)
+    expect(noIp[0].id).toMatch(/^teacher_u_demo-student-uid_/)
   })
   it('the message is friendly and in both languages', () => {
     expect(RATE_MESSAGE).toMatch(/[A-Za-z]/)

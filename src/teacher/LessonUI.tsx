@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { levelName } from '../../functions/src/levels'
@@ -12,11 +12,11 @@ import { Picture } from './pictures'
 
 const ptt = new PushToTalk()
 
-/** Hold to talk (button or Space). Releasing sends right away. */
+/** Hold to talk (button or Space). Releasing sends right away. Stable callbacks so the Space listeners attach once. */
 function useTalk() {
   const [micError, setMicError] = useState<string | null>(null)
   const down = useRef(false)
-  const begin = () => {
+  const begin = useCallback(() => {
     if (down.current || !canListen()) return
     const s = getLesson()
     if (!s.active || s.phase === 'thinking' || s.phase === 'starting' || s.phase === 'done') return
@@ -25,14 +25,15 @@ function useTalk() {
     ptt.onInterim = (t) => setInterim(t)
     ptt.onError = (e) => setMicError(e)
     if (ptt.start()) setRecording(true)
-  }
-  const end = () => {
+    else down.current = false
+  }, [])
+  const end = useCallback(() => {
     if (!down.current) return
     down.current = false
     const text = ptt.finish()
     setRecording(false)
     if (text) void sendStudentText(text)
-  }
+  }, [])
   return { begin, end, micError }
 }
 
@@ -54,26 +55,36 @@ export function LessonUI() {
     return onSnapshot(doc(db, 'memory', sid), (d) => setMemory(d.exists() ? (d.data() as typeof memory) : null), () => undefined)
   }, [profile?.studentId, s.active])
 
-  // Hold Space to talk (not while typing)
+  // Hold Space to talk (not while typing in the answer box). Cross-platform: the key is matched by code or key,
+  // auto-repeat and the browser's space-to-scroll (and space-presses-a-focused-button) are blocked on every
+  // keydown including repeats, and the hold always ends on keyup, window blur or tab hide so the mic can never
+  // stay on. Browsers without speech recognition (e.g. Firefox) say so plainly instead of ignoring Space.
   useEffect(() => {
-    const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest?.('input, textarea')
+    const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')
+    const isSpace = (e: KeyboardEvent) => e.code === 'Space' || e.key === ' '
     const kd = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || typing(e) || e.repeat) return
+      if (!isSpace(e) || typing(e)) return
       e.preventDefault()
+      if (e.repeat) return
       talk.begin()
     }
     const ku = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || typing(e)) return
+      if (!isSpace(e) || typing(e)) return
       e.preventDefault()
       talk.end()
     }
+    const release = () => talk.end()
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
+    window.addEventListener('blur', release)
+    document.addEventListener('visibilitychange', release)
     return () => {
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)
+      window.removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', release)
     }
-  }, [talk])
+  }, [talk.begin, talk.end])
 
   useEffect(() => {
     boardEnd.current?.scrollIntoView({ block: 'end' })
@@ -84,7 +95,11 @@ export function LessonUI() {
   const send = (text: string) => {
     void sendStudentText(text)
     setTyped('')
+    // Let go of the answer box after sending, so holding Space talks again instead of typing spaces.
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
   }
+  // What the student should do next, true to their device: a phone has no Space bar, and Firefox has no voice input.
+  const phaseLabel = s.phase !== 'listening' ? t(`phase.${s.phase}`) : !voiceIn ? t('yourTurnType') : phone ? t('yourTurnTalk') : t('phase.listening')
 
   return (
     <div className="pointer-events-none absolute inset-0">
@@ -97,7 +112,7 @@ export function LessonUI() {
       {/* Status + speed */}
       <div className="absolute right-2 top-[88px] flex flex-col items-end gap-2 sm:left-4 sm:top-48 sm:items-start sm:portrait:left-[228px] sm:portrait:right-auto sm:portrait:top-24 sm:portrait:items-start">
         <span data-testid="lesson-phase" data-phase={s.phase} className="w-fit rounded-full bg-black/60 px-3 py-1 text-sm text-white">
-          {t(`phase.${s.phase}`)}
+          {phaseLabel}
         </span>
         {s.lastLatency !== null && (
           <span data-testid="latency" className="w-fit rounded-full bg-emerald-600/90 px-3 py-1 text-sm font-semibold text-white">
@@ -192,14 +207,23 @@ export function LessonUI() {
               ))}
             </div>
           )}
+          {!voiceIn && (
+            <div data-testid="no-voice-hint" className="rounded-full bg-white/90 px-3 py-1 text-center text-xs font-semibold text-slate-700 shadow">
+              🎤 {t('noVoiceInput')}
+            </div>
+          )}
           <div className="flex w-full items-center gap-2 rounded-2xl bg-white/90 p-2 shadow-lg">
             <button
+              data-testid="talk-btn"
               disabled={!voiceIn || busy}
               title={voiceIn ? t('holdToTalk') : t('noVoiceInput')}
               onPointerDown={talk.begin}
               onPointerUp={talk.end}
               onPointerLeave={talk.end}
-              className={`shrink-0 select-none rounded-xl px-3 py-3 font-bold text-white shadow sm:px-5 ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
+              onPointerCancel={talk.end}
+              onLostPointerCapture={talk.end}
+              onContextMenu={(e) => e.preventDefault()}
+              className={`shrink-0 touch-none select-none rounded-xl px-3 py-3 font-bold text-white shadow sm:px-5 ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
             >
               🎤 {s.phase === 'recording' ? t('release') : t('talk')}
             </button>
@@ -208,6 +232,7 @@ export function LessonUI() {
                 data-testid="type-box"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur() }}
                 placeholder={phone || !voiceIn ? t('typeHere') : t('typeOrSpace')}
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-orange-400"
               />

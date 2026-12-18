@@ -416,7 +416,8 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
           return
         }
         // The stream failed before any audio: try a complete clip (Chirp 3 HD fallback), else the browser voice.
-        const clip = (await synthesize(ev.text, voice, rate, voiceStyle, vopts))?.toString('base64') ?? null
+        // Skip ElevenLabs for this sentence: its stream just failed, so a second wait would only stall the reply.
+        const clip = (await synthesize(ev.text, voice, rate, voiceStyle, { ...vopts, noEleven: true }))?.toString('base64') ?? null
         await emit({ type: 'sayClip', id, audio: clip })
         await emit({ type: 'sayEnd', id })
       })(),

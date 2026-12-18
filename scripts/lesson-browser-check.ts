@@ -74,6 +74,7 @@ try {
   await page.locator('[data-testid=type-box]').fill(SENTENCE)
   const t0 = Date.now()
   await page.keyboard.press('Enter')
+  check((await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '')) !== 'type-box', 'the answer box lets go after sending, so holding Space talks again')
   check(await until(page, async () => (await page.locator('[data-testid=latency]').count()) > 0 && (await phase(page)) !== 'thinking', 10000), 'teacher starts answering')
   const firstMs = Date.now() - t0
   const shown = await page.locator('[data-testid=latency]').textContent()
@@ -94,6 +95,41 @@ try {
   check(await until(page, async () => ((await page.locator('[data-testid=transcript]').textContent()) ?? '').includes(hint ?? '###'), 5000), `sample reply sends: "${hint}"`)
   await until(page, async () => (await phase(page)) === 'listening', 20000)
   await page.screenshot({ path: `${OUT}/p2-4-after-hint.png` })
+
+  // Hold Space on a browser without speech recognition (e.g. Firefox): the lesson says so plainly instead of
+  // ignoring the key, the Talk button is off, and Space never scrolls the page or throws.
+  // Close the first lesson page first: two 3D scenes in one software-rendered browser starve the second page.
+  {
+    await page.close()
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    const p = await ctx.newPage()
+    const noVoiceErrs: string[] = []
+    p.on('pageerror', (e) => noVoiceErrs.push(e.message))
+    await p.addInitScript(() => {
+      for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) {
+        try { Object.defineProperty(window, k, { value: undefined, configurable: true }) } catch { /* ignore */ }
+      }
+    })
+    await p.goto(URL)
+    await p.getByRole('button', { name: 'Demo Student' }).click()
+    await p.locator('[data-testid=guide]').waitFor({ timeout: 40000 })
+    await p.locator('[data-testid=go-teacher]').click()
+    await p.locator('[data-testid=start-lesson]').waitFor({ timeout: 25000 })
+    await p.locator('[data-testid=start-lesson]').click()
+    await p.locator('[data-testid=lt-unit]').click()
+    await until(p, async () => (await phase(p)) === 'listening', 25000)
+    const label = (await p.locator('[data-testid=lesson-phase]').textContent())?.trim()
+    check(label === 'Your turn: type your answer', `no voice input: the phase says what to do ("${label}")`)
+    check((await p.locator('[data-testid=no-voice-hint]').count()) > 0, 'no voice input: a visible hint says so (not only a tooltip)')
+    check(await p.locator('[data-testid=talk-btn]').isDisabled(), 'no voice input: the Talk button is off')
+    const before = await p.evaluate(() => window.scrollY)
+    await p.keyboard.down('Space')
+    await p.waitForTimeout(250)
+    await p.keyboard.up('Space')
+    const after = await p.evaluate(() => window.scrollY)
+    check(before === after && noVoiceErrs.length === 0, 'no voice input: holding Space does nothing harmful (no scroll, no errors)')
+    await ctx.close()
+  }
 
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`)
 } finally {

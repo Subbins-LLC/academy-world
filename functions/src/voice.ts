@@ -261,6 +261,18 @@ function elevenFailed(e: unknown): never {
 }
 /** Time allowed for ElevenLabs to produce its first audio before falling back (keeps replies under ~2 s). */
 const ELEVEN_FIRST_MS = Number(process.env.ELEVENLABS_FIRST_MS) || 1200
+// A slow first byte is not an outage: live on Dec 18 one 1.2 s first byte paused ElevenLabs for a whole minute and
+// switched every lesson's voice to Chirp 3 HD. A slow sentence now falls back for that sentence only (the caller
+// asks Chirp directly for it); only ELEVEN_SLOW_LIMIT slow sentences in a row count as an outage. Hard errors
+// (refused connection, plan limit, no audio) still pause it at once.
+const ELEVEN_SLOW_LIMIT = Number(process.env.ELEVENLABS_SLOW_LIMIT) || 3
+const ELEVEN_SLOW_MARK = 'ElevenLabs took over '
+let elevenSlowStreak = 0
+function elevenSlow(e: unknown): never {
+  elevenSlowStreak++
+  if (elevenSlowStreak >= ELEVEN_SLOW_LIMIT) elevenFailed(e)
+  throw e instanceof Error ? e : new Error(String(e))
+}
 
 /** Request options for one sentence. Eleven v4 takes only stability/similarity (no speed); v2.5 Flash also takes speed. */
 function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pcm_24000' | 'mp3_44100_128', model = elevenModel()) {
@@ -293,7 +305,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
     let next: IteratorResult<Uint8Array>
     if (!sent) {
       let timer: ReturnType<typeof setTimeout> | undefined
-      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`ElevenLabs took over ${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
+      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
       try {
         next = await Promise.race([it.next(), timeout])
       } catch (e) {
@@ -302,6 +314,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
         } catch {
           /* already closed */
         }
+        if (e instanceof Error && e.message.startsWith(ELEVEN_SLOW_MARK)) elevenSlow(e)
         elevenFailed(e)
       } finally {
         clearTimeout(timer)
@@ -320,6 +333,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
     const want = sent === 0 ? 2 : 12000
     if (pending.length < want) continue
     const even = pending.length - (pending.length % 2)
+    if (sent === 0) elevenSlowStreak = 0 // audio arrived: the slow run, if any, is over
     yield pending.subarray(0, even).toString('base64')
     pending = pending.subarray(even)
     sent++
@@ -366,6 +380,8 @@ export interface VoiceOpts {
   elevenVoice?: string | null
   /** force an ElevenLabs model (e.g. Flash for "Say it slower", which needs speed control) */
   elevenModel?: string
+  /** skip ElevenLabs for this clip and use Chirp 3 HD: for a sentence whose ElevenLabs stream just failed */
+  noEleven?: boolean
 }
 
 /** One sentence of speech as base64 PCM chunks, for the streaming lesson path. */
@@ -380,6 +396,9 @@ export async function synthesize(text: string, voice?: string | null, rate?: num
   text = speakable(text) // "Ms. Kim" is said "Miz Kim", never spelled out
   const p = provider()
   try {
+    // A sentence whose ElevenLabs stream just timed out or failed goes straight to Chirp 3 HD: asking ElevenLabs
+    // again here would make the student wait through a second slow request.
+    if (p === 'elevenlabs' && opts.noEleven) return await googleSynthesize(text, googleVoiceFor(voice), rate)
     if (p === 'elevenlabs') return await elevenSynthesize(text, elevenVoiceFor(voice, opts.elevenVoice), rate, opts.elevenModel)
     if (p === 'gemini') return wav(await geminiSynthesize(text, googleVoiceFor(voice), rate, voiceStyle))
     if (p === 'google') return await googleSynthesize(text, googleVoiceFor(voice), rate)

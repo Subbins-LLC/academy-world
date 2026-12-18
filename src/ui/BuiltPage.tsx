@@ -33,9 +33,9 @@ const CATCHES: [string, string][] = [
 ]
 
 const CHECKS: [string, string][] = [
-  ['25', 'automated checks: real browser flows as student, parent, teacher and owner, security rules, abuse protection, safety suite and unit tests, re-run before each commit'],
-  ['59', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance, rate limits, provider hedging)'],
-  ['23', 'Firestore security-rule tests: one academy can never read another’s data'],
+  ['27', 'automated checks: real browser flows as student, parent, teacher and owner, security rules, abuse protection, safety suite and unit tests, re-run before each commit'],
+  ['82', 'unit tests (movement, reply parsing, safety filters, pronunciation, AI allowance, rate limits, provider hedging, voice fallback)'],
+  ['28', 'Firestore security-rule tests: one academy can never read another’s data'],
   ['31/31', 'safety prompts handled well: off-topic, unsafe, personal details'],
 ]
 

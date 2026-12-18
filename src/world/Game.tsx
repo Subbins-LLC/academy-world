@@ -16,7 +16,7 @@ import { UnitsPanel } from '../units/UnitsPanel'
 import { TeacherRoom } from '../teacher-room/TeacherRoom'
 import { SetupPanel } from '../setup/SetupPanel'
 import { useLaunchSteps } from '../setup/LaunchChecklist'
-import { useTouch } from '../lib/useMedia'
+import { usePhone, useTouch } from '../lib/useMedia'
 import { endLesson, leaveLesson, startLesson, useLesson, warmTeacher } from '../teacher/lesson'
 import { LessonUI } from '../teacher/LessonUI'
 import { LessonChooser } from '../teacher/LessonChooser'
@@ -77,6 +77,7 @@ export function Game() {
   const [spot, setSpot] = useState<Spot>(null)
   const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
   const touchScreen = useTouch()
+  const phone = usePhone()
   const [quality] = useState(pickQuality)
   const launch = useLaunchSteps() // a new academy's setup progress (null for the demo academy)
   const launchLeft = launch ? launch.filter((s) => !s.done).length : 0
@@ -288,7 +289,7 @@ export function Game() {
   const prompt =
     lessonActive || panel ? null
     : chooser ? null
-    : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: t('pressToStart'), go: () => setChooser(true), color: 'bg-indigo-600 hover:bg-indigo-700' }
+    : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: phone ? t('pressToStartPhone') : t('pressToStart'), go: () => setChooser(true), color: 'bg-indigo-600 hover:bg-indigo-700' }
     : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
     : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }

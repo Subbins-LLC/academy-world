@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEMO_ACCOUNTS, type DemoRole } from '../lib/demoAccounts'
 import { useT } from '../lib/i18n'
+import { GUIDE_INTRO, ROLE_GUIDE } from '../lib/roleGuide'
 import { useSession } from '../lib/session'
 import { SignIn } from '../setup/SignIn'
 import { Signup } from '../setup/Signup'
@@ -35,7 +36,7 @@ const COPY = {
     roleHint: {
       student: 'Walk to Ms. Kim and take a voice lesson. She remembers last week.',
       parent: 'Read this week’s report and ask Sunny at the front desk anything.',
-      owner: 'Open the board: classes, trials, students slipping, 20 reports in 15 s.',
+      owner: 'Open the board: classes, trials, students slipping, 20 reports in 15 seconds.',
       teacher: 'Read every AI lesson and leave Ms. Kim a note she follows.',
     },
     valueKicker: 'What $20 a student buys',
@@ -238,6 +239,8 @@ export function Landing() {
 
   const v = c.tabs[tab]
   const [closed, setClosed] = useState(() => new URLSearchParams(location.search).has('closed'))
+  const guide = GUIDE_INTRO[lang === 'ko' ? 'ko' : 'en']
+  const roleGuide = ROLE_GUIDE[lang === 'ko' ? 'ko' : 'en']
 
   return (
     <div className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">
@@ -350,6 +353,48 @@ export function Landing() {
           ))}
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-red-600">{t('signInFailed')}</p>}
+      </section>
+
+      {/* ---------- What it is · how to use it, for each person (same words as the in-app panels) ---------- */}
+      <section id="howto" className="border-y border-slate-900/[0.06] bg-white py-16 md:py-24">
+        <div className="mx-auto max-w-6xl px-5 sm:px-6">
+          <div className="max-w-3xl">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{guide.kicker}</div>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl">{guide.title}</h2>
+            <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{guide.intro}</p>
+          </div>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {ROLE_ORDER.map((r) => {
+              const x = roleGuide[r]
+              return (
+                <article key={r} data-testid={`howto-${r}`} className="flex flex-col rounded-3xl bg-slate-50 p-5 ring-1 ring-slate-900/[0.06] sm:p-6">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-2xl shadow-sm ring-1 ring-slate-900/[0.05]">{x.emoji}</span>
+                    <div>
+                      <div className="text-lg font-extrabold leading-tight text-slate-900">{x.name}</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-orange-700">{lang === 'ko' ? '무엇인가요' : 'What it is'}</div>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[15px] leading-relaxed text-slate-700">{x.what}</p>
+                  <div className="mt-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">{lang === 'ko' ? '이렇게 쓰세요' : 'How to use it'}</div>
+                  <ol className="mt-2 flex-1 space-y-2">
+                    {x.steps.map((s, i) => (
+                      <li key={s} className="flex items-start gap-2.5 text-[15px] leading-snug text-slate-700">
+                        <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-500 text-[11px] font-extrabold text-white">{i + 1}</span>
+                        <span>{s}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <button onClick={() => enter(r)} disabled={busy !== null}
+                    className={`mt-5 self-start rounded-xl px-4 py-2.5 text-sm font-bold text-white transition disabled:opacity-60 ${r === 'student' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                    {busy === r ? t('signingIn') : `${x.cta} →`}
+                  </button>
+                </article>
+              )
+            })}
+          </div>
+          <p className="mt-6 text-sm leading-relaxed text-slate-500">{guide.footnote}</p>
+        </div>
       </section>
 
       {/* ---------- Value, by who pays attention ---------- */}

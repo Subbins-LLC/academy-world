@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https'
+import { isDemoAcademy } from './usage.js'
 
 export interface RateRule {
   /** short name used in the counter key, e.g. 'teacher' */
@@ -41,9 +42,9 @@ export const RATE_MESSAGE = "You're going a bit fast! Please wait a few minutes 
 
 /** The caller's IP address as Cloud Functions sees it (proxy header first, then the socket address). */
 export function clientIp(req: CallableRequest): string {
-  const raw = req.rawRequest as { ip?: string; headers?: Record<string, unknown> } | undefined
+  const raw = req.rawRequest as { ip?: string; headers?: Record<string, unknown>; socket?: { remoteAddress?: string } } | undefined
   const fwd = String(raw?.headers?.['x-forwarded-for'] ?? '').split(',')[0].trim()
-  return (fwd || raw?.ip || '').replace(/^::ffff:/, '')
+  return (fwd || raw?.ip || raw?.socket?.remoteAddress || '').replace(/^::ffff:/, '')
 }
 
 const ipKey = (ip: string) => createHash('sha1').update(ip).digest('hex').slice(0, 16)
@@ -59,11 +60,31 @@ export function rateKeys(rule: RateRule, uid: string | undefined, ip: string, no
 }
 
 /**
+ * The counter keys for one call. The shared demo academy has one public login for every visitor (demo-student@,
+ * demo-owner@, ...), so its per-user counters would be a single budget shared by all judges: four lessons in ten
+ * minutes and the next judge is told to slow down. Demo academies are therefore limited per IP only (the IP
+ * limits are the generous ones meant for a whole class on one connection). Every other academy is unchanged.
+ */
+export function rateKeysFor(rule: RateRule, uid: string | undefined, ip: string, demo: boolean, now = Date.now()): { id: string; max: number }[] {
+  // If no IP could be read, keep the per-user limit rather than letting the shared demo login have no limit at all.
+  return rateKeys(rule, demo && ip ? undefined : uid, ip, now)
+}
+
+/**
  * Counts this call for the signed-in user and for the caller's IP; throws resource-exhausted (with the friendly
  * EN/KO message) when either is over its limit. `ip: false` skips the IP counter (e.g. for staff-only calls).
  */
 export async function rateLimit(req: CallableRequest, rule: RateRule, opts: { ip?: boolean } = {}): Promise<void> {
-  const keys = rateKeys(rule, req.auth?.uid, opts.ip === false ? '' : clientIp(req))
+  const academyId = req.auth?.token?.academyId as string | undefined
+  let demo = false
+  if (academyId && req.auth?.uid) {
+    try {
+      demo = await isDemoAcademy(academyId)
+    } catch {
+      demo = false // if the flag can't be read, keep the stricter per-user limit
+    }
+  }
+  const keys = rateKeysFor(rule, req.auth?.uid, opts.ip === false ? '' : clientIp(req), demo)
   if (!keys.length) return
   const db = getFirestore()
   const expireAt = Timestamp.fromMillis(Math.floor(Date.now() / (rule.windowSec * 1000)) * rule.windowSec * 1000 + rule.windowSec * 1000 + 60_000)

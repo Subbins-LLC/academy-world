@@ -26,6 +26,12 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
           <button data-testid="lt-placement" onClick={() => onPick('placement', null)} className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white">🧭 {t('lt.placement')}</button>
         </>
       ) : (
+        <>
+        <div className="mb-2 text-xs leading-snug text-slate-500">
+          {lang === 'ko'
+            ? '연습할 것을 고르세요. 김 선생님이 지난 수업을 기억하며 시작해요. 스페이스를 누른 채(또는 입력해서) 대답하세요.'
+            : 'Pick what to practise. Ms. Kim starts by remembering your last lesson; hold Space (or type) to answer.'}
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LESSON_CHOICES.map((c) => (
             <button key={c.type} data-testid={`lt-${c.type}`}
@@ -37,6 +43,7 @@ export function LessonChooser({ needsPlacement, onPick, onClose }: { needsPlacem
             </button>
           ))}
         </div>
+        </>
       )}
     </div>
   )

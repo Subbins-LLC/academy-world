@@ -29,8 +29,8 @@ async function idToken(email: string): Promise<string> {
   return j.idToken
 }
 
-async function call(name: string, data: object, token?: string): Promise<{ status: number; body: string }> {
-  const r = await fetch(`${BASE}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ data }) })
+async function call(name: string, data: object, token?: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  const r = await fetch(`${BASE}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: JSON.stringify({ data }) })
   return { status: r.status, body: await r.text() }
 }
 
@@ -47,24 +47,32 @@ for (const name of PRIVATE) {
   check(r.status !== 401 && /not valid/i.test(r.body), `inviteInfo: public by design, answers an unknown code plainly (${r.status})`)
 }
 
-// ---- B. Rate limit per user, end to end (ping: ${RATE_LIMITS} per 10 minutes) ----
+// ---- B. Rate limit end to end (ping: ${RATE_LIMITS} per 10 minutes) ----
+// The seeded academy is the shared demo academy (academies/sunshine.demo === true), whose logins are public and
+// shared by every visitor, so it is limited per IP only (the generous IP limit, not the per-user one).
 {
   const token = await idToken('demo-teacher@sunshine.demo')
-  const max = RATE_LIMITS.ping.max
+  const max = RATE_LIMITS.ping.ipMax ?? RATE_LIMITS.ping.max * 2
   // Start from zero: clear every ping counter (this user's and this machine's IP) so the check never depends on
   // what ran before it in the same 10-minute window.
   const old = await db.collection('rateLimits').where('bucket', '==', 'ping').get()
   await Promise.all(old.docs.map((d) => d.ref.delete()))
   let okCount = 0
   let refused = ''
+  // Cloud Functions always carries the caller's IP in X-Forwarded-For; the local emulator does not add it, so the
+  // check sends one itself (as the proxy would) to exercise the per-IP counter.
+  const ipHeader = { 'X-Forwarded-For': '203.0.113.9' }
   for (let i = 0; i < max + 2; i++) {
-    const r = await call('ping', {}, token)
+    const r = await call('ping', {}, token, ipHeader)
     if (r.status === 200 && r.body.includes('"ok":true')) okCount++
     else { refused = r.body; break }
   }
-  check(okCount === max, `rate limit: ${okCount} of ${max} ping calls allowed in 10 minutes`)
+  check(okCount === max, `rate limit: ${okCount} of ${max} ping calls allowed in 10 minutes (shared demo: per IP)`)
   check(/RESOURCE_EXHAUSTED|resource-exhausted/.test(refused), 'rate limit: the next call is refused (resource-exhausted)')
   check(refused.includes(RATE_MESSAGE) && /[가-힯]/.test(refused) && /[A-Za-z]/.test(refused), 'rate limit: the refusal is the friendly EN/KO message')
+  // A non-demo academy (a paying or pilot academy) keeps the per-user limit. Check the pure rule used for it.
+  const realKeys = await import('../functions/src/rateLimit').then((m) => m.rateKeysFor(m.RATE_LIMITS.ping, 'u1', '203.0.113.1', false))
+  check(realKeys.length === 2 && realKeys[0].max === RATE_LIMITS.ping.max, `rate limit: a real academy still gets its own per-user limit (${RATE_LIMITS.ping.max} per 10 min)`)
 }
 
 // ---- C. Daily demo spend cap: reply without paid voice + notice ----

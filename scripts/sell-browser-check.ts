@@ -149,6 +149,18 @@ try {
         const slug = path === '/' ? 'landing' : path.slice(1)
         if (lang === 'en') await p.screenshot({ path: `${OUT}/${name}-${slug}.png` })
         check(docScroll && clipped.length === 0 && errors.length === 0, `${name} ${slug} (${lang}): scrolls as a page, no text cut off${clipped.length ? ' — ' + clipped.join('; ') : ''}${!docScroll ? ' — scrolls in an inner box' : ''}${errors.length ? ' — errors: ' + errors.join('; ') : ''}`)
+        if (path === '/') {
+          // "What it is · how to use it": each of the four roles says what it is, has 3 steps, and its own entry button.
+          const guide = await p.evaluate(() => {
+            const cards = [...document.querySelectorAll('[data-testid^=howto-]')]
+            return {
+              n: cards.length,
+              steps: cards.map((c) => c.querySelectorAll('ol li').length),
+              ctas: cards.map((c) => (c.querySelector('button')?.innerText ?? '').trim().length > 4),
+            }
+          })
+          check(guide.n === 4 && guide.steps.every((s) => s === 3) && guide.ctas.every(Boolean), `${name} landing (${lang}): "What it is · how to use it" shows all 4 roles, 3 steps each, each with its own button`)
+        }
         await p.close()
       }
     }
@@ -218,9 +230,9 @@ try {
   const PHONE = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
   const LAPTOP = { viewport: { width: 1366, height: 860 } }
   const homes = [
-    ['parent', 'parent-view', ['parent-month', 'parent-fixes', 'parent-report']],
-    ['owner', 'owner-board', ['value-strip']],
-    ['teacher', 'teacher-room', ['tr-overview']],
+    ['parent', 'parent-view', ['role-howto', 'parent-month', 'parent-fixes', 'parent-report']],
+    ['owner', 'owner-board', ['role-howto', 'value-strip']],
+    ['teacher', 'teacher-room', ['role-howto', 'tr-overview']],
   ] as const
   for (const [size, opts] of [['phone', PHONE], ['laptop', LAPTOP]] as const) {
     for (const [role, panel, parts] of homes) {
@@ -265,6 +277,8 @@ try {
     const panels = await p.locator('[data-testid=parent-view], [data-testid=owner-board], [data-testid=teacher-room]').count()
     const dock = await p.evaluate(() => document.querySelector('.has-dock') !== null)
     check(panels === 0 && !dock && (await p.locator('[data-testid=guide]').count()) > 0, 'phone student: lands on the campus with "Where to go", no panel and no dock')
+    const guideText = await p.locator('[data-testid=guide]').innerText().catch(() => '')
+    check(/This 3D campus is your academy/.test(guideText), 'student: "Where to go" says what the campus is and how to move')
     await ctx.close()
   }
 } finally {

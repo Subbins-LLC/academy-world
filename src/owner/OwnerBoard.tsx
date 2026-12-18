@@ -8,6 +8,7 @@ import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { PracticeBoard } from '../habits/Habits'
+import { RoleHowTo } from '../ui/RoleHowTo'
 import { doc as fsDoc } from 'firebase/firestore'
 
 type Doc = DocumentData & { id: string }
@@ -126,6 +127,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         </div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
+      <RoleHowTo role="owner" className="mb-3" />
 
       {!(students.loaded && lessons.loaded) ? <BoardSkeleton /> : (<>
       <ValueStrip lessons={thisWeek.length} practised={new Set(thisWeek.map((l) => l.studentId)).size}

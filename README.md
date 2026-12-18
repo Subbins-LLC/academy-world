@@ -86,14 +86,16 @@ every-action audit, a device pass, and a graphics pass — all logged with timin
 - **Customer:** English academies and tutoring centres (Korea and the US first). They already pay for software,
   extra speaking practice and parent communication.
 - **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
-- **Unit economics (measured from the usage meter, Dec 15):** one teacher turn is about 1,080 tokens in, 80 out and
-  134 characters of voice. That is about $0.0002 of model and $0.011 of voice (ElevenLabs eleven_v4 list rate,
-  $0.08 per 1,000 characters), so voice is ~98% of the AI cost. A 3-minute lesson costs about **$0.09**, a 5-minute
-  daily mission about $0.045, and a student doing three lessons a week plus daily missions about **$2.05 a month**:
-  about 10% of the $20 price. ElevenLabs credits are shared account-wide (Starter: 30,000 credits/month).
+- **Unit economics (measured from the usage meter, Dec 17 — full model in [docs/UNIT_ECONOMICS.md](docs/UNIT_ECONOMICS.md)):**
+  one teacher turn is about 1,124 tokens in, 105 out and 121 characters of voice. That is about $0.0003 of model
+  (hedged across Fireworks and OpenScale) and $0.011 of voice at $80 per million characters, so **voice is ~95% of
+  the AI cost**. A student doing three lessons a week plus daily missions costs about **$2.54 a month**: **72–90%
+  gross margin** at $20 / ₩25,000 across voice prices of $60–220 per million characters (the one number to confirm
+  is ElevenLabs' real rate for eleven_v4). Fixed costs of $43–373 a month put break-even at **3–24 paying students**.
 - **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($5 per
-  student, $25 minimum, or the owner's own number) and the owner's board shows this month's minutes and cost.
-  Local automated checks run on Chirp 3 HD (`functions/.env.local`, emulator only) so they never spend ElevenLabs credits.
+  student, $25 minimum) and the owner's board shows this month's minutes and cost. During the free pilot a $150 a
+  month ceiling per academy is locked in the security rules, so no sign-up can spend more than that. Local automated
+  checks run on Chirp 3 HD (`functions/.env.local`, emulator only) so they never spend ElevenLabs credits.
 - **Resilience:** if Fireworks is down, teachers answer through the same model on OpenScale and switch back after a
   minute (this happened for real on Dec 15).
 - **Ready to use:** self-serve sign-up, CSV import, invite links (no email needed), EN/KO everywhere, works on laptops,
@@ -124,7 +126,7 @@ x Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
 - **App Check (reCAPTCHA Enterprise)** on every Cloud Function: only our own web page can call them.
 - **Sign-in on every call** (except the invite lookup), **rate limits** per user and per IP, a **daily spend cap** on the
   demo academies (voice falls back to the free device voice) and a **monthly AI allowance** per academy.
-- **Firestore rules** (26 rules tests): one academy never sees another; parents see only their own children; a student
+- **Firestore rules** (28 rules tests): one academy never sees another; parents see only their own children; a student
   reads only their own memory, lessons, reports, skills and streaks, and only their own class's group class.
 - **The shared live demo is locked** (`demoLocked`, set by `npm run seed:live`): its name, teacher settings, people,
   class add/remove and student deletions are refused by the rules and the server, so a visitor can't vandalise what the
@@ -172,8 +174,10 @@ Headless Chrome has no microphone or voices, so the checks type; voice needs a q
   30 teacher replies / 10 min, 40 "Say it slower" / 10 min, 30 front-desk messages / 10 min, 30 lesson finishes / 10 min,
   5 report runs / hour, 20 unit drafts / hour, 10 billing runs / hour, 30 group turns / 10 min, 10 AI-speed checks /
   10 min, 5 academy sign-ups / hour; a refused call gets a friendly English + Korean message. The shared demo
-  academies have a daily AI budget (`DEMO_DAILY_CAP_USD`, default $2): past it lessons keep working in text, the
-  voice falls back to the browser's free voice and the lesson board shows a notice. App Check is enforced on every
+  academy's logins are public and used by every visitor, so it is limited per IP (the generous IP limit) rather
+  than per user, which would otherwise be one budget shared by all judges. The shared demo academies have a daily AI
+  budget (`DEMO_DAILY_CAP_USD`, default $2, set to $3 for the judging window): past it lessons keep working in text,
+  the voice falls back to the browser's free voice and the lesson board shows a notice. App Check is enforced on every
   callable: the web app proves it is our own site with a reCAPTCHA Enterprise score key (free up to 10,000
   assessments a month; `VITE_RECAPTCHA_SITE_KEY`), and signed-in calls without a valid App Check token are refused.
   The local emulator sets `FUNCTIONS_EMULATOR=true`, which is the only case where App Check is not enforced.

@@ -6,6 +6,7 @@ import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { levelName } from '../../functions/src/levels'
 import { ScoreChart, SkillMap } from '../progress/SkillMap'
+import { RoleHowTo } from '../ui/RoleHowTo'
 import { useSession } from '../lib/session'
 
 type Doc = DocumentData & { id: string }
@@ -89,6 +90,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-4 md:grid-cols-[320px_1fr]">
+        <div className="md:col-span-2"><RoleHowTo role="teacher" /></div>
         {/* Phones: the class overview (or the picked student) comes first; the list hides while reading a student. */}
         <div className={`space-y-3 max-md:order-2 ${student ? 'max-md:hidden' : ''}`}>
           <div className="rounded-xl bg-white p-3 shadow-sm">

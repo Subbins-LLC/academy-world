@@ -143,6 +143,10 @@ export function PricingPage() {
           <div className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{c.kicker}</div>
           <h1 className="mt-2 text-[2.2rem] font-extrabold leading-[1.08] tracking-tight text-slate-900 [text-wrap:balance] sm:text-5xl">{c.title}</h1>
           <p className="mt-3 text-[17px] leading-relaxed text-slate-600">{c.sub}</p>
+          <p className="mt-3 text-sm text-slate-600">
+            {ko ? '아카데미 월드가 무엇이고 학생·학부모·선생님·원장님이 각각 어떻게 쓰는지 ' : 'What Academy World is, and how students, parents, teachers and owners each use it: '}
+            <a href="/#howto" className="font-bold text-orange-700 underline decoration-orange-300 underline-offset-2 hover:text-orange-800">{ko ? '한눈에 보기 →' : 'see the guide →'}</a>
+          </p>
         </div>
 
         <div className="mt-10 grid gap-5 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">

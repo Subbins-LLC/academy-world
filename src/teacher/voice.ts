@@ -444,7 +444,14 @@ export class PushToTalk {
       if (e.error !== 'aborted' && e.error !== 'no-speech') this.onError?.(e.error)
     }
     this.rec = rec
-    rec.start()
+    try {
+      rec.start()
+    } catch (e) {
+      // Chrome throws InvalidStateError if a previous session hasn't fully closed; say so instead of hanging.
+      this.rec = null
+      this.onError?.((e as Error).message || 'start')
+      return false
+    }
     return true
   }
 

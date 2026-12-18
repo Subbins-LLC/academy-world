@@ -8,7 +8,7 @@ import { ROLE_PLACES, type Place, type PlaceId } from './guide'
  * The chosen place also gets a glowing beacon in the 3D world (see Beacon), so nobody wonders where to walk.
  */
 export function GuideCard({ role, goal, here, places, onGo }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const [open, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
   const phone = usePhone()
   const [more, setMore] = useState(false)
@@ -28,6 +28,12 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
         <span className="text-slate-400">{open ? '–' : '+'}</span>
       </button>
       {open && (
+        <>
+        <p className="px-4 pb-2 text-xs leading-snug text-slate-500">
+          {lang === 'ko'
+            ? '이 3D 캠퍼스가 내 학원이에요. 갈 곳 옆의 “데려다 줘”를 누르거나 직접 걸어가세요.'
+            : 'This 3D campus is your academy. Press “Take me there” to walk somewhere, or walk there yourself.'}
+        </p>
         <div className="space-y-1.5 px-2 pb-2">
           {ids.map((id, i) => {
             const p = places[id]
@@ -57,6 +63,7 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
             </button>
           )}
         </div>
+        </>
       )}
     </div>
   )
