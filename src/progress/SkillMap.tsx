@@ -2,6 +2,7 @@ import { doc, onSnapshot, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { db } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { levelName } from '../../functions/src/levels'
 
 type Doc = DocumentData & { id: string }
 interface Item { key: string; label: string; kind: 'grammar' | 'phrase'; status: 'new' | 'practising' | 'mastered'; attempts: number; correct: number; rate?: number }
@@ -99,7 +100,7 @@ export function Certificate({ name, level, skills, minutes, lang, academy, teach
       <div className="mx-auto mt-2 flex max-w-lg flex-wrap justify-center gap-1">
         {skills.slice(0, 8).map((s) => <span key={s} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs">{s}</span>)}
       </div>
-      <div className="mt-3 text-sm text-slate-600">{lang === 'ko' ? `말하기 연습 ${minutes}분 · 레벨 ${level}` : `${minutes} minutes of speaking practice · Level ${level}`}</div>
+      <div className="mt-3 text-sm text-slate-600">{lang === 'ko' ? `말하기 연습 ${minutes}분 · 레벨 ${levelName(level, 'ko')}` : `${minutes} minutes of speaking practice · Level ${levelName(level, 'en')}`}</div>
       <div className="mt-8 text-lg" style={{ fontFamily: 'cursive' }}>{lang === 'ko' ? teacher.ko : teacher.en}</div>
       <div className="text-xs text-slate-500">{lang === 'ko' ? `${teacher.ko} (AI 선생님)` : `${teacher.en} (AI teacher)`}</div>
     </div>

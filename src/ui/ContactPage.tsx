@@ -54,7 +54,7 @@ export function ContactPage() {
       setBusy(false)
     }
   }
-  const field = 'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-[16px] outline-none focus:border-orange-400 sm:text-sm'
+  const field = 'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-orange-400'
   const label = 'block text-sm font-semibold text-slate-700'
   return (
     <div data-testid="contact-page" className="min-h-full bg-[#fbf9f5] text-slate-800 antialiased">

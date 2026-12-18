@@ -85,7 +85,7 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
       </div>
       <form className="flex gap-2 p-3" onSubmit={(e) => (e.preventDefault(), void send(text))}>
         <input data-testid="desk-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('deskPlaceholder')}
-          className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-400" />
+          className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-base outline-none focus:border-sky-400" />
         <button data-testid="desk-send" disabled={busy || !text.trim()} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{t('send')}</button>
       </form>
     </div>

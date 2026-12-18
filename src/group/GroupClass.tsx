@@ -134,7 +134,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
                   setText('')
                 }
               }}
-              className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm outline-none focus:border-indigo-400 disabled:bg-slate-50" />
+              className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-base outline-none focus:border-indigo-400 disabled:bg-slate-50" />
             <button data-testid="group-send" disabled={!myTurn || busy || !text.trim()} onClick={() => (void send({ text }), setText(''))}
               className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">{t('send')}</button>
           </div>

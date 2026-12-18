@@ -85,6 +85,40 @@ async function coveredText(p: Page) {
   })
 }
 
+/** Images and videos covered by another element (the old hero phone over the browser preview). */
+async function coveredMedia(p: Page) {
+  return p.evaluate(() => {
+    const W = document.documentElement.clientWidth
+    const H = innerHeight
+    const out: string[] = []
+    for (const m of Array.from(document.querySelectorAll<HTMLElement>('video, img'))) {
+      const s = getComputedStyle(m)
+      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue
+      const r = m.getBoundingClientRect()
+      if (r.width < 60 || r.height < 60) continue
+      const top = Math.max(r.top, 0)
+      const bottom = Math.min(r.bottom, H)
+      if (bottom - top < 20) continue
+      let bad = false
+      for (const fy of [0.2, 0.5, 0.8]) {
+        for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          const x = r.left + r.width * fx
+          const y = top + (bottom - top) * fy
+          if (x < 0 || x > W) continue
+          const hit = document.elementFromPoint(x, y)
+          if (hit && hit !== m && !m.contains(hit) && !hit.contains(m)) {
+            out.push(`${m.tagName.toLowerCase()} ${(m.getAttribute('src') ?? '').split('/').pop()} covered by <${hit.tagName.toLowerCase()} ${String((hit as HTMLElement).className).slice(0, 40)}>`)
+            bad = true
+            break
+          }
+        }
+        if (bad) break
+      }
+    }
+    return out.slice(0, 4)
+  })
+}
+
 const wk = await webkit.launch()
 const ff = await firefox.launch()
 const cr = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -156,9 +190,10 @@ try {
             await p.waitForTimeout(120)
             for (const c of await coveredText(p)) if (!problems.includes(c)) problems.push(c)
             for (const c of await clippedText(p)) if (!problems.includes(c)) problems.push(c)
+            for (const c of await coveredMedia(p)) if (!problems.includes(c)) problems.push(c)
           }
           if (path === '/') await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })).then(() => p.waitForTimeout(150)).then(() => p.screenshot({ path: `${OUT}/${engine}-${name}-landing-top.png` }))
-          check(problems.length === 0, `${engine} ${name} ${path === '/' ? 'landing' : path.slice(1)}: no text covered or cut off${problems.length ? ' — ' + problems.slice(0, 3).join('; ') : ''}`)
+          check(problems.length === 0, `${engine} ${name} ${path === '/' ? 'landing' : path.slice(1)}: no text or media covered, nothing cut off${problems.length ? ' — ' + problems.slice(0, 3).join('; ') : ''}`)
           await p.close()
         }
         await ctx.close()

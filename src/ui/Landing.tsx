@@ -26,7 +26,7 @@ const COPY = {
     proof: [
       ['< 2 s', 'for Ms. Kim to answer by voice'],
       ['15 s', 'to write 20 parent reports, English + 한국어'],
-      ['Pre-A1 → B2', 'levels, set by a short placement chat'],
+      ['Starter → Advanced', 'levels, set by a short placement chat'],
       ['31 / 31', 'safety tests passed: on-topic, no personal data'],
     ],
     demoKicker: 'Live demo',
@@ -116,7 +116,7 @@ const COPY = {
     proof: [
       ['2초 이내', '김 선생님이 목소리로 대답하기까지'],
       ['15초', '학부모 리포트 20개, 영어 + 한국어'],
-      ['Pre-A1 → B2', '짧은 레벨 테스트로 레벨 설정'],
+      ['입문 → 고급', '짧은 레벨 테스트로 레벨 설정'],
       ['31 / 31', '안전 테스트 통과: 주제 유지, 개인정보 묻지 않음'],
     ],
     demoKicker: '라이브 데모',
@@ -295,10 +295,11 @@ export function Landing() {
             {error && <p role="alert" className="mt-3 text-sm text-rose-300">{t('signInFailed')}</p>}
           </div>
 
-          {/* Visual: the real lesson on a phone, in front of the campus video on wider screens. */}
-          {/* The phone overlaps only the video, inside this column (it used to stick out over the headline's paragraph). */}
-          <div data-testid="hero-visual" className="relative mx-auto w-full max-w-[560px] md:pl-[72px]">
-            <div className="relative hidden overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/15 md:block">
+          {/* Visual: one piece at a time, never stacked — the campus video in a browser frame on wider
+              screens, the lesson on a phone on narrow ones. The phone used to sit over the left quarter of
+              the video and hide the board and Ms. Kim. */}
+          <div data-testid="hero-visual" className="relative mx-auto w-full max-w-[560px]">
+            <div data-testid="hero-browser" className="relative hidden overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-white/15 md:block">
               <div className="flex items-center gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
                 <span className="ml-auto truncate rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">academy-world-subbins.web.app</span>
@@ -306,8 +307,8 @@ export function Landing() {
               <video src="/media/hero.mp4" poster="/media/hero.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={c.heroNote} className="aspect-[16/10] w-full object-cover" />
             </div>
             <PhoneFrame src="/media/phone/lesson.jpg" alt={c.blocks[0].alt}
-              className="mx-auto w-[min(72vw,270px)] md:absolute md:-bottom-8 md:left-0 md:w-[170px] xl:w-[180px]" />
-            <p className="mt-4 text-center text-xs text-slate-400 md:mt-3 md:pl-[120px] md:text-right">● {c.heroNote}</p>
+              className="mx-auto w-[min(72vw,270px)] md:hidden" />
+            <p className="mt-4 text-center text-xs text-slate-400 md:mt-3 md:text-right">● {c.heroNote}</p>
           </div>
         </section>
 

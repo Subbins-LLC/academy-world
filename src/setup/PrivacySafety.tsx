@@ -114,7 +114,7 @@ export function PrivacySafety() {
           <div className="mt-1 h-2 w-full overflow-hidden rounded bg-slate-100"><div className="h-full bg-orange-500" style={{ width: `${Math.min(100, (cost / cap) * 100)}%` }} /></div>
           <div className="mt-1 text-xs text-slate-500">{usage?.calls ?? 0} {t('aiCalls')} · {usage?.lessonMinutes ?? 0} {t('lessonMinutes')} · {t('estimate')}</div>
           <div className="mt-2 flex items-center gap-2">
-            <label className="text-xs font-semibold">{t('monthlyCap')} $<input data-testid="cap-input" type="number" min={1} max={ceiling} value={cap} onChange={(e) => (setCap(Number(e.target.value)), setCapEdited(true), setCapSaved(false))} className="ml-1 w-20 rounded border px-1 py-0.5" /></label>
+            <label className="text-xs font-semibold">{t('monthlyCap')} $<input data-testid="cap-input" type="number" min={1} max={ceiling} value={cap} onChange={(e) => (setCap(Number(e.target.value)), setCapEdited(true), setCapSaved(false))} className="ml-1 w-24 rounded border px-1 py-0.5 text-base" /></label>
             <button data-testid="cap-save" onClick={() => void saveCap()} disabled={locked} className="rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white">{t('save')}</button>
             {capSaved && <span className="text-xs text-emerald-700">{t('saved')}</span>}
           </div>
@@ -144,7 +144,7 @@ export function PrivacySafety() {
             <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs">
               {t('deleteConfirm')} <b>{confirm.name}</b>
               <div className="mt-1 flex gap-1">
-                <input data-testid="pv-confirm" className="flex-1 rounded border px-1 py-0.5" value={confirm.typed} onChange={(e) => setConfirm({ ...confirm, typed: e.target.value })} placeholder={confirm.name} />
+                <input data-testid="pv-confirm" className="min-w-0 flex-1 rounded border px-1 py-0.5 text-base" value={confirm.typed} onChange={(e) => setConfirm({ ...confirm, typed: e.target.value })} placeholder={confirm.name} />
                 <button data-testid="pv-confirm-btn" disabled={!nameConfirmed(confirm.name, confirm.typed)} onClick={() => void doDelete()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">{t('deleteForever')}</button>
                 <button data-testid="pv-cancel" onClick={() => setConfirm(null)} className="rounded px-2 py-0.5">{t('cancel')}</button>
               </div>
@@ -166,7 +166,7 @@ export function PrivacySafety() {
             <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-xs">
               {ko ? '확인하려면 학원 이름을 입력하세요:' : 'Type your academy’s name to confirm:'} <b>{academy.name}</b>
               <div className="mt-1 flex flex-wrap gap-1">
-                <input data-testid="close-academy-name" className="min-w-0 flex-1 rounded border px-1 py-0.5" value={closing.typed} onChange={(e) => setClosing({ ...closing, typed: e.target.value })} placeholder={academy.name} />
+                <input data-testid="close-academy-name" className="min-w-0 flex-1 rounded border px-1 py-0.5 text-base" value={closing.typed} onChange={(e) => setClosing({ ...closing, typed: e.target.value })} placeholder={academy.name} />
                 <button data-testid="close-academy-confirm" disabled={!closeMatches || closing.busy} onClick={() => void doClose()} className="rounded bg-red-600 px-2 py-0.5 font-semibold text-white disabled:opacity-40">
                   {closing.busy ? (ko ? '삭제 중…' : 'Deleting…') : ko ? '모두 영구 삭제' : 'Delete everything'}
                 </button>

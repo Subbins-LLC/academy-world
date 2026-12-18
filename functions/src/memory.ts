@@ -35,7 +35,7 @@ export async function assessLevel(firstName: string, transcript: string): Promis
 Placement chat with ${firstName}:
 ${transcript}
 
-Return {"level": "Pre-A1" | "A1" | "A2" | "B1" | "B2", "reason": "one short sentence"}`,
+Return {"level": "Pre-A1" | "A1" | "A2" | "B1" | "B2", "reason": "one short sentence for the student saying what they can do, with no level code or jargon (e.g. 'You can make short sentences about your day.')"}`,
       },
     ],
     { maxTokens: 150, temperature: 0, json: true },
@@ -45,7 +45,7 @@ Return {"level": "Pre-A1" | "A1" | "A2" | "B1" | "B2", "reason": "one short sent
     const level = (LEVELS as string[]).includes(j.level) ? (j.level as Level) : toLevel(j.level)
     return { level, reason: clip(j.reason, 200) }
   } catch {
-    return { level: 'A1', reason: 'Could not read the placement result; starting at A1.' }
+    return { level: 'A1', reason: 'Starting at Beginner: you can make short sentences.' }
   }
 }
 

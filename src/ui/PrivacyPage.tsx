@@ -13,8 +13,8 @@ const EN = {
     ['Safety', 'Unsafe messages are not sent to the AI and get a kind reply that steers back to the lesson. If a child says something that suggests they may be at risk, the reply asks them to talk to a trusted adult, and the academy owner sees it in the safety log.'],
     ['Export and delete', "The academy owner can download all data about a student, or delete it permanently (memory, lessons, reports, invoices and the student's login), from Setup > Privacy & safety. Parents can ask their academy to do this."],
     ['Closing an academy', 'The owner can close the academy from Setup > Privacy & safety. That permanently deletes every student, lesson, report, memory, invoice and log, and every login, straight away. We keep data only while the academy uses Academy World.'],
-    ['Where data is stored', 'Data is stored and processed by Google Cloud in the United States (us-central1). AI requests are processed by the providers above, also outside Korea. By using Academy World, the academy agrees to this transfer and tells its families about it.'],
-    ['Children', 'Academy World is used by children through their academy. The academy collects any consent its local law requires from parents or guardians (in Korea, a legal guardian for children under 14) before creating a child\'s login.'],
+    ['Where data is stored', 'Data is stored and processed by Google Cloud in the United States (us-central1). AI requests are processed by the providers above, also outside your country. By using Academy World, the academy agrees to this transfer and tells its families about it.'],
+    ['Children', 'Academy World is used by children through their academy. The academy collects any consent its local law requires from parents or guardians (for example, in Korea a legal guardian for children under 14) before creating a child\'s login.'],
     ['No payments or messages during the pilot', 'During the free pilot no payments are taken: invoices are drafts in test mode, and the app never sends emails or text messages.'],
   ],
 }

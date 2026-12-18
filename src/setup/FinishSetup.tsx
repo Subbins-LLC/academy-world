@@ -92,7 +92,7 @@ export function FinishSetup() {
       setBusy(false)
     }
   }
-  const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-orange-400'
+  const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-orange-400'
   const ok = f.academyName.trim().length > 1 && f.ownerName.trim().length > 0
 
   return (

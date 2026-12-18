@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { levelName } from '../../functions/src/levels'
 import { useSession } from '../lib/session'
 
 type Doc = DocumentData & { id: string }
@@ -36,7 +37,7 @@ const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
 
 /** Weekly units (SPEC Phase 7): pick this week's unit per class, edit units, draft one with AI from pasted text or a photo of a page. */
 export function UnitsPanel({ onClose }: { onClose: () => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
@@ -138,7 +139,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
     if (unitId && !form && unit) setForm(toForm(unit))
   }, [unitId, form, unit])
 
-  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-indigo-400'
+  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-base outline-none focus:border-indigo-400'
   return (
     <div data-testid="units-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
       <div className="flex items-center justify-between border-b bg-white px-4 py-3">
@@ -149,7 +150,7 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
         {classes.map((c) => (
           <button key={c.id} data-testid={`class-tab-${c.id}`} onClick={() => (setClassId(c.id), setUnitId(null), setForm(null))}
             className={`rounded-full px-3 py-1 text-sm font-semibold ${c.id === classId ? 'bg-indigo-600 text-white' : 'bg-slate-100'}`}>
-            {c.name} <span className="font-normal opacity-75">· {c.level}</span>
+            {c.name} <span className="font-normal opacity-75">· {levelName(c.level, lang)}</span>
           </button>
         ))}
       </div>

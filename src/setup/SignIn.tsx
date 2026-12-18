@@ -35,7 +35,7 @@ export function SignIn({ onCancel }: { onCancel: () => void }) {
     setMsg({ ok: true, text: t('resetSent') })
   }
 
-  const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-orange-400'
+  const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-orange-400'
   return (
     <form data-testid="signin" onSubmit={(e) => (e.preventDefault(), emailOk && f.password && void submit())} className="w-[min(420px,92vw)] space-y-2 rounded-2xl bg-white p-5 text-left shadow-lg">
       <div className="text-lg font-bold">{t('signInTitle')}</div>

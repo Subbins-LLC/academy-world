@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { kstLabel } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { levelName } from '../../functions/src/levels'
 import { Certificate, ScoreChart, SkillMap } from '../progress/SkillMap'
 import { useSession } from '../lib/session'
 import { useAcademy } from '../lib/academy'
@@ -84,7 +85,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
         <div aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-lg font-extrabold text-white">{first.slice(0, 1) || '·'}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-lg font-extrabold leading-tight text-slate-900">{kid ? String(kid.name) : t('parentView')}</div>
-          <div className="truncate text-xs text-slate-500">{kid ? `${t('level')} ${kid.level} · ${academy.name}` : ''}</div>
+          <div className="truncate text-xs text-slate-500">{kid ? `${t('level')} ${levelName(kid.level, lang)} · ${academy.name}` : ''}</div>
         </div>
         <button data-testid="parent-desk" onClick={onChat} aria-label={t('chatFrontDesk')} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-700">
           <span aria-hidden="true">💬</span><span className="hidden sm:inline">{t('chatFrontDesk')}</span><span className="sm:hidden">{ko ? '문의' : 'Ask'}</span>
@@ -226,7 +227,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               ))}
             </div>
           </div>
-          <Certificate name={String(kid.name)} level={String(kid.level)} minutes={Number(memory?.practiceMinutesTotal ?? 0)}
+          <Certificate name={String(kid.name)} level={levelName(kid.level, reportLang)} minutes={Number(memory?.practiceMinutesTotal ?? 0)}
             academy={academy.name} teacher={{ en: academy.teacherName, ko: academy.teacherNameKo }}
             skills={((skills?.items ?? []) as { key: string; label: string; status: string; attempts: number }[])
               .filter((i) => i.attempts > 0 && !i.key.startsWith('mistake:')) // achievements, not the mistake list

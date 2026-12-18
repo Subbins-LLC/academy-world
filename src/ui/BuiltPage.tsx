@@ -15,7 +15,7 @@ const PHASES: [string, string, string][] = [
   ['8', 'The human teacher’s room and notes the AI follows', '13 min'],
   ['9', 'Self-serve sign-up, classes, CSV import, invite links', '18 min'],
   ['10', 'Trust and safety: 31-prompt suite at 100%, export/delete', '55 min'],
-  ['11', 'CEFR levels Pre-A1 to B2, placement chat, role-plays', '52 min'],
+  ['11', 'Five levels, Starter to Advanced, placement chat, role-plays', '52 min'],
   ['12–13', 'Skill map, certificate, daily missions, streaks, badges', '90 min'],
   ['14', 'Look and feel: light, doors, sparkles, sound', '8 min'],
   ['15–17', 'Live group class, three teachers + iPad, pricing', '106 min'],

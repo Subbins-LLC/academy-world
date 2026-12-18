@@ -4,6 +4,7 @@ import { KST, kstDayStart, kstLabel, kstWeekStart } from '../../functions/src/ks
 import { db } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
+import { levelName } from '../../functions/src/levels'
 import { ScoreChart, SkillMap } from '../progress/SkillMap'
 import { useSession } from '../lib/session'
 
@@ -83,7 +84,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
         {classes.map((c) => (
           <button key={c.id} data-testid={`tr-class-${c.id}`} onClick={() => (setClassId(c.id), setSel(null))}
             className={`rounded-full px-3 py-1 text-sm font-semibold ${c.id === classId ? 'bg-emerald-600 text-white' : 'bg-slate-100'}`}>
-            {c.name} <span className="font-normal opacity-75">· {c.level}</span>
+            {c.name} <span className="font-normal opacity-75">· {levelName(c.level, lang)}</span>
           </button>
         ))}
       </div>
@@ -227,7 +228,7 @@ function KimNotesEditor({ memory }: { memory: Doc }) {
     })
     setEdit(false)
   }
-  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-indigo-400'
+  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-base outline-none focus:border-indigo-400'
   return (
     <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
       <div className="mb-1 flex items-center justify-between">

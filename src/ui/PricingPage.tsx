@@ -24,7 +24,7 @@ const CONTENT = {
     pilot: 'Free during the pilot · No card needed',
     included: 'Included for every student',
     features: [
-      ['Voice lessons with an AI teacher who remembers', 'Greets them by name, recalls last week, corrects gently, Pre-A1 to B2'],
+      ['Voice lessons with an AI teacher who remembers', 'Greets them by name, recalls last week, corrects gently, Starter to Advanced'],
       ['Daily 5-minute missions', 'Built from their own weak points, with streaks and badges'],
       ['Weekly parent reports, English + 한국어', 'Written from real lesson notes, with the sentence they fixed'],
       ['An AI front desk, any hour', 'Answers parents, books trials, moves classes; invoice drafts in test mode'],
@@ -73,7 +73,7 @@ const CONTENT = {
     pilot: '파일럿 기간 무료 · 카드 필요 없음',
     included: '모든 학생에게 포함',
     features: [
-      ['학생을 기억하는 AI 선생님과 음성 수업', '이름을 부르고, 지난주를 기억하고, 부드럽게 고쳐 줘요. Pre-A1~B2'],
+      ['학생을 기억하는 AI 선생님과 음성 수업', '이름을 부르고, 지난주를 기억하고, 부드럽게 고쳐 줘요. 입문~고급'],
       ['매일 5분 미션', '학생 자신의 약점으로 만들고, 연속 기록과 배지까지'],
       ['영어·한국어 주간 학부모 리포트', '실제 수업 기록으로, 아이가 고친 문장까지'],
       ['언제든 일하는 AI 안내 데스크', '학부모 문의, 체험 예약, 수업 변경. 테스트 모드 청구서 초안'],

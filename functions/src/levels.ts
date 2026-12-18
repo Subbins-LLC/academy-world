@@ -4,6 +4,26 @@
 export type Level = 'Pre-A1' | 'A1' | 'A2' | 'B1' | 'B2'
 export const LEVELS: Level[] = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
 
+/** Plain names people see (Chris, Dec 17). The codes stay in the database and in the AI prompts. */
+export const LEVEL_NAMES: Record<Level, { en: string; ko: string }> = {
+  'Pre-A1': { en: 'Starter', ko: '입문' },
+  A1: { en: 'Beginner', ko: '초급' },
+  A2: { en: 'Elementary', ko: '초중급' },
+  B1: { en: 'Intermediate', ko: '중급' },
+  B2: { en: 'Advanced', ko: '고급' },
+}
+
+const ALIASES: Record<string, Level> = {
+  starter: 'Pre-A1', 'pre-a1': 'Pre-A1', beginner: 'A1', elementary: 'A2', 'pre-intermediate': 'B1', intermediate: 'B1', 'upper-intermediate': 'B2', advanced: 'B2',
+}
+
+/** The plain name for a stored level code (falls back to whatever text was stored). */
+export function levelName(level: unknown, lang: 'en' | 'ko' = 'en'): string {
+  const s = String(level ?? '').trim()
+  const code = (LEVELS as string[]).includes(s) ? (s as Level) : ALIASES[s.toLowerCase()]
+  return code ? LEVEL_NAMES[code][lang] : s
+}
+
 export interface LevelProfile {
   label: string
   /** words per teacher sentence, at most */
@@ -48,10 +68,7 @@ export const PROFILES: Record<Level, LevelProfile> = {
 export function toLevel(v: unknown): Level {
   const s = String(v ?? '').trim()
   if ((LEVELS as string[]).includes(s)) return s as Level
-  const map: Record<string, Level> = {
-    starter: 'Pre-A1', 'pre-a1': 'Pre-A1', beginner: 'A1', elementary: 'A2', 'pre-intermediate': 'B1', intermediate: 'B1', 'upper-intermediate': 'B2',
-  }
-  return map[s.toLowerCase()] ?? 'A2'
+  return ALIASES[s.toLowerCase()] ?? 'A2'
 }
 
 /** How much of the class unit's grammar to use at each level: the same unit, made simpler for beginners. */

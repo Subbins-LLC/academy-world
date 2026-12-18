@@ -10,7 +10,7 @@
     "emulators": "sh scripts/firebase.sh emulators:start --only auth,firestore,functions",
     "seed": "tsx scripts/seed.ts",
     "test:rules": "vitest run tests/rules.test.ts",
-    "test": "vitest run tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts tests/rateLimit.test.ts tests/hedge.test.ts",
+    "test": "vitest run tests/layout.test.ts tests/teacherFormat.test.ts tests/safety.test.ts tests/speakable.test.ts tests/capRule.test.ts tests/rateLimit.test.ts tests/hedge.test.ts tests/levels.test.ts",
     "ping": "tsx scripts/ping-fireworks.ts",
     "check": "tsx scripts/check-phase1.ts",
     "check:browser": "tsx scripts/browser-check.ts",

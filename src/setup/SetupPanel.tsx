@@ -7,6 +7,7 @@ import { useAcademy } from '../lib/academy'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { TEACHERS } from '../../functions/src/teachers'
+import { LEVELS, levelName } from '../../functions/src/levels'
 import { useSession } from '../lib/session'
 import { PrivacySafety } from './PrivacySafety'
 
@@ -33,7 +34,6 @@ export const TEACHER_VOICES: { id: string; label: string }[] = [
   { id: 'iP95p4xoKVk53GoZ742B', label: 'Chris · charming, down-to-earth' },
   { id: 'cjVigY5qzO86Huf0OWal', label: 'Eric · smooth, trustworthy' },
 ]
-const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const inviteLink = (code: string) => `${location.origin}/join/${code}`
 
@@ -118,7 +118,7 @@ function Settings() {
     })
     setSaved(true)
   }
-  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-orange-400'
+  const field = 'w-full rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
   return (
     <div className="grid max-w-2xl gap-3 rounded-xl bg-white p-4 text-sm shadow-sm md:grid-cols-2">
       <label className="font-semibold">{t('academyName')}<input data-testid="set-name" className={field} value={f.name} onChange={(e) => (setF({ ...f, name: e.target.value }), setSaved(false))} /></label>
@@ -157,7 +157,7 @@ function Settings() {
 }
 
 function Classes() {
-  const { t } = useT()
+  const { t, lang } = useT()
   const locked = useAcademy().demoLocked === true
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
@@ -173,12 +173,12 @@ function Classes() {
     for (const day of f.days) await addDoc(collection(db, 'schedule'), { type: 'class', academyId: a, classId: ref.id, className: f.name.trim(), day, time: f.time, minutes: 50 })
     setF({ ...f, name: '' })
   }
-  const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-orange-400'
+  const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2 rounded-xl bg-white p-3 text-sm shadow-sm">
         <label className="font-semibold">{t('className')}<input data-testid="cls-name" className={`${field} block`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Starfish" /></label>
-        <label className="font-semibold">{t('level')}<select data-testid="cls-level" className={`${field} block`} value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select></label>
+        <label className="font-semibold">{t('level')}<select data-testid="cls-level" className={`${field} block`} value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>{LEVELS.map((l) => <option key={l} value={l}>{levelName(l, lang)}</option>)}</select></label>
         <div className="font-semibold">{t('days')}<div className="flex gap-1">{DAYS.map((d, i) => (
           <button key={d} data-testid={`cls-day-${i}`} type="button" onClick={() => setF({ ...f, days: f.days.includes(i) ? f.days.filter((x) => x !== i) : [...f.days, i].sort() })}
             className={`min-h-[32px] min-w-[32px] rounded px-1.5 py-1 text-xs ${f.days.includes(i) ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>{d}</button>
@@ -196,10 +196,10 @@ function Classes() {
         {classes.map((c) => (
           <div key={c.id} data-testid="cls-row" className="flex justify-between border-b border-slate-100 py-1.5 last:border-0">
             <span className="font-semibold">{c.name}</span>
-            <span className="flex items-center gap-2 text-slate-500">{c.level} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} ·
+            <span className="flex items-center gap-2 text-slate-500">{levelName(c.level, lang)} · {(c.days ?? []).map((d: number) => DAYS[d]).join(', ')} {c.time} ·
               <select data-testid="cls-row-teacher" aria-label={`${t('aiTeacher')}: ${c.name}`} value={c.aiTeacherId ?? 'ms-kim'}
                 onChange={(e) => void updateDoc(doc(db, 'classes', c.id), { aiTeacherId: e.target.value })}
-                className="rounded border border-slate-200 bg-white px-1 py-0.5 text-xs text-slate-700">
+                className="rounded border border-slate-200 bg-white px-1 py-0.5 text-base text-slate-700">
                 {Object.values(TEACHERS).map((tch) => <option key={tch.id} value={tch.id}>{tch.name}</option>)}
               </select>
             </span>
@@ -245,7 +245,7 @@ function People() {
     await navigator.clipboard?.writeText(inviteLink(code)).catch(() => {})
     setCopied(code)
   }
-  const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-orange-400'
+  const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
   const sorted = [...invites].sort((x, y) => (y.createdAt?.toMillis?.() ?? 0) - (x.createdAt?.toMillis?.() ?? 0))
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -269,7 +269,7 @@ function People() {
         <div className="rounded-xl bg-white p-3 text-sm shadow-sm">
           <div className="mb-1 font-bold">{t('importCsv')}</div>
           <div className="mb-1 text-xs text-slate-500">{t('csvHelp')}</div>
-          <textarea data-testid="pp-csv" rows={5} className={`${field} w-full font-mono text-xs`} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'student, Jiho Kim, Starfish\nparent, Minji Kim, Jiho Kim\nteacher, Mr. Lee'} />
+          <textarea data-testid="pp-csv" rows={5} className={`${field} w-full font-mono text-base sm:text-xs`} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'student, Jiho Kim, Starfish\nparent, Minji Kim, Jiho Kim\nteacher, Mr. Lee'} />
           <button data-testid="pp-import" disabled={locked || busy || !csv.trim()} onClick={() => void send(parseCsv(csv))} className="mt-1 rounded-lg bg-slate-800 px-4 py-2 font-bold text-white disabled:opacity-40">{t('import')}</button>
         </div>
         {last.some((p) => p.error) && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{last.filter((p) => p.error).map((p) => `${p.name}: ${p.error}`).join(' · ')}</div>}

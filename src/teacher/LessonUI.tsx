@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
+import { levelName } from '../../functions/src/levels'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useSession } from '../lib/session'
@@ -111,7 +112,7 @@ export function LessonUI() {
           <div>
             <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
             <div data-testid="lesson-meta" className="text-[11px] text-emerald-200/80">
-              {t(`lt.${s.lessonType}` as 'lt.unit')}{s.level ? ` · ${t('level')} ${s.level}` : ''}
+              {t(`lt.${s.lessonType}` as 'lt.unit')}{s.level ? ` · ${t('level')} ${levelName(s.level, lang)}` : ''}
               {s.turnTotal > 0 && s.phase !== 'done' ? ` · ${t('question')} ${Math.min(s.turnNo + 1, s.turnTotal)}/${s.turnTotal}` : ''}
             </div>
           </div>
@@ -243,7 +244,7 @@ export function LessonUI() {
           {s.placement && (
             <div data-testid="placement-result" className="mt-2 rounded-xl bg-indigo-600 p-3 text-white">
               <div className="text-xs uppercase tracking-wide opacity-80">{t('yourLevel')}</div>
-              <div className="text-2xl font-extrabold">{s.placement.level}</div>
+              <div className="text-2xl font-extrabold">{levelName(s.placement.level, lang)}</div>
               <div className="text-xs opacity-90">{s.placement.reason}</div>
             </div>
           )}

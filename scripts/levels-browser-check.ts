@@ -103,7 +103,7 @@ try {
   check(sameUnit, 'both practise the same unit ("Last weekend")')
   const [ra, ka] = [avgSentence(ruby.said), avgSentence(kevin.said)]
   check(ra < ka * 0.85, `Pre-A1 sentences are shorter (${ra.toFixed(1)} vs ${ka.toFixed(1)} words per sentence)`)
-  check(ruby.meta.includes('Pre-A1') && kevin.meta.includes('B1'), 'the board shows each student\'s level')
+  check(ruby.meta.includes('Starter') && kevin.meta.includes('Intermediate'), 'the board shows each student\'s level in plain words (Starter, Intermediate)')
   let j = await judge(ruby.said, kevin.said)
   if (!j.clearly_different) j = await judge(ruby.said, kevin.said)
   check(j.clearly_different, `a judge model rates them clearly different and level-appropriate: ${j.reason}`)
@@ -131,7 +131,10 @@ try {
   await until(first.page, async () => (await phase(first.page)) === 'done' || (await first.page.locator('[data-testid=end-lesson]').count()) > 0, 30000)
   if ((await phase(first.page)) !== 'done') await first.page.locator('[data-testid=end-lesson]').click()
   await until(first.page, async () => (await first.page.locator('[data-testid=placement-result]').count()) > 0, 40000)
-  results.push(((await first.page.locator('[data-testid=placement-result]').textContent()) ?? '').match(/Pre-A1|A1|A2|B1|B2/)?.[0] ?? '?')
+  // The scorecard shows the plain name; the stored codes are compared below.
+  const NAME_TO_CODE: Record<string, string> = { Starter: 'Pre-A1', Beginner: 'A1', Elementary: 'A2', Intermediate: 'B1', Advanced: 'B2' }
+  const shown = ((await first.page.locator('[data-testid=placement-result] .text-2xl').textContent()) ?? '').match(/Starter|Beginner|Elementary|Intermediate|Advanced/)?.[0] ?? '?'
+  results.push(NAME_TO_CODE[shown] ?? shown)
   await first.page.screenshot({ path: `${OUT}/p11-placement.png` })
   await first.page.context().close()
   // …the other two through the same functions directly.
