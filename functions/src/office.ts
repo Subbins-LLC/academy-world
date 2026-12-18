@@ -7,8 +7,8 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
 import { loadAcademy } from './teacher.js'
-import { checkCap, estimateTokens, meter } from './usage.js'
-import { KST, kstAt, kstDateId, kstDayStart, kstDow, kstLabel, kstMonthId } from './kst.js'
+import { academyTz, checkCap, estimateTokens, meter } from './usage.js'
+import { DAY, DEFAULT_TZ, H, at, dateId, dayStart, dow, label, monthId, nextMonthId, tzOf } from './kst.js'
 import { MIN_INSTANCES } from './warm.js'
 
 export const FRONT_DESK = { name: 'Sunny', label: 'AI front desk' }
@@ -36,17 +36,18 @@ async function loadClasses(academyId: string): Promise<ClassDef[]> {
   return snap.docs.map((d) => d.data() as ClassDef)
 }
 
-/** Class sessions in the next `days` days (Korean time), soonest first. */
-export function upcomingSlots(classes: ClassDef[], now: number, days = 7): Slot[] {
+/** Class sessions in the next `days` days, in the academy's own time zone, soonest first. */
+export function upcomingSlots(classes: ClassDef[], now: number, days = 7, tz = DEFAULT_TZ): Slot[] {
   const out: Slot[] = []
-  const today = kstDayStart(now)
+  const today = dayStart(now, tz)
   for (let i = 0; i <= days; i++) {
-    const day = today + i * KST.DAY
+    // Midday of the i-th local day, then back to its midnight (stays right across daylight saving changes).
+    const day = i === 0 ? today : dayStart(today + i * DAY + 12 * H, tz)
     for (const c of classes) {
-      if (c.day !== kstDow(day)) continue
-      const at = kstAt(day, c.time)
-      if (at < now + 2 * KST.H) continue // need at least 2 hours' notice
-      out.push({ id: `${c.classId}@${kstDateId(day)}`, at, label: `${kstLabel(at)} (${c.className} class)`, classId: c.classId, className: c.className })
+      if (c.day !== dow(day, tz)) continue
+      const slotAt = at(day, c.time, tz)
+      if (slotAt < now + 2 * H) continue // need at least 2 hours' notice
+      out.push({ id: `${c.classId}@${dateId(day, tz)}`, at: slotAt, label: `${label(slotAt, tz)} (${c.className} class)`, classId: c.classId, className: c.className })
     }
   }
   return out.sort((a, b) => a.at - b.at)
@@ -83,7 +84,8 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
     db.doc(`academies/${who.academyId}`).get(),
   ])
   const parentName = (userSnap.get('displayName') as string) ?? 'Parent'
-  const slots = upcomingSlots(classes, now)
+  const tz = tzOf(academySnap.get('settings.timezone') ?? academySnap.get('timezone'))
+  const slots = upcomingSlots(classes, now, 7, tz)
   const kids = kidsSnap.docs.map((d) => {
     const s = d.data()
     const sessions = slots.filter((x) => x.classId === s.classId)
@@ -165,7 +167,7 @@ Reply with JSON only:
         // Billing's part of the hand-off: a welcome pack with a first-month invoice draft, test mode only.
         tx.set(db.collection('invoices').doc(`trial-${trialRef.id}`), {
           academyId: who.academyId, parentIds: [who.uid], studentId: null, childName, type: 'trial-welcome',
-          month: kstMonthId(slot.at), amount: 0, firstMonthDraft: MONTHLY_FEE, currency: 'KRW', status: 'draft', testMode: true,
+          month: monthId(slot.at, tz), amount: 0, firstMonthDraft: MONTHLY_FEE, currency: 'KRW', status: 'draft', testMode: true,
           note: `Free trial on ${slot.label}. First month ${MONTHLY_FEE.toLocaleString('en-US')} KRW only if they join.`, createdAt: now2,
         })
         const log = db.collection('staffLog')
@@ -203,9 +205,9 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
   await rateLimit(req, RATE_LIMITS.billing)
   const db = getFirestore()
   const now = Date.now()
-  const thisMonth = kstMonthId(now)
-  const k = new Date(now + 9 * KST.H) // Korean calendar date
-  const nextMonth = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth() + 1, 1)).toISOString().slice(0, 7)
+  const tz = await academyTz(who.academyId)
+  const thisMonth = monthId(now, tz)
+  const nextMonth = nextMonthId(now, tz)
   const [students, invoices] = await Promise.all([
     db.collection('students').where('academyId', '==', who.academyId).get(),
     db.collection('invoices').where('academyId', '==', who.academyId).where('month', '==', thisMonth).get(),

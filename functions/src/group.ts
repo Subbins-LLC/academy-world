@@ -8,8 +8,8 @@ import { chat, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { loadUnit, logSafety, loadAcademy, loadStudent } from './teacher.js'
 import { teacherFor, teacherNameFor } from './teachers.js'
 import { checkInput, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY } from './safety.js'
-import { kstDateId } from './kst.js'
-import { checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
+import { dateId } from './kst.js'
+import { academyTz, checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
 import { levelBlock, toLevel } from './levels.js'
 import { synthesize, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
@@ -25,7 +25,7 @@ function student(req: CallableRequest) {
   return { uid: req.auth.uid, studentId: t.studentId as string, academyId: t.academyId as string }
 }
 
-const sessionId = (classId: string) => `${classId}-${kstDateId(Date.now())}`
+const sessionId = (classId: string, tz: string) => `${classId}-${dateId(Date.now(), tz)}`
 
 /** Join (or create) today's group session for the student's class. */
 export const groupJoin = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
@@ -34,7 +34,7 @@ export const groupJoin = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30
   const s = await loadStudent(who.studentId)
   const classId = String((await db.doc(`students/${who.studentId}`).get()).get('classId') ?? '')
   if (!classId) throw new HttpsError('failed-precondition', 'Your class is not set yet.')
-  const ref = db.doc(`groupSessions/${sessionId(classId)}`)
+  const ref = db.doc(`groupSessions/${sessionId(classId, await academyTz(who.academyId))}`)
   await db.runTransaction(async (tx) => {
     const cur = await tx.get(ref)
     const parts = (cur.get('participants') ?? []) as GroupParticipant[]

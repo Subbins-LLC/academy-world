@@ -5,8 +5,9 @@ import { useState } from 'react'
 import { auth, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
+import { deviceTz } from '../../functions/src/kst'
 
-export const createAcademy = httpsCallable<{ academyName: string; ownerName: string }, { academyId: string }>(functions, 'createAcademy')
+export const createAcademy = httpsCallable<{ academyName: string; ownerName: string; timezone?: string }, { academyId: string }>(functions, 'createAcademy')
 
 /** Start a new academy from empty (SPEC Phase 9). */
 export function Signup({ onCancel }: { onCancel: () => void }) {
@@ -25,7 +26,7 @@ export function Signup({ onCancel }: { onCancel: () => void }) {
     sessionStorage.setItem('creating', String(Date.now()))
     try {
       if (!auth.currentUser) await createUserWithEmailAndPassword(auth, f.email.trim(), f.password)
-      await createAcademy({ academyName: f.academyName, ownerName: f.ownerName })
+      await createAcademy({ academyName: f.academyName, ownerName: f.ownerName, timezone: deviceTz() })
       sessionStorage.removeItem('pendingAcademy')
       await refresh()
     } catch (e) {

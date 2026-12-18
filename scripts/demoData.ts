@@ -86,7 +86,7 @@ export function buildDemoData() {
       timezone: 'Asia/Seoul',
       teacher: { name: 'Ms. Kim', label: 'AI teacher', intro: "I'm Ms. Kim, an AI teacher." },
       demo: true,
-      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316' },
+      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316', timezone: 'Asia/Seoul' },
       createdAt: new Date('2026-09-01T00:00:00+09:00'),
     },
   ])

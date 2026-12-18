@@ -2,6 +2,7 @@
 
 import { APP_CHECK } from './guard.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { tzOf } from './kst.js'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { canStreamVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
@@ -24,8 +25,10 @@ export interface AcademySettings {
   lessonTurns: number
   /** part of the shared demo (its daily AI budget is capped; see usage.ts) */
   demo: boolean
+  /** the academy's own calendar time zone (IANA name); Korea time unless the owner picks another */
+  timezone: string
 }
-export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6, demo: false }
+export const DEFAULT_SETTINGS: AcademySettings = { name: 'Sunshine English Academy', teacherName: 'Ms. Kim', teacherVoice: null, teacherLook: 'ms-kim', lessonTurns: 6, demo: false, timezone: 'Asia/Seoul' }
 const LESSON_LENGTH: Record<string, number> = { short: 4, normal: 6, long: 8 }
 
 /** Owner-visible safety log (Phase 10). Stores a redacted excerpt only, never the personal detail itself. */
@@ -48,6 +51,7 @@ export async function loadAcademy(academyId: string, fresh = false): Promise<Aca
     teacherLook: String(st.teacherLook ?? DEFAULT_SETTINGS.teacherLook),
     lessonTurns: LESSON_LENGTH[String(st.lessonLength ?? 'normal')] ?? 6,
     demo: d.demo === true,
+    timezone: tzOf(st.timezone ?? d.timezone),
   }
   academyCache.set(academyId, { at: Date.now(), s })
   return s

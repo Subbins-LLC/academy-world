@@ -4,7 +4,8 @@
 
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
-import { KST, kstDayStart, kstDateId } from './kst.js'
+import { DAY, dateId, dayStart, tzOf } from './kst.js'
+import { academyTz } from './usage.js'
 
 export interface StreakDoc {
   current: number
@@ -23,7 +24,7 @@ export async function checkDailyLimit(academyId: string, studentId: string): Pro
   const [academy, streak] = await Promise.all([db.doc(`academies/${academyId}`).get(), db.doc(`streaks/${studentId}`).get()])
   const limit = Number(academy.get('settings.dailyPracticeLimit'))
   if (!limit || limit <= 0) return
-  const today = kstDateId(Date.now())
+  const today = dateId(Date.now(), tzOf(academy.get('settings.timezone') ?? academy.get('timezone')))
   const done = (streak.get('days') ?? []).includes(today)
   if (done) throw new HttpsError('resource-exhausted', "Today's mission is done. Come back tomorrow!")
 }
@@ -33,8 +34,9 @@ export async function recordMission(academyId: string, studentId: string): Promi
   const db = getFirestore()
   const ref = db.doc(`streaks/${studentId}`)
   const now = Timestamp.now()
-  const today = kstDateId(now.toMillis())
-  const yesterday = kstDateId(kstDayStart(now.toMillis()) - KST.DAY)
+  const tz = await academyTz(academyId)
+  const today = dateId(now.toMillis(), tz)
+  const yesterday = dateId(dayStart(now.toMillis(), tz) - DAY, tz)
   // parentIds are kept so the family can read the streak under the security rules.
   const parentIds = (await db.doc(`students/${studentId}`).get()).get('parentIds') ?? []
   return db.runTransaction(async (tx) => {

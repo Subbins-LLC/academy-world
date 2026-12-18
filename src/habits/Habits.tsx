@@ -1,7 +1,8 @@
 import { usePhone } from '../lib/useMedia'
 import { doc, onSnapshot, Timestamp, updateDoc, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { kstDateId } from '../../functions/src/kst'
+import { dateId } from '../../functions/src/kst'
+import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { db } from '../lib/firebase'
 import { COSMETICS } from '../../functions/src/habitsData'
@@ -17,6 +18,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
   onCosmetic: (id: string) => void
 }) {
   const { t, lang } = useT()
+  const { timezone: tz } = useAcademy()
   const [s, setS] = useState<Doc | null>(null)
   const phone = usePhone()
   const [expanded, setExpanded] = useState(false)
@@ -24,7 +26,7 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
     if (!studentId) return
     return onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? { id: d.id, ...d.data() } : null))
   }, [studentId])
-  const today = kstDateId(Date.now())
+  const today = dateId(Date.now(), tz)
   const doneToday = (s?.days ?? []).includes(today)
   const current = Number(s?.current ?? 0)
   const badges: { id: string }[] = s?.badges ?? []

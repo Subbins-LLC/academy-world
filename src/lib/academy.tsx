@@ -1,5 +1,6 @@
 import { doc, onSnapshot } from 'firebase/firestore'
 import { TEACHERS, isTeacherId } from '../../functions/src/teachers'
+import { tzOf } from '../../functions/src/kst'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { db } from './firebase'
 import { useSession } from './session'
@@ -17,6 +18,8 @@ export interface AcademyInfo {
   teacherVoice: string
   lessonLength: 'short' | 'normal' | 'long'
   color: string
+  /** The academy's own calendar time zone (IANA name): its day, week and month boundaries and class times. */
+  timezone: string
   /** Phase 13: 0 or missing = no daily limit; whether the class practice board is shown */
   dailyPracticeLimit?: number
   showPracticeBoard?: boolean
@@ -29,7 +32,7 @@ export interface AcademyInfo {
 export const DEFAULT_ACADEMY: AcademyInfo = {
   academyId: null, name: 'Sunshine English Academy', demo: true,
   teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9',
-  lessonLength: 'normal', color: '#f97316',
+  lessonLength: 'normal', color: '#f97316', timezone: 'Asia/Seoul',
 }
 
 export const AcademyContext = createContext<AcademyInfo>(DEFAULT_ACADEMY)
@@ -71,6 +74,7 @@ export function AcademyProvider({ children }: { children: ReactNode }) {
         demo: Boolean(v.demo),
         demoLocked: v.demoLocked === true,
         teacherNameKo: st.teacherNameKo || st.teacherName || DEFAULT_ACADEMY.teacherNameKo,
+        timezone: tzOf(st.timezone ?? (v as { timezone?: unknown }).timezone),
       })
     })
   }, [profile?.academyId])

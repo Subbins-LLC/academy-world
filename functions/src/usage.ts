@@ -3,7 +3,7 @@
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError } from 'firebase-functions/v2/https'
 import { ceilingFor, monthlyCap } from './capRule.js'
-import { kstDateId, kstMonthId } from './kst.js'
+import { dateId, monthId, tzOf } from './kst.js'
 
 // Estimated prices in USD per 1M tokens / 1M characters. Overridable with env vars; labelled "estimate" in the UI.
 const price = (name: string, fallback: number) => Number(process.env[name]) || fallback
@@ -14,18 +14,29 @@ export const PRICES = {
   ttsPerMChars: price('PRICE_TTS_PER_M_CHARS', 80),
 }
 
-export const usageDocId = (academyId: string, at = Date.now()) => `${academyId}_${kstMonthId(at)}`
+export const usageDocId = (academyId: string, at = Date.now(), tz?: string) => `${academyId}_${monthId(at, tz)}`
+
+const tzCache = new Map<string, { at: number; tz: string }>()
+/** The academy's own time zone (settings.timezone), cached for a minute. Defaults to Korea time. */
+export async function academyTz(academyId: string): Promise<string> {
+  const hit = tzCache.get(academyId)
+  if (hit && Date.now() - hit.at < 60_000) return hit.tz
+  const d = await getFirestore().doc(`academies/${academyId}`).get()
+  const tz = tzOf(d.get('settings.timezone') ?? d.get('timezone'))
+  tzCache.set(academyId, { at: Date.now(), tz })
+  return tz
+}
 
 /** Throws a friendly error if this academy has used its monthly AI allowance. */
 export async function checkCap(academyId: string): Promise<void> {
   const db = getFirestore()
-  const [u, a, n] = await Promise.all([
-    db.doc(`usage/${usageDocId(academyId)}`).get(),
+  const [a, n] = await Promise.all([
     db.doc(`academies/${academyId}`).get(),
     db.collection('students').where('academyId', '==', academyId).count().get(),
   ])
+  const used = await db.doc(`usage/${usageDocId(academyId, Date.now(), tzOf(a.get('settings.timezone') ?? a.get('timezone')))}`).get()
   const cap = monthlyCap(a.get('settings.aiMonthlyCapUsd'), n.data().count, ceilingFor(a.get('limits.maxMonthlyUsd')))
-  if ((Number(u.get('costUsd')) || 0) >= cap)
+  if ((Number(used.get('costUsd')) || 0) >= cap)
     throw new HttpsError('resource-exhausted', "This academy has used this month's AI allowance. The owner can raise it in Setup > Privacy & safety. · 이번 달 AI 사용 한도를 모두 썼어요. 원장님이 설정 > 개인정보와 안전에서 늘릴 수 있어요.")
 }
 
@@ -45,9 +56,11 @@ export async function meter(academyId: string, m: Meter): Promise<void> {
   const p = PRICES[m.provider ?? 'openscale']
   const cost = ((m.tokensIn ?? 0) * p.in + (m.tokensOut ?? 0) * p.out) / 1e6 + ((m.ttsChars ?? 0) * PRICES.ttsPerMChars) / 1e6
   const inc = FieldValue.increment
-  await getFirestore().doc(`usage/${usageDocId(academyId)}`).set(
+  const now = Date.now()
+  const tz = await academyTz(academyId)
+  await getFirestore().doc(`usage/${usageDocId(academyId, now, tz)}`).set(
     {
-      academyId, month: kstMonthId(Date.now()), updatedAt: Timestamp.now(),
+      academyId, month: monthId(now, tz), updatedAt: Timestamp.now(),
       calls: inc(m.calls ?? 1), tokensIn: inc(m.tokensIn ?? 0), tokensOut: inc(m.tokensOut ?? 0),
       ttsChars: inc(m.ttsChars ?? 0), lessonMinutes: inc(m.lessonMinutes ?? 0), costUsd: inc(cost),
       byKind: {
@@ -76,7 +89,7 @@ export const demoDailyCapUsd = () => {
   const v = Number(process.env.DEMO_DAILY_CAP_USD)
   return v > 0 ? v : 2
 }
-export const demoSpendDocId = (at = Date.now()) => kstDateId(at)
+export const demoSpendDocId = (at = Date.now()) => dateId(at)
 export async function demoSpentToday(at = Date.now()): Promise<number> {
   const d = await getFirestore().doc(`demoSpend/${demoSpendDocId(at)}`).get()
   return Number(d.get('usd')) || 0

@@ -1,6 +1,6 @@
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
-import { KST, kstDayStart, kstLabel, kstWeekStart } from '../../functions/src/kst'
+import { DAY, dayStart, label, weekStart as tzWeekStart } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
@@ -16,7 +16,7 @@ const asDocs = (s: { docs: { id: string; data: () => DocumentData }[] }) => s.do
  *  practice minutes, flagged moments; notes for Ms. Kim; corrections to Ms. Kim's notes. */
 export function TeacherRoom({ onClose }: { onClose: () => void }) {
   const { t, lang } = useT()
-  const { teacherName } = useAcademy()
+  const { teacherName, timezone: tz } = useAcademy()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
   const [classes, setClasses] = useState<Doc[]>([])
@@ -31,7 +31,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!a) return
     const q = (c: string, ...w: ReturnType<typeof where>[]) => query(collection(db, c), where('academyId', '==', a), ...w)
-    const since = Timestamp.fromMillis(kstDayStart(Date.now()) - 28 * KST.DAY)
+    const since = Timestamp.fromMillis(dayStart(Date.now(), tz) - 28 * DAY)
     const subs = [
       onSnapshot(q('classes'), (s) => {
         const list = asDocs(s).sort((x, y) => String(x.name).localeCompare(String(y.name)))
@@ -44,9 +44,9 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
       onSnapshot(q('teacherNotes'), (s) => setNotes(asDocs(s))),
     ]
     return () => subs.forEach((u) => u())
-  }, [a])
+  }, [a, tz])
 
-  const weekStart = kstWeekStart(Date.now())
+  const weekStart = tzWeekStart(Date.now(), tz)
   const roster = useMemo(
     () =>
       students
@@ -110,7 +110,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
             {flagged.length === 0 && <div className="text-sm text-slate-400">—</div>}
             {flagged.map((l) => (
               <button key={l.id} onClick={() => (setSel(l.studentId), setOpen(l.id))} data-testid="tr-flag" className="mb-1 block w-full rounded-lg bg-red-50 px-2 py-1.5 text-left text-xs hover:bg-red-100">
-                <span className="font-semibold">{students.find((s) => s.id === l.studentId)?.name}</span> · {kstLabel(ms(l.date)).split(',')[0]}
+                <span className="font-semibold">{students.find((s) => s.id === l.studentId)?.name}</span> · {label(ms(l.date), tz).split(',')[0]}
                 <div className="text-red-800">{l.flagReason}</div>
               </button>
             ))}
@@ -140,7 +140,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
                 {student.lessons.map((l: Doc) => (
                   <div key={l.id} className="border-b border-slate-100 py-1.5 last:border-0">
                     <button onClick={() => setOpen(open === l.id ? null : l.id)} className="flex w-full items-start justify-between gap-2 text-left text-sm" data-testid="tr-lesson">
-                      <span className="w-24 shrink-0 text-slate-500">{kstLabel(ms(l.date)).split(',')[0]}</span>
+                      <span className="w-24 shrink-0 text-slate-500">{label(ms(l.date), tz).split(',')[0]}</span>
                       <span className="flex-1">
                         {l.flagged && <span className="mr-1 rounded bg-red-500 px-1 text-[10px] font-bold text-white">⚑</span>}
                         {l.unitTitle && <span className="mr-1 rounded bg-indigo-50 px-1 text-[11px] text-indigo-700">{l.unitTitle}</span>}
@@ -174,6 +174,7 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
 
 function NoteForKim({ studentId, firstName, notes, authorName, academyId }: { studentId: string; firstName: string; notes: Doc[]; authorName: string; academyId: string }) {
   const { t } = useT()
+  const { timezone: tz } = useAcademy()
   const [text, setText] = useState('')
   const [saved, setSaved] = useState(false)
   const add = async () => {
@@ -196,7 +197,7 @@ function NoteForKim({ studentId, firstName, notes, authorName, academyId }: { st
         <div key={n.id} data-testid="tr-note" className="mt-2 flex items-start justify-between gap-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-sm">
           <span>
             “{n.text}”
-            <span className="ml-1 text-xs text-slate-500">{n.lastUsedAt ? `· ${t('usedInLesson')} ${kstLabel(ms(n.lastUsedAt))}` : `· ${t('waitingNextLesson')}`}</span>
+            <span className="ml-1 text-xs text-slate-500">{n.lastUsedAt ? `· ${t('usedInLesson')} ${label(ms(n.lastUsedAt), tz)}` : `· ${t('waitingNextLesson')}`}</span>
           </span>
           <button data-testid="tr-note-done" onClick={() => void updateDoc(doc(db, 'teacherNotes', n.id), { active: false })} className="shrink-0 px-1 py-1 text-xs text-slate-500 underline">{t('done')}</button>
         </div>

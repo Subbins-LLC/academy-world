@@ -6,6 +6,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
+import { tzOf } from './kst.js'
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2']
@@ -32,7 +33,8 @@ export const createAcademy = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds
   await db.runTransaction(async (tx) => {
     tx.set(db.doc(`academies/${academyId}`), {
       name, ownerUid: req.auth!.uid, createdAt: now, demo: false,
-      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316' },
+      // The time zone comes from the owner's device when they sign up, so "today" and "this week" are their own.
+      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316', timezone: tzOf(req.data?.timezone) },
     })
     tx.set(db.doc(`users/${req.auth!.uid}`), { displayName: ownerName, email: req.auth!.token.email ?? null, role: 'owner', academyId })
     tx.set(db.collection('staffLog').doc(), { academyId, at: now, who: 'owner', what: `${ownerName} created ${name}` })

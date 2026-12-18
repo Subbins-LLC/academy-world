@@ -4,7 +4,8 @@
 import { collection, doc, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { KST, kstDayStart, kstWeekStart } from '../../functions/src/kst'
+import { DAY, dayStart, weekStart } from '../../functions/src/kst'
+import { useAcademy } from '../lib/academy'
 import { db } from '../lib/firebase'
 import { WALL_TEXT, type WallLang } from './wallText'
 
@@ -87,10 +88,11 @@ export interface OwnerWallProps {
 
 export function OwnerWall({ lang, academyId, academyName, teacherName, isStaff, position, rotY, width }: OwnerWallProps & { teacherName: string }) {
   const L = WALL_TEXT[lang]
+  const { timezone: tz } = useAcademy()
   const H = 600
   const now = Date.now()
-  const day = kstDayStart(now)
-  const week = kstWeekStart(now)
+  const day = dayStart(now, tz)
+  const week = weekStart(now, tz)
   const on = isStaff && academyId
   const lessons = useDocs(on ? query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', Timestamp.fromMillis(week))) : null, `l-${academyId}-${on}-${week}`)
   const trials = useDocs(on ? query(collection(db, 'trialBookings'), where('academyId', '==', academyId), orderBy('createdAt', 'desc'), limit(20)) : null, `t-${academyId}-${on}`)
@@ -99,11 +101,11 @@ export function OwnerWall({ lang, academyId, academyName, teacherName, isStaff, 
   const kpis = [
     { label: L.lessonsToday, value: lessons.filter((l) => ms(l.date) >= day).length, color: '#818cf8' },
     { label: L.practiceWeek, value: lessons.reduce((s, l) => s + (Number(l.minutes) || 0), 0), color: '#34d399' },
-    { label: L.newTrials, value: trials.filter((x) => ms(x.createdAt) >= now - 7 * KST.DAY).length, color: '#fbbf24' },
+    { label: L.newTrials, value: trials.filter((x) => ms(x.createdAt) >= now - 7 * DAY).length, color: '#fbbf24' },
     { label: L.staffActions, value: log.filter((x) => ms(x.at) >= day).length + (log.length === 6 ? '+' : ''), color: '#f472b6' },
   ]
   const WHO: Record<string, string> = { teacher: `${teacherName} (AI)`, 'front-desk': 'Sunny (AI)', billing: 'Ben (AI)', owner: L.you, student: L.student }
-  const feed = log.map((x) => `${new Date(ms(x.at)).toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}  ${WHO[String(x.who)] ?? String(x.who ?? '')}: ${String(x.what ?? '')}`)
+  const feed = log.map((x) => `${new Date(ms(x.at)).toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz })}  ${WHO[String(x.who)] ?? String(x.who ?? '')}: ${String(x.what ?? '')}`)
   const sig = JSON.stringify([lang, isStaff, academyName, teacherName, kpis.map((k) => k.value), feed])
 
   const tex = useCanvasTexture(H, (g) => {
@@ -165,10 +167,11 @@ export function OwnerWall({ lang, academyId, academyName, teacherName, isStaff, 
 // ---------- teacher's room ----------
 export function TeacherWall({ lang, academyId, teacherName, isStaff, position, rotY, width }: OwnerWallProps & { teacherName: string }) {
   const L = WALL_TEXT[lang]
+  const { timezone: tz } = useAcademy()
   const H = 760
   const now = Date.now()
   const on = isStaff && academyId
-  const since = kstWeekStart(now) - 7 * KST.DAY
+  const since = weekStart(now, tz) - 7 * DAY
   const lessons = useDocs(on ? query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', Timestamp.fromMillis(since))) : null, `tl-${academyId}-${on}`)
   const notes = useDocs(on ? query(collection(db, 'teacherNotes'), where('academyId', '==', academyId), where('active', '==', true)) : null, `tn-${academyId}-${on}`)
   const students = useDocs(on ? query(collection(db, 'students'), where('academyId', '==', academyId)) : null, `ts-${academyId}-${on}`)
@@ -341,8 +344,9 @@ export function ChildWall({ lang, academyId, parentUid, position, rotY, width }:
 }) {
   const H = 700
   const L = WALL_TEXT[lang]
+  const { timezone: tz } = useAcademy()
   const on = Boolean(parentUid && academyId)
-  const week = kstWeekStart(Date.now())
+  const week = weekStart(Date.now(), tz)
   const kids = useDocs(on ? query(collection(db, 'students'), where('academyId', '==', academyId), where('parentIds', 'array-contains', parentUid)) : null, `ck-${academyId}-${parentUid}`)
   const kid = kids[0]
   // Same query as the parent view (no date filter, so no extra index); this week is picked out here.

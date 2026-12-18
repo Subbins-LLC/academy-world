@@ -8,6 +8,7 @@ import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { TEACHERS } from '../../functions/src/teachers'
 import { LEVELS, levelName } from '../../functions/src/levels'
+import { timeZones } from '../../functions/src/kst'
 import { useSession } from '../lib/session'
 import { PrivacySafety } from './PrivacySafety'
 
@@ -115,6 +116,7 @@ function Settings() {
       'settings.savedAt': serverTimestamp(), // the launch checklist's "Name your AI teacher" step
       'settings.dailyPracticeLimit': Math.max(0, Math.floor(Number(f.dailyPracticeLimit) || 0)),
       'settings.showPracticeBoard': f.showPracticeBoard !== false,
+      'settings.timezone': f.timezone || 'Asia/Seoul',
     })
     setSaved(true)
   }
@@ -143,6 +145,12 @@ function Settings() {
         </select>
       </label>
       <label className="font-semibold">{t('dailyLimit')}<input data-testid="set-daily-limit" type="number" min={0} className={field} value={f.dailyPracticeLimit ?? 0} onChange={(e) => (setF({ ...f, dailyPracticeLimit: Number(e.target.value) }), setSaved(false))} /></label>
+      <label className="font-semibold">{t('timeZone')}
+        <select data-testid="set-timezone" className={field} value={f.timezone} onChange={(e) => (setF({ ...f, timezone: e.target.value }), setSaved(false))}>
+          {[...new Set([f.timezone, ...timeZones()])].map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
+        </select>
+        <span className="block pt-1 text-xs font-normal text-slate-500">{t('timeZoneHint')}</span>
+      </label>
       <label className="flex items-center gap-2 font-semibold">
         <input data-testid="set-practice-board" type="checkbox" checked={f.showPracticeBoard !== false} onChange={(e) => (setF({ ...f, showPracticeBoard: e.target.checked }), setSaved(false))} />
         {t('showPracticeBoard')}

@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, query, updateDoc, where, type DocumentData
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import { ceilingFor, monthlyCap } from '../../functions/src/capRule'
-import { kstLabel, kstMonthId } from '../../functions/src/kst'
+import { label, monthId } from '../../functions/src/kst'
 import { useAcademy } from '../lib/academy'
 import { signOut } from 'firebase/auth'
 import { friendlyError } from '../lib/errors'
@@ -47,7 +47,7 @@ export function PrivacySafety() {
     const subs = [
       onSnapshot(query(collection(db, 'students'), where('academyId', '==', a)), (s) => setStudents(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(query(collection(db, 'safetyLog'), where('academyId', '==', a)), (s) => setLog(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
-      onSnapshot(doc(db, 'usage', `${a}_${kstMonthId(Date.now())}`), (d) => setUsage(d.exists() ? { id: d.id, ...d.data() } : null)),
+      onSnapshot(doc(db, 'usage', `${a}_${monthId(Date.now(), academy.timezone)}`), (d) => setUsage(d.exists() ? { id: d.id, ...d.data() } : null)),
       onSnapshot(doc(db, 'academies', a), (d) => {
         setOwnCap(Number(d.get('settings.aiMonthlyCapUsd')) || 0)
         setCeiling(ceilingFor(d.get('limits.maxMonthlyUsd')))
@@ -184,7 +184,7 @@ export function PrivacySafety() {
           <div key={e.id} data-testid="safety-row" data-kind={e.kind} className="border-b border-slate-100 py-1.5 last:border-0">
             <div className="flex justify-between text-xs">
               <span className="font-semibold">{KIND_ICON[e.kind] ?? '•'} {t(`safety.${e.kind}` as 'safety.unsafe')} · {names.get(e.studentId) ?? '—'}</span>
-              <span className="text-slate-400">{e.at ? kstLabel(e.at.toMillis()) : ''}</span>
+              <span className="text-slate-400">{e.at ? label(e.at.toMillis(), academy.timezone) : ''}</span>
             </div>
             <div className="text-xs text-slate-600">“{e.excerpt}”</div>
             <div className="text-[11px] text-slate-400">{e.action}</div>

@@ -6,7 +6,7 @@ import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS } from './llm.js'
-import { KST, kstWeekId, kstWeekStart } from './kst.js'
+import { DAY, weekId, weekStart } from './kst.js'
 import { logStaff } from './office.js'
 import { loadAcademy } from './teacher.js'
 import { teacherFor, teacherNameFor } from './teachers.js'
@@ -39,9 +39,11 @@ export const writeReports = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
   const academyId = req.auth.token.academyId as string
   const db = getFirestore()
   const now = Date.now()
-  const week = kstWeekId(now)
+  const settings = await loadAcademy(academyId, true)
+  const tz = settings.timezone
+  const week = weekId(now, tz)
   await checkCap(academyId)
-  const since = Timestamp.fromMillis(kstWeekStart(now) - 7 * KST.DAY) // this week and last week
+  const since = Timestamp.fromMillis(weekStart(now, tz) - 7 * DAY) // this week and last week
 
   const [students, memories, lessons, classes, units] = await Promise.all([
     db.collection('students').where('academyId', '==', academyId).get(),
@@ -51,7 +53,6 @@ export const writeReports = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
     db.collection('units').where('academyId', '==', academyId).get(),
   ])
   const unitById = new Map(units.docs.map((u) => [u.id, u.data()]))
-  const settings = await loadAcademy(academyId, true)
   const unitOfClass = new Map(classes.docs.map((c) => [c.id, unitById.get(c.get('currentUnitId') as string)]))
   const teacherOfClass = new Map(classes.docs.map((c) => [c.id, teacherFor(c.get('aiTeacherId'))]))
   const memBy = new Map(memories.docs.map((d) => [d.id, d.data()]))

@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { Logo } from '../ui/PublicShell'
 import { createAcademy } from './Signup'
+import { deviceTz } from '../../functions/src/kst'
 
 // Signed in, but no academy yet: the login was made and the "create academy" step failed (no connection, the
 // browser couldn't be verified, a timeout). Or the profile couldn't load at all. Never an empty campus.
@@ -83,7 +84,7 @@ export function FinishSetup() {
     setBusy(true)
     setErr(null)
     try {
-      await createAcademy({ academyName: f.academyName.trim(), ownerName: f.ownerName.trim() })
+      await createAcademy({ academyName: f.academyName.trim(), ownerName: f.ownerName.trim(), timezone: deviceTz() })
       sessionStorage.removeItem('pendingAcademy')
       await refresh()
     } catch (e) {

@@ -2,7 +2,7 @@ import { weekLabel } from '../lib/weekLabel'
 import { collection, limit, onSnapshot, orderBy, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
-import { KST, kstDayStart, kstDow, kstLabel, kstMonthId, kstWeekId, kstWeekStart } from '../../functions/src/kst'
+import { DAY, dayStart, dow, label, monthId, monthStart, weekId, weekStart, zoneName } from '../../functions/src/kst'
 import { db, functions } from '../lib/firebase'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
@@ -33,9 +33,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const academy = useAcademy()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
+  const tz = academy.timezone
   const now = Date.now()
-  const week = kstWeekId(now)
-  const twoWeeksAgo = Timestamp.fromMillis(kstDayStart(now) - 14 * KST.DAY)
+  const week = weekId(now, tz)
+  const twoWeeksAgo = Timestamp.fromMillis(dayStart(now, tz) - 14 * DAY)
 
   const students = useLive(a ? query(collection(db, 'students'), where('academyId', '==', a)) : null, [a])
   const schedule = useLive(a ? query(collection(db, 'schedule'), where('academyId', '==', a)) : null, [a])
@@ -43,7 +44,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const trials = useLive(a ? query(collection(db, 'trialBookings'), where('academyId', '==', a), orderBy('createdAt', 'desc'), limit(8)) : null, [a])
   const log = useLive(a ? query(collection(db, 'staffLog'), where('academyId', '==', a), orderBy('at', 'desc'), limit(14)) : null, [a])
   const reports = useLive(a ? query(collection(db, 'reports'), where('academyId', '==', a), where('week', '==', week)) : null, [a, week])
-  const invoices = useLive(a ? query(collection(db, 'invoices'), where('academyId', '==', a), where('month', '==', kstMonthId(now))) : null, [a])
+  const invoices = useLive(a ? query(collection(db, 'invoices'), where('academyId', '==', a), where('month', '==', monthId(now, tz))) : null, [a, tz])
   const skills = useLive(a ? query(collection(db, 'skills'), where('academyId', '==', a)) : null, [a])
 
   const [busy, setBusy] = useState<'reports' | 'billing' | null>(null)
@@ -52,29 +53,29 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
 
   const names = useMemo(() => new Map(students.map((s) => [s.id, s.name as string])), [students])
 
-  // Today's classes (Korean time) plus one-off entries today
-  const today = kstDayStart(now)
+  // Today's classes (the academy's own time zone) plus one-off entries today
+  const today = dayStart(now, tz)
   const todayItems = useMemo(() => {
-    const dow = kstDow(now)
-    const classes = schedule.filter((s) => s.type === 'class' && s.day === dow).map((s) => ({ key: s.id, time: s.time as string, text: `${s.className} class · ${academy.teacherName} (AI)`, kind: 'class' }))
+    const todayDow = dow(now, tz)
+    const classes = schedule.filter((s) => s.type === 'class' && s.day === todayDow).map((s) => ({ key: s.id, time: s.time as string, text: `${s.className} class · ${academy.teacherName} (AI)`, kind: 'class' }))
     const oneOffs = schedule
-      .filter((s) => s.type !== 'class' && ms(s.at) >= today && ms(s.at) < today + KST.DAY)
-      .map((s) => ({ key: s.id, time: kstLabel(ms(s.at)).split(', ')[1], text: s.label as string, kind: s.type as string }))
+      .filter((s) => s.type !== 'class' && ms(s.at) >= today && ms(s.at) < today + DAY)
+      .map((s) => ({ key: s.id, time: label(ms(s.at), tz).split(', ')[1], text: s.label as string, kind: s.type as string }))
     return [...classes, ...oneOffs].sort((x, y) => x.time.localeCompare(y.time))
-  }, [schedule, now, today])
+  }, [schedule, now, today, tz])
   const changes = schedule.filter((s) => s.type !== 'class' && ms(s.at) >= today).sort((x, y) => ms(x.at) - ms(y.at)).slice(0, 6)
 
   // Practice minutes this week and students slipping
-  const weekStart = kstWeekStart(now)
-  const thisWeek = lessons.filter((l) => ms(l.date) >= weekStart)
+  const weekBegin = weekStart(now, tz)
+  const thisWeek = lessons.filter((l) => ms(l.date) >= weekBegin)
   const minutesWeek = thisWeek.reduce((s, l) => s + (Number(l.minutes) || 0), 0)
-  const lastWeekMinutes = lessons.filter((l) => ms(l.date) < weekStart && ms(l.date) >= weekStart - 7 * KST.DAY).reduce((s, l) => s + (Number(l.minutes) || 0), 0)
+  const lastWeekMinutes = lessons.filter((l) => ms(l.date) < weekBegin && ms(l.date) >= weekBegin - 7 * DAY).reduce((s, l) => s + (Number(l.minutes) || 0), 0)
   const slipping = useMemo(() => {
     return students
       .map((s) => {
         const ls = lessons.filter((l) => l.studentId === s.id).sort((x, y) => ms(x.date) - ms(y.date))
         const last = ls[ls.length - 1]
-        const daysSince = last ? Math.floor((now - ms(last.date)) / KST.DAY) : 99
+        const daysSince = last ? Math.floor((now - ms(last.date)) / DAY) : 99
         const drop = ls.length >= 2 ? (ls[ls.length - 2].score ?? 0) - (last.score ?? 0) : 0
         const reason = daysSince >= 6 ? (lang === 'ko' ? `${daysSince}일째 수업 없음` : `no lesson for ${daysSince} days`) : drop >= 5 ? (lang === 'ko' ? `점수 ${drop}점 하락` : `score dropped ${drop} points`) : ''
         return { id: s.id, name: s.name as string, reason, daysSince }
@@ -121,7 +122,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
       <div className="mb-3 flex items-center justify-between">
         <div>
           <div className="text-xl font-extrabold">📋 {t('ownerBoard')}</div>
-          <div className="text-xs text-slate-500">{academy.name} · {kstLabel(now).split(',')[0]} (KST) · {t('liveUpdates')}</div>
+          <div className="text-xs text-slate-500">{academy.name} · {label(now, tz).split(',')[0]} ({zoneName(now, tz)}) · {t('liveUpdates')}</div>
         </div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
@@ -129,7 +130,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
       {!(students.loaded && lessons.loaded) ? <BoardSkeleton /> : (<>
       <ValueStrip lessons={thisWeek.length} practised={new Set(thisWeek.map((l) => l.studentId)).size}
         minutes={minutesWeek} reports={reports.length} students={students.length}
-        trials={trials.filter((x) => ms(x.createdAt) >= now - 7 * KST.DAY).length} slipping={slipping.length} />
+        trials={trials.filter((x) => ms(x.createdAt) >= now - 7 * DAY).length} slipping={slipping.length} />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card title={`🗓️ ${t('todaysClasses')}`}>
@@ -145,7 +146,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
               <div className="mb-1 text-xs font-semibold text-slate-500">{t('upcomingChanges')}</div>
               {changes.map((c) => (
                 <div key={c.id} data-testid="schedule-change" className={`text-xs ${c.type === 'trial' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {kstLabel(ms(c.at))} · {c.label}
+                  {label(ms(c.at), tz)} · {c.label}
                 </div>
               ))}
             </div>
@@ -184,7 +185,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           <div data-testid="staff-log" className="max-h-48 space-y-1 overflow-y-auto text-xs">
             {log.map((l) => (
               <div key={l.id} className={recent(l.at) ? 'rounded bg-yellow-50' : ''}>
-                <span className="font-mono text-slate-400">{kstLabel(ms(l.at)).split(', ')[1]}</span>{' '}
+                <span className="font-mono text-slate-400">{label(ms(l.at), tz).split(', ')[1]}</span>{' '}
                 <span className={`font-semibold ${l.who === 'billing' ? 'text-violet-700' : l.who === 'front-desk' ? 'text-sky-700' : 'text-indigo-700'}`}>
                   {l.who === 'billing' ? 'Ben' : l.who === 'front-desk' ? 'Sunny' : l.who === 'teacher' ? academy.teacherName : l.who}
                 </span>{' '}
@@ -290,20 +291,21 @@ const Empty = ({ children }: { children: React.ReactNode }) => <div className="t
 /** This month's lesson minutes and AI cost estimate, from lessons actually run and metered AI usage (Phase 17). */
 function UsageCard({ academyId }: { academyId: string }) {
   const { t } = useT()
-  // This month in Korean time. Keyed by the month id, so the listeners below are set up once, not on every render
-  // (a new Timestamp each render used to re-subscribe in a loop).
-  const month = kstMonthId(Date.now())
+  // This month in the academy's own time zone. Keyed by the month id, so the listeners below are set up once, not on
+  // every render (a new Timestamp each render used to re-subscribe in a loop).
+  const { timezone: tz } = useAcademy()
+  const month = monthId(Date.now(), tz)
   const [minutes, setMinutes] = useState<number | null>(null) // null until loaded: never flash "0 minutes, $0"
   const [cost, setCost] = useState<number | null>(null)
   useEffect(() => {
     if (!academyId) return
     const now = Date.now()
-    const monthStart = Timestamp.fromMillis(kstDayStart(now) - (new Date(now + 9 * 3600_000).getUTCDate() - 1) * KST.DAY)
-    const u1 = onSnapshot(query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', monthStart)),
+    const monthBegin = Timestamp.fromMillis(monthStart(now, tz))
+    const u1 = onSnapshot(query(collection(db, 'lessons'), where('academyId', '==', academyId), where('date', '>=', monthBegin)),
       (s) => setMinutes(s.docs.reduce((n, d) => n + (Number(d.get('minutes')) || 0), 0)))
     const u2 = onSnapshot(fsDoc(db, 'usage', `${academyId}_${month}`), (d) => setCost(Number(d.get('costUsd') ?? 0)))
     return () => (u1(), u2())
-  }, [academyId, month])
+  }, [academyId, month, tz])
   return (
     <div data-testid="usage-card" className="text-sm">
       <div data-loaded={minutes !== null && cost !== null} className="text-2xl font-extrabold">{minutes ?? '…'} <span className="text-sm font-semibold text-slate-500">{t('lessonMinutesThisMonth')}</span></div>
@@ -315,7 +317,8 @@ function UsageCard({ academyId }: { academyId: string }) {
 /** AI speed (Phase 17): per-role response time from the usage meter, plus a live "measure now" call to the teacher model. */
 function SpeedCard({ academyId }: { academyId: string }) {
   const { t } = useT()
-  const month = kstMonthId(Date.now())
+  const { timezone: tz } = useAcademy()
+  const month = monthId(Date.now(), tz)
   const [kinds, setKinds] = useState<Record<string, { msSum?: number; msN?: number; lastMs?: number; provider?: string }>>({})
   const [ping, setPing] = useState<{ provider: string; ms: number } | null>(null)
   const [measuring, setMeasuring] = useState(false)

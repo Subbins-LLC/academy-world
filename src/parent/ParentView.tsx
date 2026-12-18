@@ -1,7 +1,7 @@
 import { weekLabel } from '../lib/weekLabel'
 import { collection, doc, onSnapshot, query, Timestamp, where, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { kstLabel } from '../../functions/src/kst'
+import { label } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { levelName } from '../../functions/src/levels'
@@ -200,7 +200,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
               <ul className="mt-2 divide-y divide-slate-100">
                 {kidLessons.slice(0, 5).map((l) => (
                   <li key={l.id} className="flex gap-3 py-2.5">
-                    <span className="w-14 shrink-0 text-xs font-semibold text-slate-500">{kstLabel(ms(l.date)).split(',')[0]}</span>
+                    <span className="w-14 shrink-0 text-xs font-semibold text-slate-500">{label(ms(l.date), academy.timezone).split(',')[0]}</span>
                     <span className="flex-1 leading-snug text-slate-700">{l.summary}</span>
                     <span className={`shrink-0 self-start rounded-full px-2 py-0.5 text-xs font-bold ${Number(l.score) >= 70 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{l.score}</span>
                   </li>

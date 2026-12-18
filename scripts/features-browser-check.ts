@@ -152,6 +152,13 @@ try {
     await p.locator('[data-testid=set-save]').click()
     check(await until(p, async () => { const a = await academyRef.get(); return a.get('settings.lessonLength') === 'short' && a.get('settings.color') === '#2563eb' }, 10000),
       'setup: academy color and lesson length save')
+    // The academy's own time zone saves, and the owner's board then shows that zone (put back to Korea time after).
+    await p.locator('[data-testid=set-timezone]').selectOption('America/Los_Angeles')
+    await p.locator('[data-testid=set-save]').click()
+    check(await until(p, async () => (await academyRef.get()).get('settings.timezone') === 'America/Los_Angeles', 10000), 'setup: the academy time zone saves (America/Los Angeles)')
+    await p.locator('[data-testid=set-timezone]').selectOption('Asia/Seoul')
+    await p.locator('[data-testid=set-save]').click()
+    check(await until(p, async () => (await academyRef.get()).get('settings.timezone') === 'Asia/Seoul', 10000), 'setup: the time zone can be set back to Korea time')
     {
       const history: { role: 'teacher' | 'student'; text: string }[] = []
       history.push({ role: 'teacher', text: (await turn({ start: true, lessonType: 'unit' })).data.say })
