@@ -43,6 +43,15 @@ try {
   await teacher.locator('[data-testid=teacher-room]').waitFor()
   await teacher.locator('[data-testid=tr-class-eagles]').click()
   check(await until(teacher, async () => (await teacher.locator('[data-testid=tr-student]').count()) >= 5), `teacher's room lists the class (${await teacher.locator('[data-testid=tr-student]').count()} students in Eagles)`)
+  // Days-since figures come from real Firestore Timestamps: never an absurd "no lesson for 20066 days" (Dec 19).
+  for (const cls of await teacher.locator('[data-testid^=tr-class-]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!))) {
+    await teacher.locator(`[data-testid=${cls}]`).click()
+    await teacher.waitForTimeout(400)
+    const text = (await teacher.locator('[data-testid=teacher-room]').textContent()) ?? ''
+    const days = [...text.matchAll(/no lesson for (\d+) days|(\d+)일째 수업 없음/g)].map((m) => Number(m[1] ?? m[2]))
+    check(days.every((d) => d <= 60), `${cls}: "no lesson for N days" figures are plausible (${days.join(', ') || 'none'})`)
+  }
+  await teacher.locator('[data-testid=tr-class-eagles]').click()
   check((await teacher.locator('[data-testid=tr-flag]').count()) >= 1, `flagged moments are listed (${await teacher.locator('[data-testid=tr-flag]').count()})`)
   await teacher.locator('[data-testid=tr-student]', { hasText: 'Mina Park' }).click()
   await teacher.locator('[data-testid=tr-lesson]').first().click()

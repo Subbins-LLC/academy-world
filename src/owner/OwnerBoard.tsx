@@ -103,9 +103,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const thisWeek = lessons.docs.filter((l) => ms(l.date) >= weekBegin)
   const sumMin = (ls: Doc[]) => ls.reduce((s, l) => s + (Number(l.minutes) || 0), 0)
   const oneOnOne = (ls: Doc[]) => ls.filter((l) => l.source !== 'group')
-  const minutes7 = sumMin(last7)
-  const minutesPrev7 = sumMin(prev7)
-  const minutesWeek = sumMin(thisWeek)
+  // Practice minutes are one-on-one minutes everywhere on this board (group participation is shown separately).
+  const minutes7 = sumMin(oneOnOne(last7))
+  const minutesPrev7 = sumMin(oneOnOne(prev7))
+  const minutesWeek = sumMin(oneOnOne(thisWeek))
   const reports7 = reportsAll.docs.filter((r) => ms(r.createdAt) >= last7Start).length
   const trials7 = trials.docs.filter((x) => ms(x.createdAt) >= last7Start).length
   const practised7 = new Set(oneOnOne(last7).map((l) => l.studentId)).size

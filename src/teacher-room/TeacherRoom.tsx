@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DAY, addLocalDays, label } from '../../functions/src/kst'
 import { db } from '../lib/firebase'
@@ -11,10 +11,11 @@ import { RoleHowTo } from '../ui/RoleHowTo'
 import { useSession } from '../lib/session'
 
 type Doc = DocumentData & { id: string }
-const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : 0)
+// Dates arrive as Firestore Timestamps; the roster carries them as milliseconds (see roster below).
+const ms = (v: unknown) => toMillis(v)
 const asDocs = (s: { docs: { id: string; data: () => DocumentData }[] }) => s.docs.map((d) => ({ id: d.id, ...d.data() }) as Doc)
 
-import { needsLook, type TeacherRosterRow } from '../lib/boardMetrics'
+import { needsLook, toMillis, type TeacherRosterRow } from '../lib/boardMetrics'
 
 /** The human teacher's room (SPEC Phase 8): classes, every AI lesson with transcripts, the AI teacher's notes,
  *  practice minutes, flagged moments; notes for the AI teacher; corrections to its notes. */
@@ -71,7 +72,12 @@ export function TeacherRoom({ onClose }: { onClose: () => void }) {
       students
         .filter((s) => s.classId === classId)
         .map((s) => {
-          const ls = lessons.filter((l) => l.studentId === s.id).sort((x, y) => ms(y.date) - ms(x.date))
+          // Normalise every lesson date to milliseconds once (the raw Timestamp is kept as rawDate for any reader
+          // that needs it), so "days since", "this week" and sorting all use the same numbers.
+          const ls = lessons
+            .filter((l) => l.studentId === s.id)
+            .map((l) => ({ ...l, rawDate: l.date, date: ms(l.date) }) as Doc & { date: number })
+            .sort((x, y) => y.date - x.date)
           return {
             ...s,
             id: s.id,

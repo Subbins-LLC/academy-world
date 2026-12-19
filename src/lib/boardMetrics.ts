@@ -2,6 +2,13 @@
 // (weekly rollover, group lessons, brand-new students, missing history) can be unit-tested.
 import { DAY } from '../../functions/src/kst'
 
+/** Milliseconds from a stored date: a number, a Firestore Timestamp (anything with toMillis) or nothing (0). */
+export function toMillis(v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  const f = (v as { toMillis?: () => number } | null | undefined)?.toMillis
+  return typeof f === 'function' ? f.call(v) : 0
+}
+
 export interface SlippingRow { id: string; name: string; reason: string; daysSince: number }
 
 export interface BoardLesson { studentId?: string; date?: number; score?: number | null; minutes?: number; source?: string }
@@ -40,7 +47,7 @@ export function slippingStudents(
     .sort((x, y) => y.daysSince - x.daysSince)
 }
 
-export interface TeacherRosterRow { id: string; name: string; firstName: string; joinedAt?: number | null; lessons: ({ date?: number; score?: number | null; minutes?: number; source?: string; flagged?: boolean } & Record<string, unknown>)[]; flags: number; minutesWeek?: number }
+export interface TeacherRosterRow { id: string; name: string; firstName: string; joinedAt?: number | null; lessons: ({ date?: unknown; score?: number | null; minutes?: number; source?: string; flagged?: boolean } & Record<string, unknown>)[]; flags: number; minutesWeek?: number }
 
 /**
  * Teacher's "who needs a look" over a rolling seven days (never the calendar week, so Tuesday morning after the
@@ -51,12 +58,13 @@ export function needsLook(roster: TeacherRosterRow[], now: number, lang: 'en' | 
   const ko = lang === 'ko'
   return roster
     .map((s) => {
+      // Completed one-on-one lessons only: group participation never clears (or causes) a one-on-one warning.
       const done = s.lessons
-        .filter((l) => l.source !== 'group' && (Number(l.minutes) || 0) >= 2 && typeof l.score === 'number')
-        .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
+        .filter((l) => l.source !== 'group' && (Number(l.minutes) || 0) >= 2 && typeof l.score === 'number' && toMillis(l.date) > 0)
+        .sort((a, b) => toMillis(b.date) - toMillis(a.date))
       const last = done[0]
-      const recentCount = s.lessons.filter((l) => (l.date ?? 0) >= since).length
-      const base = last ? Number(last.date) : s.joinedAt ?? null
+      const recentCount = done.filter((l) => toMillis(l.date) >= since).length
+      const base = last ? toMillis(last.date) : s.joinedAt ? toMillis(s.joinedAt) || null : null
       const days = base === null ? null : Math.max(0, Math.floor((now - base) / DAY))
       const lastScore = last ? Number(last.score) : null
       const why = recentCount === 0 && days !== null && days >= 3

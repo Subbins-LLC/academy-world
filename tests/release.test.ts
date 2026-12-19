@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { calcPricing, parseField } from '../src/lib/pricingCalc'
 import { inviteDecision, resolveChild, resolveClass, PARENT_LINK_COLLECTIONS, PARENT_LINK_DOCS } from '../functions/src/accounts'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
-import { needsLook, slippingStudents } from '../src/lib/boardMetrics'
+import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
+import { Timestamp } from 'firebase/firestore'
 import { splitWeeks, weekFacts } from '../functions/src/reports'
 import { addLocalDays, dayStart, monthStart, weekStart } from '../functions/src/kst'
 import { fallbackNotes } from '../functions/src/memory'
@@ -183,6 +184,27 @@ describe('owner board and teacher room: truthful alerts and metrics', () => {
     expect(res.map((r) => r.s.id)).not.toContain('x')
     expect(res.map((r) => r.s.id)).not.toContain('y')
     expect(res.map((r) => r.s.id)).not.toContain('z')
+  })
+  it('teacher room reads Firestore Timestamps (no "no lesson for 20066 days" for students who practised)', () => {
+    // Real Timestamp objects from the Firestore SDK, as the teacher room receives them.
+    const ts = (ms: number) => Timestamp.fromMillis(ms)
+    const roster = [
+      { id: 'recent', name: 'R', firstName: 'R', joinedAt: ts(now - 60 * DAY) as unknown as number, flags: 0, lessons: [{ date: ts(now - 1 * DAY), score: 40, minutes: 3, source: 'live' }] },
+      { id: 'idle', name: 'I', firstName: 'I', joinedAt: ts(now - 60 * DAY) as unknown as number, flags: 0, lessons: [{ date: ts(now - 9 * DAY), score: 40, minutes: 3, source: 'live' }] },
+      { id: 'new', name: 'N', firstName: 'N', joinedAt: ts(now - 1 * DAY) as unknown as number, flags: 0, lessons: [] },
+      { id: 'nodate', name: 'D', firstName: 'D', joinedAt: null, flags: 0, lessons: [] },
+      // Only group activity this week: the one-on-one warning stays.
+      { id: 'grouponly', name: 'G', firstName: 'G', joinedAt: ts(now - 60 * DAY) as unknown as number, flags: 0, lessons: [{ date: ts(now - 1 * DAY), score: 10, minutes: 15, source: 'group' }, { date: ts(now - 10 * DAY), score: 40, minutes: 3, source: 'live' }] },
+    ]
+    const res = needsLook(roster, now, 'en')
+    const why = Object.fromEntries(res.map((r) => [r.s.id, r.why]))
+    expect(why.recent).toBeUndefined()
+    expect(why.idle).toBe('no lesson for 9 days')
+    expect(why.new).toBeUndefined()
+    expect(why.nodate).toBeUndefined()
+    expect(why.grouponly).toBe('no lesson for 10 days')
+    expect(toMillis(ts(123))).toBe(123)
+    expect(toMillis(undefined)).toBe(0)
   })
 })
 

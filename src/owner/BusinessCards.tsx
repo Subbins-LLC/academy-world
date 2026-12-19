@@ -114,7 +114,8 @@ export function pilotNumbers(createdAt: number, now: number, lessons: Doc[], rep
   const floor = now - 28 * DAY
   const sincePilotStart = createdAt > floor
   const since = Math.max(createdAt || floor, floor)
-  const ls = lessons.filter((l) => ms(l.date) >= since)
+  // One-on-one lessons only: a group class is participation, not a one-on-one practice session.
+  const ls = lessons.filter((l) => ms(l.date) >= since && l.source !== 'group')
   const voice = ls.filter((l) => Number(l.speakingSeconds) > 0)
   return {
     since, sincePilotStart,
