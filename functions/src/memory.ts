@@ -9,7 +9,7 @@ import { BLOCKED_TEXT, checkInput, redactPII } from './safety.js'
 import { LEVELS, toLevel, type Level } from './levels.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
-import { checkDailyLimit, recordMission } from './habits.js'
+import { MIN_MISSION_ANSWERS, recordMission } from './habits.js'
 import { forgetStudent, loadStudent, resolveStudent } from './teacher.js'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 
@@ -191,7 +191,7 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
         notes: { summary: String(p.summary ?? ''), improved: String(p.improved ?? ''), needsWork: String(p.needsWork ?? ''), nextGoal: String(p.nextGoal ?? ''), newPhrase: String(p.newPhrase ?? '') },
         minutes: Number(p.minutes) || 1,
         placement: (p.placement as { level: string; reason: string } | undefined) ?? null,
-        habit: p.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key) : null,
+        habit: p.lessonType === 'mission' && p.missionCounted !== false ? await recordMission(who.academyId, who.studentId, key) : null,
         fallbackNotes: Boolean(p.notesFallback),
       }
       return saved
@@ -199,7 +199,9 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
   }
 
   await checkCap(who.academyId)
-  if (data.lessonType === 'mission') await checkDailyLimit(who.academyId, who.studentId)
+  // The practice is always saved. Mission credit needs a completed mission (not an End after one answer) and is
+  // limited per day inside recordMission itself; a placement level needs a few answers to judge.
+  const missionCounts = data.lessonType === 'mission' && studentTurns.length >= MIN_MISSION_ANSWERS
   const ctx = await loadStudent(who.studentId, true)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   const score = Math.max(0, Math.min(1000, Math.round(Number(data.score) || 0)))
@@ -212,7 +214,7 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
   const tMem0 = Date.now()
   // A temporary AI provider failure must never throw away a completed lesson: fall back to simple, honest notes.
   let placement: { level: string; reason: string } | null = null
-  if (data.lessonType === 'placement') {
+  if (data.lessonType === 'placement' && studentTurns.length >= MIN_MISSION_ANSWERS) {
     try {
       placement = await assessLevel(ctx.firstName, transcript)
     } catch (e) {
@@ -255,7 +257,7 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
       speakingSeconds: speakingSeconds(data.turns, minutes),
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
       unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
-      lessonType: clip(data.lessonType ?? 'unit', 30), level: placement?.level ?? ctx.level,
+      lessonType: clip(data.lessonType ?? 'unit', 30), level: placement?.level ?? ctx.level, ...(data.lessonType === 'mission' ? { missionCounted: missionCounts } : {}),
       ...(key ? { clientKey: key } : {}),
       ...(placement ? { placement } : {}),
       teacherNoteIds: ctx.teacherNotes.map((n) => n.id),
@@ -294,7 +296,7 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
       notes: { summary: String(existingLesson.summary ?? ''), improved: String(existingLesson.improved ?? ''), needsWork: String(existingLesson.needsWork ?? ''), nextGoal: String(existingLesson.nextGoal ?? ''), newPhrase: String(existingLesson.newPhrase ?? '') },
       minutes: Number(existingLesson.minutes) || minutes,
       placement: (existingLesson.placement as { level: string; reason: string } | undefined) ?? null,
-      habit: data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null,
+      habit: missionCounts ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null,
     }
     return saved
   }
@@ -311,6 +313,6 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
   })
   // Practice habits (Phase 13): a finished mission counts for today's streak. Keyed by the lesson key so a retry
   // can never count the same mission twice.
-  const habit = data.lessonType === 'mission' ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null
+  const habit = missionCounts ? await recordMission(who.academyId, who.studentId, key || lessonRef.id) : null
   return { lessonId: lessonRef.id, notes, minutes, placement, habit, fallbackNotes: notesFallback }
 })

@@ -5,7 +5,7 @@ import { dateId } from '../../functions/src/kst'
 import { useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { db } from '../lib/firebase'
-import { COSMETICS } from '../../functions/src/habitsData'
+import { COSMETICS, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../../functions/src/habitsData'
 
 type Doc = DocumentData & { id: string }
 const DAY_MS = 86400000
@@ -28,10 +28,10 @@ export function MissionCard({ studentId, focus, onStart, onCosmetic }: {
     return onSnapshot(doc(db, 'streaks', studentId), (d) => setS(d.exists() ? { id: d.id, ...d.data() } : null))
   }, [studentId])
   const today = dateId(Date.now(), tz)
-  const configured = Math.max(0, Math.floor(Number(academy.dailyPracticeLimit) || 0))
-  // Off (0) = the standard one mission a day; a positive limit N allows up to N missions a day.
-  const limit = configured || 1
-  const doneToday = Array.isArray(s?.missionLog) ? s.missionLog.filter((d: string) => d === today).length : (s?.days ?? []).includes(today) ? 1 : 0
+  // One rule with the server and the Library board: off (0) = the standard one mission a day; N allows N a day.
+  const configured = dailyLimitOf({ dailyPracticeLimit: academy.dailyPracticeLimit })
+  const limit = missionLimitOf({ dailyPracticeLimit: academy.dailyPracticeLimit })
+  const doneToday = missionsDoneToday((s ?? {}) as { missionLog?: unknown; days?: unknown }, today)
   const limitReached = doneToday >= limit
   const current = Number(s?.current ?? 0)
   const badges: { id: string }[] = s?.badges ?? []

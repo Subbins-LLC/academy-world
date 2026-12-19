@@ -23,22 +23,8 @@ export interface StreakDoc {
 
 export { BADGES, COSMETICS } from './habitsData.js'
 
-/** The raw setting: 0 / missing = the standard one mission a day. */
-export function dailyLimitOf(settings: { dailyPracticeLimit?: unknown } | undefined): number {
-  const n = Math.floor(Number(settings?.dailyPracticeLimit))
-  return Number.isFinite(n) && n > 0 ? n : 0
-}
-
-/** How many missions are allowed per day: the owner's limit, or the standard one a day when the limit is off. */
-export function missionLimitOf(settings: { dailyPracticeLimit?: unknown } | undefined): number {
-  return dailyLimitOf(settings) || 1
-}
-
-/** How many missions have been completed on `today` (from missionLog; falls back to the unique days list for old data). */
-export function missionsDoneToday(streak: { missionLog?: unknown; days?: unknown }, today: string): number {
-  if (Array.isArray(streak.missionLog)) return streak.missionLog.filter((d) => d === today).length
-  return Array.isArray(streak.days) && streak.days.includes(today) ? 1 : 0
-}
+export { dailyLimitOf, missionLimitOf, missionsDoneToday } from './habitsData.js'
+import { missionLimitOf, missionsDoneToday } from './habitsData.js'
 
 /** Is today's mission limit reached? (0 = no limit, so any number of missions is allowed.) */
 export async function checkDailyLimit(academyId: string, studentId: string): Promise<void> {
@@ -52,12 +38,21 @@ export async function checkDailyLimit(academyId: string, studentId: string): Pro
   }
 }
 
-/** Record a completed mission: streak, badges, and the student's own choice of cosmetics. Idempotent per missionKey. */
-export async function recordMission(academyId: string, studentId: string, missionKey?: string): Promise<{ streak: number; newBadges: string[] }> {
+/** A mission counts once the student has answered at least this many times (the mission has 3 answers). */
+export const MIN_MISSION_ANSWERS = 3
+
+/**
+ * Record a completed mission: streak and badges. Idempotent per missionKey, and the day's limit is re-checked inside
+ * the same transaction that awards it, so two lessons finishing at the same moment can't both be counted past the
+ * limit. The student's chosen cosmetic, parent links and anything else on the record are kept (merged, never replaced).
+ */
+export async function recordMission(academyId: string, studentId: string, missionKey?: string): Promise<{ streak: number; newBadges: string[]; overLimit?: boolean }> {
   const db = getFirestore()
   const ref = db.doc(`streaks/${studentId}`)
   const now = Timestamp.now()
-  const tz = await academyTz(academyId)
+  const academy = await db.doc(`academies/${academyId}`).get()
+  const tz = tzOf(academy.get('settings.timezone') ?? academy.get('timezone') ?? (await academyTz(academyId)))
+  const limit = missionLimitOf(academy.get('settings'))
   const today = dateId(now.toMillis(), tz)
   const yesterday = dateId(addLocalDays(now.toMillis(), -1, tz), tz)
   // parentIds are kept so the family can read the streak under the security rules.
@@ -71,6 +66,8 @@ export async function recordMission(academyId: string, studentId: string, missio
     const log = d.missionLog ?? []
     // A retried save of the same mission changes nothing.
     if (missionKey && ids.includes(missionKey)) return { streak: d.current, newBadges: [] }
+    // Today's missions are already done (another lesson won the race): the practice is saved, no second credit.
+    if (missionsDoneToday(d, today) >= limit) return { streak: d.current, newBadges: [], overLimit: true }
     const alreadyToday = d.days.includes(today)
     const current = alreadyToday ? d.current : d.lastDay === yesterday ? d.current + 1 : 1
     const days = alreadyToday ? d.days : [...d.days, today].slice(-120)
@@ -98,7 +95,8 @@ export async function recordMission(academyId: string, studentId: string, missio
       missions,
       badges: [...(d.badges ?? []), ...award.map((id) => ({ id, at: now }))],
       updatedAt: now,
-    })
+      ...(cur.exists ? {} : { cosmetic: 'none' }),
+    }, { merge: true })
     return { streak: current, newBadges: award }
   })
 }

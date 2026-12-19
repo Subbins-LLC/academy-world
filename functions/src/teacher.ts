@@ -8,6 +8,7 @@ import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
 import { canStreamVoice, preloadVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
+import { checkDailyLimit } from './habits.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
 import { teacherFor, teacherNameFor, type TeacherPreset } from './teachers.js'
 import { rateLimit, RATE_LIMITS } from './rateLimit.js'
@@ -332,6 +333,8 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
 
   await rateLimit(req, RATE_LIMITS.teacher)
   await checkCap(who.academyId)
+  // Today's missions already done: say so before any paid model or voice call (the mission board also hides it).
+  if (data.start && data.lessonType === 'mission') await checkDailyLimit(who.academyId, who.studentId)
   const ctx = await loadStudent(who.studentId, Boolean(data.start))
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
   // History comes from the browser: remove personal details from every earlier turn, and never send an earlier

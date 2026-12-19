@@ -16,3 +16,22 @@ export const COSMETICS = [
   { id: 'cap-blue', en: 'Blue cap', ko: '파란 모자' },
   { id: 'star', en: 'Star badge', ko: '별 배지' },
 ] as const
+
+// Daily mission limit rules, shared by the server and the browser (mission card, Library board).
+/** The raw setting: 0 / missing = the standard one mission a day. */
+export function dailyLimitOf(settings: { dailyPracticeLimit?: unknown } | undefined): number {
+  const n = Math.floor(Number(settings?.dailyPracticeLimit))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/** How many missions are allowed per day: the owner's limit, or the standard one a day when the limit is off. */
+export function missionLimitOf(settings: { dailyPracticeLimit?: unknown } | undefined): number {
+  return dailyLimitOf(settings) || 1
+}
+
+/** How many missions have been completed on `today` (from missionLog; falls back to the unique days list for old data). */
+export function missionsDoneToday(streak: { missionLog?: unknown; days?: unknown }, today: string): number {
+  if (Array.isArray(streak.missionLog)) return streak.missionLog.filter((d) => d === today).length
+  return Array.isArray(streak.days) && streak.days.includes(today) ? 1 : 0
+}
+

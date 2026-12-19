@@ -1,6 +1,8 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { dateId } from '../../functions/src/kst'
+import { missionLimitOf, missionsDoneToday } from '../../functions/src/habitsData'
 import { TEACHERS } from '../../functions/src/teachers'
 import { httpsCallable } from 'firebase/functions'
 import { db, functions } from '../lib/firebase'
@@ -133,13 +135,28 @@ export function Game() {
   // Practice habits (Phase 13): the student's weakest point becomes today's mission focus; their cosmetic shows on the avatar.
   const [focus, setFocus] = useState<string>('')
   const [cosmetic, setCosmeticState] = useState<string>('none')
+  const [streakDoc, setStreakDoc] = useState<{ missionLog?: unknown; days?: unknown } | null>(null)
+  // Re-evaluated at the academy's local midnight (a tab left open overnight gets tomorrow's mission back).
+  const [dayTick, setDayTick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setDayTick((n) => n + 1), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  const missionDoneToday = useMemo(
+    () => !!streakDoc && missionsDoneToday(streakDoc, dateId(Date.now(), academy.timezone)) >= missionLimitOf({ dailyPracticeLimit: academy.dailyPracticeLimit }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [streakDoc, academy.timezone, academy.dailyPracticeLimit, dayTick],
+  )
   useEffect(() => {
     if (!canLesson || !profile?.studentId) return
     const un1 = onSnapshot(doc(db, 'skills', profile.studentId), (d) => {
       const items = ((d.get('items') ?? []) as { label: string; status: string; attempts: number }[]).filter((i) => i.attempts > 0 && i.status !== 'mastered')
       if (items.length) setFocus(items[items.length - 1].label)
     })
-    const un2 = onSnapshot(doc(db, 'streaks', profile.studentId), (d) => setCosmeticState(String(d.get('cosmetic') ?? 'none')))
+    const un2 = onSnapshot(doc(db, 'streaks', profile.studentId), (d) => {
+      setCosmeticState(String(d.get('cosmetic') ?? 'none'))
+      setStreakDoc(d.exists() ? (d.data() as { missionLog?: unknown; days?: unknown }) : null)
+    }, () => setStreakDoc(null))
     return () => (un1(), un2())
   }, [canLesson, profile?.studentId])
   // A student who hasn't had a placement chat yet does that first (Phase 11).
@@ -309,6 +326,7 @@ export function Game() {
     : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
     : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
+    : spot === 'missionBoard' && canLesson && missionDoneToday ? { id: 'mission-done-here', text: `✅ ${t('missionDoneToday')}`, hint: '', go: () => undefined, color: 'bg-emerald-600 cursor-default' }
     : spot === 'missionBoard' && canLesson ? { id: 'start-mission-here', text: t('startMissionHere'), hint: '', go: () => begin('mission', null), color: 'bg-orange-500 hover:bg-orange-600' }
     : spot === 'childWall' && role === 'parent' ? { id: 'open-child-report', text: t('seeChildReport'), hint: '', go: () => setPanel('parent'), color: 'bg-violet-600 hover:bg-violet-700' }
     : otherTeacher && canLesson ? { id: 'go-my-teacher', text: `🎤 ${teacherShown(myTeacherId).name} →`, hint: `${teacherShown(otherTeacher).name} ${t('notYourTeacher')} ${teacherShown(myTeacherId).name}.`, go: () => goTo('teacher'), color: 'bg-indigo-600 hover:bg-indigo-700' }

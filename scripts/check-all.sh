@@ -47,6 +47,7 @@ run privacy  npx tsx scripts/privacy-browser-check.ts "$OUT/p10"
 run levels   npx tsx scripts/levels-browser-check.ts "$OUT/p11"
 run progress npx tsx scripts/progress-browser-check.ts "$OUT/p12"
 run habits   npx tsx scripts/habits-browser-check.ts "$OUT/p13"
+run missions npx tsx scripts/missions-check.ts
 run look     npx tsx scripts/look-browser-check.ts "$OUT/p14"
 run group    npx tsx scripts/group-browser-check.ts "$OUT/p15"
 run teachers npx tsx scripts/teachers-browser-check.ts "$OUT/p16"
