@@ -63,6 +63,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
       aliveRef.current = false
       window.removeEventListener('pagehide', onHide)
       leave(sessionRef.current)
+      getTeacher().stop() // nothing keeps talking after the group class closes
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -100,7 +101,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
     try {
       const r = (await turnFn({ sessionId: mine, voice: true, ...payload })).data
       // A delayed reply from a closed panel or an ended session is never spoken into the campus.
-      if (!aliveRef.current || sessionRef.current !== mine) return
+      if (!aliveRef.current || sessionRef.current !== mine || ended) return
       const teacher = getTeacher()
       if (r.audio) teacher.speak({ text: r.reply, audio: r.audio })
       else teacher.speak(r.reply)
@@ -133,7 +134,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div data-testid="group-class" className="pointer-events-auto absolute bottom-4 right-4 top-20 flex w-[min(420px,92vw)] flex-col rounded-2xl bg-white shadow-2xl">
+    <div data-testid="group-class" className="pointer-events-auto absolute bottom-4 right-4 top-20 flex w-[min(420px,92vw)] flex-col rounded-2xl bg-white shadow-2xl max-sm:inset-x-3 max-sm:w-auto">
       <div className="flex items-center justify-between rounded-t-2xl bg-indigo-600 px-4 py-3 text-white">
         <div>
           <div className="font-bold">👥 {t('groupClass')}</div>
@@ -154,7 +155,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
       <div className="flex-1 space-y-1 overflow-y-auto p-3 text-sm">
         {turns.map((x) => (
           <div key={x.id} className={x.who === 'teacher' ? 'text-slate-800' : 'text-indigo-800'}>
-            <span className="font-semibold">{x.who === 'teacher' ? academy.teacherName : x.name}:</span> {x.text}
+            <span className="font-semibold">{x.who === 'teacher' ? (lang === 'ko' ? academy.teacherNameKo || academy.teacherName : academy.teacherName) : x.name}:</span> {x.text}
           </div>
         ))}
         {turns.length === 0 && (
@@ -175,7 +176,7 @@ export function GroupClass({ onClose }: { onClose: () => void }) {
       {err && <div role="alert" className="mx-3 mb-1 rounded bg-red-50 px-2 py-1 text-xs text-red-700">{err}</div>}
       <div className="border-t p-3">
         {turns.length === 0 ? (
-          <button data-testid="group-start" disabled={busy || !sessionId || sess?.turnUid !== me} onClick={() => void send({ start: true })}
+          <button data-testid="group-start" disabled={busy || !sessionId || ended || sess?.turnUid !== me} onClick={() => void send({ start: true })}
             className="w-full rounded-xl bg-indigo-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-40">
             {sess?.turnUid === me ? t('startGroup') : t('waitingHost')}
           </button>

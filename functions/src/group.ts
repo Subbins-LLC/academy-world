@@ -13,6 +13,7 @@ import { academyTz, checkCap, demoVoiceAllowed, estimateTokens, meter } from './
 import { updateSkills } from './skills.js'
 import { levelBlock, toLevel } from './levels.js'
 import { synthesize, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
+import { redactStudentName } from './privacy.js'
 
 const MAX_STUDENTS = 6
 const STALE_AFTER_MS = 6 * 3600_000
@@ -216,7 +217,9 @@ Rules:
   })
   // The student who spoke hears it in the class teacher's voice; everyone else reads it from the shared transcript.
   const groupVoice = Boolean(req.data?.voice) && !(academy.demo && !(await demoVoiceAllowed()))
-  const audio = groupVoice ? (await synthesize(reply, academy.teacherVoice, undefined, undefined, { elevenVoice: teacherElevenVoice(preset.id, preset.elevenVoice) }))?.toString('base64') ?? null : null
+  // The academy's own voice choice belongs to its default teacher (Ms. Kim's slot); Ms. Luna and Mr. Max keep theirs.
+  const voiceChoice = preset.id === 'ms-kim' ? academy.teacherVoice : null
+  const audio = groupVoice ? (await synthesize(reply, voiceChoice, undefined, undefined, { elevenVoice: teacherElevenVoice(preset.id, preset.elevenVoice) }))?.toString('base64') ?? null : null
   // The group teacher's voice is metered like a 1:1 lesson's, so the owner's cost figures and allowance include it.
   if (audio) void meter(who.academyId, { kind: 'lesson', calls: 0, ttsChars: reply.length })
   return { reply, audio, turnUid: result.turnUid, participation: result.participation, score: result.participation, ms: Date.now() - t0, notice: Boolean(req.data?.voice) && !groupVoice ? 'demoVoiceOff' : undefined }
@@ -224,12 +227,10 @@ Rules:
 
 /** Replace other students' names in a teacher reply copied into one student's private lesson record. */
 export function redactOtherNames(text: string, myName: string, allNames: string[]): string {
-  let out = text
-  for (const n of allNames) {
-    if (!n || n === myName || n.length < 2) continue
-    out = out.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), 'a classmate')
-  }
-  return out
+  // Whole names only (Latin word boundaries; Korean names as written), so "Jo" never eats "Joy" and the student's
+  // own name (or a classmate with the same first name) is never replaced in their own record.
+  const mine = myName.trim().toLowerCase()
+  return redactStudentName(text, allNames.filter((n) => n && n.trim().toLowerCase() !== mine), 'a classmate')
 }
 
 /**
@@ -316,7 +317,7 @@ async function saveGroupLessons(ref: FirebaseFirestore.DocumentReference, academ
       academyId, studentId: p.studentId, parentIds: student.get('parentIds') ?? [],
       date: Timestamp.fromMillis(endedAtMs), minutes, source: 'group',
       turns: mine,
-      ...(mine.some((x) => x.flagged) ? { flagged: true } : {}),
+      ...(mine.some((x) => x.flagged) ? { flagged: true, flagReason: 'The content filter stepped in during this group class.' } : {}),
       corrections: [],
       // Participation count only: group points are not an academic score and are never shown as one.
       participationPoints: participation[p.uid] ?? 0,

@@ -4,6 +4,7 @@ import { createAcademyRefusal, currencyForTimezone, inviteDecision, resolveChild
 import { csvFields, isClockTime, parseCsv } from '../src/setup/csv'
 import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
 import { skillEvidence } from '../functions/src/skills'
+import { redactOtherNames } from '../functions/src/group'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -451,5 +452,14 @@ describe('skill map: evidence must be about the skill (release pass)', () => {
     expect(lesson(["I'm into soccer these days."]).some((e) => e.key === "phrase:i'm into")).toBe(true)
     expect(lesson(['I play soccer on weekends.']).some((e) => e.key.startsWith('phrase:on the weekend'))).toBe(false)
     expect(lesson(['I play soccer on the weekend.']).some((e) => e.key.startsWith('phrase:on the weekend'))).toBe(true)
+  })
+})
+
+describe('group class: classmates redacted by whole name only (release pass)', () => {
+  it('never eats part of a word, handles Korean names, keeps the student\'s own name', () => {
+    expect(redactOtherNames('Jo said hi to Joy and Mina.', 'Mina', ['Jo', 'Mina'])).toBe('a classmate said hi to Joy and Mina.')
+    expect(redactOtherNames('민지야, 잘했어! Mina, your turn.', 'Mina', ['민지', 'Mina'])).toBe('a classmate야, 잘했어! Mina, your turn.')
+    // Two students called Mina: in Mina's own record her name stays.
+    expect(redactOtherNames('Mina, great answer!', 'Mina', ['Mina', 'Mina'])).toBe('Mina, great answer!')
   })
 })
