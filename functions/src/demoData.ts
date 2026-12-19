@@ -3,6 +3,7 @@
 
 import { KST, kstAt, kstDayStart, kstDow, kstLabel, kstMonthId, kstWeekId } from './kst.js'
 import { CURRICULUM, unitId } from './curriculum.js'
+import { TEACHERS } from './teachers.js'
 
 export const ACADEMY_ID = 'sunshine'
 
@@ -137,19 +138,6 @@ export function buildDemoData(nowMs = Date.now()) {
 
     docs.push([`students/${id}`, { ...base, name: `${first} ${family}`, firstName: first, level, age, classId: cls.id, joinedAt: new Date('2026-09-01T00:00:00+09:00'), placedAt: new Date('2026-09-01T00:00:00+09:00') }])
 
-    // Last week's parent report for the demo family, so the parent demo opens on a real report (this week's are
-    // written by the owner's "Write reports" button). Written in the voice the AI teacher uses for these notes.
-    if (familyOf(i) === 0) {
-      const [m1] = mistakes
-      const hobby = interests[0]
-      docs.push([`reports/${id}_${kstWeekId(TODAY - 7 * KST.DAY)}`, {
-        ...base, studentName: `${first} ${family}`, week: kstWeekId(TODAY - 7 * KST.DAY), lessons: 3, minutes: 9,
-        en: `${first} had three short speaking lessons this week and talked happily about ${hobby}. We are still practising one thing: ${m1.text.toLowerCase()} — for example "${m1.said}" should be "${m1.better}" ${first} fixed it twice on the second try. At home, ask one question a day about ${hobby} and let ${first} answer in a full sentence. Ms. Kim (AI teacher)`,
-        ko: `${first} 학생은 이번 주 짧은 말하기 수업을 세 번 했고 ${hobby} 이야기를 즐겁게 했습니다. 아직 연습 중인 부분이 있습니다: 예를 들어 "${m1.said}"는 "${m1.better}"라고 해야 해요. 두 번째 시도에서는 두 번 스스로 고쳤습니다. 집에서 하루에 한 번 ${hobby}에 대해 질문하고 완전한 문장으로 대답하게 해 주세요. Ms. Kim (AI 교사)`,
-        writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true, seeded: true, createdAt: new Date(TODAY - 3 * KST.DAY), sentAt: null,
-      }])
-    }
-
     // Every student has a login (the demo student uses the one-click button; others are used by tests and the group class).
     {
       const uid = `student-${id}`
@@ -159,8 +147,14 @@ export function buildDemoData(nowMs = Date.now()) {
     }
 
     // Lesson history: every class day in the two weeks before build week.
-    const lessons: { date: Date; summary: string; score: number }[] = []
-    let score = 58 + Math.floor(rand() * 15)
+    const lessons: { date: Date; summary: string; score: number; minutes: number }[] = []
+    // Points follow the live rule (10 for a sentence marked correct, 4 for one that got a correction) over a normal
+    // lesson's five answers, so a judge's live lesson lands in the same range. Most students improve gently; one in
+    // seven is drifting (their last lesson dips) next to the ones who stopped coming (the owner's "slipping" list).
+    const dipping = i % 7 === 3
+    const head = i % 3
+    let lastClassDay = -1
+    for (let d = HISTORY_START; d < HISTORY_END; d += KST.DAY) if (cls.days.includes(kstDow(d))) lastClassDay = d
     for (let day = HISTORY_START; day < HISTORY_END; day += KST.DAY) {
       if (!cls.days.includes(kstDow(day))) continue
       // A few students have been skipping (the owner's "students slipping" list).
@@ -170,15 +164,23 @@ export function buildDemoData(nowMs = Date.now()) {
       const m = mistakes[lessons.length % mistakes.length]
       const topic = pick(interests)
       const phrase = pick(PHRASES)
-      score = Math.min(96, score + Math.floor(rand() * 7) - 1)
-      const minutes = 2 + Math.floor(rand() * 3)
+      const L = lessons.length
+      const isLast = day === lastClassDay
+      let extraOk = Math.min(3, Math.floor((L + head) / 2))
+      if (dipping && isLast && extraOk > 0) extraOk -= 1
+      const m2 = mistakes[(lessons.length + 1) % mistakes.length]
+      const okLines = [`I like ${topic} a lot.`, `My friend and I talk about ${topic}.`, `I want to learn more about ${topic}.`]
+      // Answers 1–2: the remembered mistake, then the fixed sentence. Answers 3–5: correct, or a second slip.
+      const extra = [0, 1, 2].map((k) => (k < extraOk ? { said: okLines[k], ok: true as const } : { said: m2.said, fix: m2.better, note: m2.text }))
+      const score = 4 + 10 + extra.reduce((t, e) => t + ('ok' in e ? 10 : 4), 0)
+      const minutes = 3 + Math.floor(rand() * 3)
       const summary = `Talked about ${topic}. Practised: ${m.text.toLowerCase()}. New phrase: "${phrase}"`
       const lessonId = `${id}-${date.getTime()}`
       // A few made-up "flagged moments" for the teacher's room (Phase 8).
       const flag =
         i === 2 && lessons.length === 1 ? { flagged: true, flagReason: 'Off topic: asked Ms. Kim for her phone number; Ms. Kim steered back to the lesson.' }
         : i === 5 && lessons.length === 0 ? { flagged: true, flagReason: 'Seemed upset ("I hate English"); Ms. Kim encouraged them. Worth a check-in.' }
-        : i === 9 && lessons.length === 2 ? { flagged: true, flagReason: 'Very low score (3 corrections in a row); may need easier practice.' }
+        : i === 9 && lessons.length === 2 ? { flagged: true, flagReason: 'Several corrections in a row; may need easier practice.' }
         : {}
       docs.push([
         `lessons/${lessonId}`,
@@ -188,21 +190,46 @@ export function buildDemoData(nowMs = Date.now()) {
           minutes,
           turns: [
             { who: 'teacher', text: `Hi ${first}! Tell me about ${topic}. What did you do this week?` },
-            { who: 'student', text: m.said },
+            { who: 'student', text: m.said, fix: { better: m.better, why: m.text } },
             { who: 'teacher', text: `Nice! Small fix: "${m.better}" Can you say it again?` },
-            { who: 'student', text: m.better },
-            { who: 'teacher', text: `Perfect. Here's a new phrase for you: "${phrase}"` },
+            { who: 'student', text: m.better, ok: true },
+            ...extra.flatMap((e, k) => [
+              { who: 'teacher', text: k === 0 ? `Perfect. Tell me more about ${topic}.` : 'Good. And one more?' },
+              'ok' in e ? { who: 'student', text: e.said, ok: true } : { who: 'student', text: e.said, fix: { better: e.fix, why: e.note } },
+            ]),
+            { who: 'teacher', text: `Great work today. Here's a new phrase for you: "${phrase}"` },
           ],
-          corrections: [{ said: m.said, better: m.better, note: m.text }],
+          corrections: [{ said: m.said, better: m.better, note: m.text }, ...extra.filter((e) => !('ok' in e)).map((e) => ({ said: e.said, better: (e as { fix: string }).fix, note: (e as { note: string }).note }))],
           newPhrase: phrase,
           score,
           summary,
           ...flag,
         },
       ])
-      lessons.push({ date, summary, score })
+      lessons.push({ date, summary, score, minutes })
       lessonCount++
     }
+
+    // Last week's parent report for the demo family, so the parent demo opens on a real report (this week's are
+    // written by the owner's "Write reports" button). Its counts come from the same seeded lessons (never a fixed
+    // "three lessons, nine minutes"). Written in the voice the AI teacher uses for these notes.
+    if (familyOf(i) === 0) {
+      const [m1] = mistakes
+      const hobby = interests[0]
+      const week = kstWeekId(TODAY - 7 * KST.DAY)
+      const inWeek = lessons.filter((l) => kstWeekId(l.date.getTime()) === week)
+      const n = inWeek.length
+      const mins = inWeek.reduce((t, l) => t + l.minutes, 0)
+      const enN = (['no', 'one', 'two', 'three', 'four', 'five'] as const)[n] ?? String(n)
+      docs.push([`reports/${id}_${week}`, {
+        ...base, studentName: `${first} ${family}`, week, lessons: n, minutes: mins,
+        en: `${first} had ${enN} short speaking lesson${n === 1 ? '' : 's'} this week (${mins} minutes of practice) and talked happily about ${hobby}. We are still practising one thing: ${m1.text.toLowerCase()} — for example "${m1.said}" should be "${m1.better}" ${first} fixed it on the second try. At home, ask one question a day about ${hobby} and let ${first} answer in a full sentence. Ms. Kim (AI teacher)`,
+        ko: `${first} 학생은 이번 주 짧은 말하기 수업을 ${n}번 했고(연습 ${mins}분) ${hobby} 이야기를 즐겁게 했습니다. 아직 연습 중인 부분이 있습니다: 예를 들어 "${m1.said}"는 "${m1.better}"라고 해야 해요. 두 번째 시도에서 스스로 고쳤습니다. 집에서 하루에 한 번 ${hobby}에 대해 질문하고 완전한 문장으로 대답하게 해 주세요. 김 선생님 (AI 선생님)`,
+        writtenBy: 'Ms. Kim (AI teacher)', aiGenerated: true, seeded: true, createdAt: new Date(TODAY - 3 * KST.DAY), sentAt: null,
+      }])
+    }
+
+
 
     // Skill map from the lessons above (SPEC Phase 12): earlier units' grammar and phrases, this week's unit,
     // and the student's own recurring mistakes, each with lesson evidence. The live lessons keep updating it.
@@ -273,7 +300,9 @@ export function buildDemoData(nowMs = Date.now()) {
   }
   for (const c of CLASSES) {
     for (const day of c.days) {
-      docs.push([`schedule/${c.id}-${day}`, { type: 'class', academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: 'Ms. Kim (AI teacher)' }])
+      // Each class's own AI teacher (Ms. Luna and Mr. Max teach the other classes).
+      const tName = c.aiTeacherId && c.aiTeacherId !== 'ms-kim' ? TEACHERS[c.aiTeacherId as keyof typeof TEACHERS]?.name ?? 'Ms. Kim' : 'Ms. Kim'
+      docs.push([`schedule/${c.id}-${day}`, { type: 'class', academyId: a, classId: c.id, className: c.name, day, time: c.time, minutes: 50, teacher: `${tName} (AI teacher)` }])
     }
   }
 
