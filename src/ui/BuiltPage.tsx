@@ -1,5 +1,5 @@
 import { useT } from '../lib/i18n'
-import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
+import { PublicFooter, PublicHeader, useDocumentScroll, usePageTitle } from './PublicShell'
 
 // /built: how Academy World was made with Claude Code on Fireworks Nexus, in English and Korean. Every number here
 // comes from BUILD_LOG.md (phase start and done-check times) and the repo's own check suite; nothing is estimated.
@@ -36,6 +36,7 @@ const CATCHES: { enTitle: string; enBody: string; koTitle: string; koBody: strin
 
 export function BuiltPage() {
   useDocumentScroll('#0f1430')
+  usePageTitle('How it was built · Academy World', '만든 과정 · 아카데미 월드')
   const { lang } = useT()
   const ko = lang === 'ko'
   return (

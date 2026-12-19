@@ -4,6 +4,7 @@
 //  - repeat acceptance is idempotent; a spent link is refused; another academy is refused; concurrent acceptance
 //    lets exactly one person in
 //  - duplicate student and class names are refused, not guessed
+//  - a lost device: the owner's new link rejoins the same student / parent and signs the old device out
 // Needs: npm run emulators (functions built). Run: npm run check:accounts
 import { initializeApp as adminInit, deleteApp, getApp } from 'firebase-admin/app'
 import { getAuth as adminAuth, type Auth } from 'firebase-admin/auth'
@@ -172,6 +173,39 @@ try {
     const r = await callAs(owner.email, 'addPeople', { people: [{ role: 'teacher', name: 'Blocked Teacher' }] })
     check(!r.ok && /shared demo/i.test(r.message), 'the shared demo lock refuses adding people')
     await db.doc(`academies/${A}`).set({ demoLocked: false }, { merge: true })
+  }
+
+  // --- Lost device: the owner makes a new link; the same student / parent joins again, the old device is out ---
+  {
+    const owner = await mkUser('owner-re', { role: 'owner', academyId: A })
+    await db.doc(`users/${owner.uid}`).set({ displayName: 'Pat Owner', role: 'owner', academyId: A })
+    const sid = `s-re-${RUN}`
+    await db.doc(`students/${sid}`).set({ academyId: A, studentId: sid, name: 'Ruby Re', firstName: 'Ruby', level: 'A1', classId: null, parentIds: [], joinedAt: new Date() })
+    await db.doc(`memory/${sid}`).set({ academyId: A, studentId: sid, parentIds: [], mistakes: ['goed'] })
+    // The student and a parent joined on their old phones.
+    const stInv = code(); const paInv = code()
+    await db.doc(`invites/${stInv}`).set({ academyId: A, role: 'student', name: 'Ruby Re', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [], studentId: sid })
+    await db.doc(`invites/${paInv}`).set({ academyId: A, role: 'parent', name: 'Ruby Parent', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [], parentOf: [sid] })
+    const oldKid = await mkUser('oldkid'); const oldParent = await mkUser('oldparent')
+    await callAs(oldKid.email, 'acceptInvite', { code: stInv })
+    await callAs(oldParent.email, 'acceptInvite', { code: paInv })
+    check(((await db.doc(`memory/${sid}`).get()).get('parentIds') ?? []).includes(oldParent.uid), 'lost-device setup: the old parent login was linked')
+    // The phones are lost: the owner makes new links.
+    const rs = await callAs(owner.email, 'reissueInvite', { code: stInv })
+    const rp = await callAs(owner.email, 'reissueInvite', { code: paInv })
+    check(rs.ok && rp.ok && typeof rs.data.code === 'string' && rs.data.code !== stInv, `owner makes new links (${rs.ok ? rs.data.code : rs.message})`)
+    check((await auth.getUser(oldKid.uid)).disabled === true && (await auth.getUser(oldParent.uid)).disabled === true && !(await db.doc(`users/${oldKid.uid}`).get()).exists, 'the old devices are signed out and disabled')
+    check(!((await db.doc(`memory/${sid}`).get()).get('parentIds') ?? []).includes(oldParent.uid), "the old parent login no longer reaches the child's records")
+    check(((await db.doc(`invites/${stInv}`).get()).get('replacedBy')) === (rs.ok ? rs.data.code : 'x'), 'the old link is marked replaced')
+    // New phones: the same student and the same parent join again.
+    const newKid = await mkUser('newkid'); const newParent = await mkUser('newparent')
+    const js = await callAs(newKid.email, 'acceptInvite', { code: String(rs.ok ? rs.data.code : '') })
+    const jp = await callAs(newParent.email, 'acceptInvite', { code: String(rp.ok ? rp.data.code : '') })
+    check(js.ok && (await auth.getUser(newKid.uid)).customClaims?.studentId === sid, 'the new link joins as the same student (same records and history)')
+    check(jp.ok && ((await db.doc(`memory/${sid}`).get()).get('parentIds') ?? []).includes(newParent.uid), "the new parent link reaches the same child's records")
+    const again = await callAs(owner.email, 'reissueInvite', { code: stInv })
+    check(!again.ok, 'a replaced link cannot be replaced twice (use the newest one)')
+    await db.doc(`memory/${sid}`).delete(); await db.doc(`students/${sid}`).delete()
   }
 } finally {
   await cleanup()

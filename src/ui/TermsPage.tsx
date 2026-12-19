@@ -37,5 +37,5 @@ const KO = {
 
 /** /terms: plain-language pilot terms, English and Korean. */
 export function TermsPage() {
-  return <LegalPage testId="terms-page" en={EN} ko={KO} />
+  return <LegalPage testId="terms-page" en={EN} ko={KO} titles={['Pilot terms · Academy World', '파일럿 약관 · 아카데미 월드']} />
 }

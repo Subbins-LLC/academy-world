@@ -1,5 +1,5 @@
 import { useT } from '../lib/i18n'
-import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
+import { PublicFooter, PublicHeader, useDocumentScroll, usePageTitle } from './PublicShell'
 
 const EN = {
   title: 'Privacy at Academy World',
@@ -40,14 +40,15 @@ const KO = {
 
 /** /privacy (SPEC Phase 10). */
 export function PrivacyPage() {
-  return <LegalPage testId="privacy-page" en={EN} ko={KO} />
+  return <LegalPage testId="privacy-page" en={EN} ko={KO} titles={['Privacy · Academy World', '개인정보 보호 · 아카데미 월드']} />
 }
 
 type Legal = { title: string; updated: string; sections: string[][] }
 
 /** One plain-language legal page (privacy, terms), in English and Korean. */
-export function LegalPage({ testId, en, ko }: { testId: string; en: Legal; ko: Legal }) {
+export function LegalPage({ testId, en, ko, titles }: { testId: string; en: Legal; ko: Legal; titles: [string, string] }) {
   useDocumentScroll('#fbf9f5')
+  usePageTitle(titles[0], titles[1])
   const { lang } = useT()
   const c = lang === 'ko' ? ko : en
   return (

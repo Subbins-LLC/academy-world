@@ -113,8 +113,8 @@ under 5 minutes.
 | Sign-up, launch checklist, CSV paste, invite links and QR cards | **Live payments** (Stripe subscriptions) |
 | AI lessons with memory, levels, units, missions, group class | **Email / SMS sending** (today nothing is sent) |
 | AI front desk, tuition invoice drafts (test mode), bilingual reports | **KakaoTalk delivery** of reports |
-| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Account recovery** for invited parents and students (today they join on one device without a password; a lost device means asking the academy for help) |
-| Privacy export/delete, safety filters, per-academy AI allowance | |
+| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
+| Privacy export/delete, safety filters, per-academy AI allowance; **New link** for a lost device (same student or parent, old device signed out) | |
 
 
 ## What it does

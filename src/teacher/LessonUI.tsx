@@ -62,14 +62,20 @@ export function LessonUI() {
   useEffect(() => {
     const typing = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')
     const isSpace = (e: KeyboardEvent) => e.code === 'Space' || e.key === ' '
+    // A control reached with the keyboard (Tab, so it shows a focus ring) keeps its normal Space activation; after a
+    // mouse click or tap Space still means "talk". The Talk button itself always talks.
+    const keyboardControl = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      return !!el?.closest?.('button, a, summary, [role="button"]') && !el.closest('[data-testid="talk-btn"]') && !!el.matches?.(':focus-visible')
+    }
     const kd = (e: KeyboardEvent) => {
-      if (!isSpace(e) || typing(e)) return
+      if (!isSpace(e) || typing(e) || keyboardControl(e)) return
       e.preventDefault()
       if (e.repeat) return
       talk.begin()
     }
     const ku = (e: KeyboardEvent) => {
-      if (!isSpace(e) || typing(e)) return
+      if (!isSpace(e) || typing(e) || keyboardControl(e)) return
       e.preventDefault()
       talk.end()
     }

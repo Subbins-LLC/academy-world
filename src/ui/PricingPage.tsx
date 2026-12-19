@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '../lib/i18n'
 import { calcPricing, parseField, REPORT_MIN, WEEKS, INVOICE_HOURS } from '../lib/pricingCalc'
-import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
+import { PublicFooter, PublicHeader, useDocumentScroll, usePageTitle } from './PublicShell'
 
 // Per student per month (Chris, Dec 15): $20 USD / 25,000 KRW.
 const PRICE_USD = 20
@@ -133,6 +133,7 @@ const CONTENT = {
 /** /pricing (SPEC Phase 17), English and Korean: the price, what's in it, a does-it-pay calculator, and honest answers. */
 export function PricingPage() {
   useDocumentScroll('#fbf9f5')
+  usePageTitle('Pricing · Academy World', '요금 · 아카데미 월드')
   const { lang } = useT()
   const c = CONTENT[lang]
   const ko = lang === 'ko'

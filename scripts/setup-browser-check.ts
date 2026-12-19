@@ -110,6 +110,14 @@ try {
   check(await until(owner, async () => (await doneIds()).join() === 'teacher,class,students,joined', 15000),
     `the launch checklist shows teacher, class, students and "a student joined" done (${(await doneIds()).join(', ')}; ${((await owner.locator('[data-testid=launch-progress]').textContent()) ?? '').trim()})`)
 
+  // ---- Lost device: the owner makes a new link for the student who joined (Setup → People → New link) ----
+  owner.on('dialog', (d) => void d.accept())
+  await owner.locator('[data-testid=setup-tab-people]').click().catch(() => undefined)
+  const jiho = owner.locator('[data-testid=pp-invite][data-name="Jiho Park"]')
+  await jiho.locator('[data-testid=pp-reissue]').click({ timeout: 10000 })
+  check(await until(owner, async () => (await owner.locator('[data-testid=pp-new-link]').count()) === 1 && (await jiho.count()) === 1, 15000),
+    `"New link" replaces the joined student's link (one current link for Jiho, marked "${((await owner.locator('[data-testid=pp-new-link]').textContent().catch(() => '')) ?? '').trim()}")`)
+
   // ---- The parent joins and sees their child ----
   // One person, one tab: close the owner's and student's campus pages first (several 3D pages at once starve
   // headless software rendering of animation frames, which is not what a real parent's browser sees).

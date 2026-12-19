@@ -68,6 +68,17 @@ export function useDocumentScroll(bg = '#fbf9f5') {
   }, [bg])
 }
 
+/** Each public page has its own browser-tab title (bookmarks, history and search results tell them apart). */
+export function usePageTitle(en: string, ko: string) {
+  const { lang } = useT()
+  const title = lang === 'ko' ? ko : en
+  useEffect(() => {
+    const prev = document.title
+    document.title = title
+    return () => { document.title = prev }
+  }, [title])
+}
+
 type NavItem = { href: string; label: string; testId?: string }
 
 /** Sticky top bar: logo + name on every screen size, a few links, language, and one call to action. */

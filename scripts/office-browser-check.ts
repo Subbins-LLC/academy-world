@@ -56,10 +56,12 @@ try {
   const parent = await login(browser, 'Parent')
   const pos = () => parent.evaluate('window.__academy.pos()') as Promise<[number, number]>
   await parent.keyboard.down('w')
-  await until(parent, async () => (await pos())[1] <= 1.2, 20000)
+  // Generous limits: under a full sweep the software-rendered campus walks slowly (the prompt does appear; 20 s was
+  // too tight on a busy machine).
+  await until(parent, async () => (await pos())[1] <= 1.2, 45000)
   await parent.keyboard.up('w')
   await parent.keyboard.down('d')
-  await until(parent, async () => (await parent.locator('[data-testid=open-desk]').count()) > 0, 20000)
+  await until(parent, async () => (await parent.locator('[data-testid=open-desk]').count()) > 0, 45000)
   await parent.keyboard.up('d')
   check(await parent.locator('[data-testid=open-desk]').isVisible(), 'parent walks up to the front desk: "Chat with Sunny" appears')
   await parent.locator('[data-testid=open-desk]').click()

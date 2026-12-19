@@ -28,6 +28,7 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
   const [trials, setTrials] = useState<Doc[]>([])
   const [reportLang, setReportLang] = useState<'en' | 'ko'>(lang)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const [cert, setCert] = useState(false)
   const [loadErr, setLoadErr] = useState(false)
   const [retryTick, setRetryTick] = useState(0)
@@ -183,8 +184,8 @@ export function ParentView({ onClose, onChat }: { onClose: () => void; onChat: (
                     ))}
                   </div>
                   {report && (
-                    <button data-testid="copy-report" onClick={() => void navigator.clipboard?.writeText(report[reportLang]).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }).catch(() => undefined)} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">
-                      {copied ? `✓ ${t('copied')}` : t('copyReport')}
+                    <button data-testid="copy-report" onClick={() => void (navigator.clipboard ? navigator.clipboard.writeText(report[reportLang]) : Promise.reject(new Error('no clipboard'))).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600) }).catch(() => { setCopyFailed(true); setTimeout(() => setCopyFailed(false), 4000) })} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">
+                      {copied ? `✓ ${t('copied')}` : copyFailed ? t('copyFailed') : t('copyReport')}
                     </button>
                   )}
                 </div>

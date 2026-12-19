@@ -225,7 +225,7 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
       : null
     const decision = inviteDecision(existing, invDoc, uid, claim)
     if (decision.kind === 'other-academy') throw new HttpsError('failed-precondition', 'This account already belongs to another academy. · 이 계정은 이미 다른 학원에 속해 있어요.')
-    if (decision.kind === 'used') throw new HttpsError('already-exists', 'This invite link was already used. Ask your academy for a new one. · 이미 사용된 초대 링크예요. 학원에 새 링크를 요청해 주세요.')
+    if (decision.kind === 'used') throw new HttpsError('already-exists', 'This invite link was already used. On a new phone or browser, ask your academy for a new link (your history is kept). · 이미 사용된 초대 링크예요. 새 휴대폰이나 브라우저라면 학원에 새 링크를 요청해 주세요 (기록은 그대로 남아요).')
     const sids = invDoc.role === 'parent' ? (invDoc.parentOf ?? []) : []
     const links = sids.length ? await parentRefs(tx, sids) : []
     if (decision.kind === 'already-member') {
@@ -256,4 +256,55 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
     })
   }
   return result
+})
+
+/**
+ * A family lost the device they joined on (new phone, cleared browser): the owner makes a new link for the same person.
+ * The new single-use link joins as the same student (same records and history) or the same parent of the same
+ * children; the old link is marked replaced, and the old device's login is signed out and disabled, its profile
+ * removed and its parent links dropped, so a lost phone can't keep reading a child's records.
+ */
+export const reissueInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
+  const who = requireOwner(req)
+  await refuseIfDemoLocked(who.academyId)
+  const old = clip(req.data?.code, 20).toUpperCase()
+  const db = getFirestore()
+  const oldRef = db.doc(`invites/${old}`)
+  const snap = await oldRef.get()
+  if (!snap.exists || snap.get('academyId') !== who.academyId) throw new HttpsError('not-found', 'This invite link is not in your academy.')
+  const inv = snap.data() as InviteDoc & { replacedBy?: string }
+  if (inv.replacedBy) throw new HttpsError('failed-precondition', 'This link was already replaced. Use the newest link for this person.')
+  const oldUids = (inv.acceptedUids ?? []).filter((u) => u !== who.uid)
+  const fresh = code()
+  const now = Timestamp.now()
+  const next: Record<string, unknown> = { academyId: who.academyId, role: inv.role, name: inv.name ?? '', createdAt: now, createdBy: who.uid, acceptedUids: [], replaces: old }
+  if (inv.studentId) next.studentId = inv.studentId
+  if (inv.parentOf) next.parentOf = inv.parentOf
+  // Parent links held by the old login(s): every child record that carries their uid.
+  const sids = inv.role === 'parent' ? (inv.parentOf ?? []) : []
+  const linkRefs: FirebaseFirestore.DocumentReference[] = []
+  for (const sid of sids) {
+    for (const d of PARENT_LINK_DOCS) linkRefs.push(db.doc(`${d}/${sid}`))
+    for (const col of PARENT_LINK_COLLECTIONS) {
+      const s = await db.collection(col).where('academyId', '==', who.academyId).where('studentId', '==', sid).get()
+      s.docs.forEach((x) => linkRefs.push(x.ref))
+    }
+  }
+  // Only records that exist are touched (an update never creates a stub record).
+  const real = (await Promise.all(linkRefs.map((r) => r.get()))).filter((d) => d.exists).map((d) => d.ref)
+  const batch = db.batch()
+  batch.set(db.doc(`invites/${fresh}`), next)
+  batch.update(oldRef, { replacedBy: fresh, replacedAt: now })
+  for (const uid of oldUids) {
+    batch.delete(db.doc(`users/${uid}`))
+    for (const ref of real) batch.update(ref, { parentIds: FieldValue.arrayRemove(uid) })
+  }
+  batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now, who: 'owner', what: `Made a new link for ${inv.name ?? 'a member'} (the old device was signed out)` })
+  await batch.commit()
+  const auth = getAuth()
+  for (const uid of oldUids) {
+    await auth.updateUser(uid, { disabled: true }).catch(() => undefined)
+    await auth.revokeRefreshTokens(uid).catch(() => undefined)
+  }
+  return { code: fresh, signedOut: oldUids.length }
 })

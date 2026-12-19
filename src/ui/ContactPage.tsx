@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { friendlyError } from '../lib/errors'
 import { auth, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
-import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
+import { PublicFooter, PublicHeader, useDocumentScroll, usePageTitle } from './PublicShell'
 
 const contactUs = httpsCallable<object, { ok: boolean }>(functions, 'contactUs')
 const TOPICS = ['pilot', 'ceiling', 'data', 'billing', 'other'] as const
@@ -33,6 +33,7 @@ const TEXT = {
 /** /contact: reach Subbins LLC (stored for the team; nothing is emailed from the app). */
 export function ContactPage() {
   useDocumentScroll('#fbf9f5')
+  usePageTitle('Contact · Academy World', '문의 · 아카데미 월드')
   const { t, lang } = useT()
   const c = TEXT[lang === 'ko' ? 'ko' : 'en']
   const q = new URLSearchParams(location.search).get('topic')

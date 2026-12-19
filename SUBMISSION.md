@@ -165,8 +165,8 @@ under 5 minutes.
 | Sign-up, launch checklist, CSV paste, invite links and QR cards | **Live payments** (Stripe subscriptions) |
 | AI lessons with memory, levels, units, missions, group class | **Email / SMS sending** (today nothing is sent) |
 | AI front desk, tuition invoice drafts (test mode), bilingual reports | **KakaoTalk delivery** of reports |
-| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Account recovery** for invited parents and students (today they join on one device without a password; a lost device means asking the academy for help) |
-| Privacy export/delete, safety filters, per-academy AI allowance | |
+| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
+| Privacy export/delete, safety filters, per-academy AI allowance; **New link** for a lost device (same student or parent, old device signed out) | |
 
 ## Numbers a judge may ask about
 
@@ -182,8 +182,8 @@ under 5 minutes.
 
 - No live payments: the Academy World subscription is activated by hand on request, tuition invoices to parents are
   drafted in test mode, and nothing is sent by email or SMS.
-- Invited parents and students join without a password on one device; a lost device means asking the academy for
-  help (account recovery is next).
+- Invited parents, students and teachers join by link without a password; on a new device the owner makes a **New
+  link** (Setup → People), which rejoins the same person with their history and signs the old device out.
 - The shared demo academy is view-only for its people, classes and name, and is rebuilt fresh every night at 2 a.m. US Pacific
   time, so every visitor sees a clean demo. Please enter fictional information only.
 - All people in the demo (Sunshine English Academy, Mina Park, Director Han…) are made up.

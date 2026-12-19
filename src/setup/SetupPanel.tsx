@@ -18,6 +18,7 @@ interface PersonIn { role: 'student' | 'parent' | 'teacher'; name: string; class
 interface PersonOut { role: string; name: string; code: string; error?: string }
 
 const addPeopleFn = httpsCallable<{ people: PersonIn[] }, { people: PersonOut[] }>(functions, 'addPeople')
+const reissueFn = httpsCallable<{ code: string }, { code: string; signedOut: number }>(functions, 'reissueInvite')
 
 export const TEACHER_LOOKS = [
   { id: 'ms-kim', label: 'Long dark hair, navy outfit' },
@@ -281,6 +282,21 @@ function People() {
   const [last, setLast] = useState<PersonOut[]>([])
   const [sendErr, setSendErr] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  const [reissued, setReissued] = useState<string | null>(null)
+  // A family lost the device they joined on: a new link for the same person, and the old device is signed out.
+  const reissue = async (i: Doc) => {
+    if (!window.confirm(t('reissueConfirm').replace('{name}', String(i.name ?? '')))) return
+    setSendErr(null)
+    try {
+      const r = (await reissueFn({ code: i.id })).data
+      setReissued(r.code)
+      await navigator.clipboard?.writeText(inviteLink(r.code)).catch(() => {})
+      setCopied(r.code)
+    } catch (e) {
+      console.error(e)
+      setSendErr(friendlyError(e, t))
+    }
+  }
   useEffect(() => {
     if (!a) return
     const u1 = onSnapshot(query(collection(db, 'classes'), where('academyId', '==', a)), (s) => setClasses(s.docs.map((d) => ({ id: d.id, ...d.data() }))))
@@ -308,7 +324,8 @@ function People() {
     setCopied(code)
   }
   const field = 'rounded-lg border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-orange-400'
-  const sorted = [...invites].sort((x, y) => (y.createdAt?.toMillis?.() ?? 0) - (x.createdAt?.toMillis?.() ?? 0))
+  // Replaced links are gone from the list: only each person's current link is shown.
+  const sorted = [...invites].filter((i) => !i.replacedBy).sort((x, y) => (y.createdAt?.toMillis?.() ?? 0) - (x.createdAt?.toMillis?.() ?? 0))
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="space-y-3">
@@ -355,11 +372,17 @@ function People() {
             <span>
               <span className="font-semibold">{i.name}</span> <span className="text-xs text-slate-500">· {i.role === 'teacher-admin' ? t('role.teacher-admin') : t(`role.${i.role}` as 'role.student')}</span>
               {(i.acceptedUids ?? []).length > 0 && <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-bold text-emerald-800">{t('joined')}</span>}
+              {reissued === i.id && <span data-testid="pp-new-link" className="ml-1 rounded bg-orange-100 px-1 text-[10px] font-bold text-orange-800">{t('newLinkMade')}</span>}
             </span>
             <span className="flex shrink-0 items-center gap-1">
               <button data-testid="pp-copy" onClick={() => void copy(i.id)} title={inviteLink(i.id)} className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold hover:bg-slate-200">
                 {copied === i.id ? `✓ ${t('copied')}` : `📋 ${t('copyLink')}`}
               </button>
+              {(i.acceptedUids ?? []).length > 0 && (
+                <button data-testid="pp-reissue" disabled={locked} onClick={() => void reissue(i)} title={t('reissueHint')} className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold hover:bg-slate-200 disabled:opacity-40">
+                  🔁 {t('reissue')}
+                </button>
+              )}
               <button data-testid="pp-card" onClick={() => setCards([{ code: i.id, name: i.name, role: i.role }])} className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold hover:bg-slate-200">
                 🪪 {t('card')}
               </button>
