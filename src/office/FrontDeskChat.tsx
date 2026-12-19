@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
+import { friendlyError } from '../lib/errors'
 import { handoff, say } from './officeBus'
 
 interface Pending { type: 'move_class' | 'cancel_class'; studentId: string; sessionId: string; toSlotId?: string; summary: string }
@@ -26,9 +27,14 @@ export function warmFrontDesk() {
 
 /** The parent chat window with the AI front desk (in place of SMS for the demo, SPEC section 8). */
 export function FrontDeskChat({ onClose }: { onClose: () => void }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const academy = useAcademy()
   const [msgs, setMsgs] = useState<Msg[]>([{ from: 'desk', text: t('deskHello') }])
+  // An untouched greeting follows a language switch.
+  useEffect(() => {
+    setMsgs((m) => (m.length === 1 && m[0].from === 'desk' ? [{ from: 'desk', text: t('deskHello') }] : m))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
@@ -48,13 +54,14 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
     ])
     setBusy(true)
     try {
-      const r = (await frontDesk(confirmAction ? { text: q, history, confirmAction } : { text: q, history })).data
+      const r = (await frontDesk(confirmAction ? { text: q, history, confirmAction, lang } : { text: q, history, lang })).data
       setMsgs((m) => [...m, { from: 'desk', text: r.reply, done: r.done?.summary, pending: r.pending ?? null }])
       say('frontDesk', r.reply)
       if (r.handoff) handoff(r.handoff.task, r.handoff.result)
     } catch (e) {
       console.error(e)
-      setMsgs((m) => [...m, { from: 'desk', text: t('deskError') }])
+      const msg = friendlyError(e, t)
+      setMsgs((m) => [...m, { from: 'desk', text: msg && msg !== t('errGeneric') ? msg : t('deskError') }])
     } finally {
       setBusy(false)
     }
@@ -63,7 +70,8 @@ export function FrontDeskChat({ onClose }: { onClose: () => void }) {
     setMsgs((m) => [...m.map((x) => (x.pending ? { ...x, pending: null, resolved: true } : x)), { from: 'desk', text: t('deskCancel') === '취소' ? '알겠어요. 아무것도 바꾸지 않았어요.' : 'Okay, I won’t change anything.' }])
   }
 
-  const samples = [t('deskSample1'), t('deskSample2'), t('deskSample3')]
+  // Mina is the demo family's child; a real academy's parents get neutral examples.
+  const samples = academy.demo ? [t('deskSample1'), t('deskSample2'), t('deskSample3')] : [t('deskSample1'), t('deskSample2Real'), t('deskSample3Real')]
 
   return (
     <div data-testid="desk-chat" className="pointer-events-auto absolute bottom-4 right-4 top-20 flex w-[min(420px,92vw)] flex-col rounded-2xl bg-white shadow-2xl">

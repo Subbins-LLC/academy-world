@@ -45,12 +45,22 @@ export function upcomingSlots(classes: ClassDef[], now: number, days = 7, tz = D
     const day = addLocalDays(now, i, tz)
     for (const c of classes) {
       if (c.day !== dow(day, tz)) continue
+      // A schedule entry with a blank or malformed time is skipped (one bad record must never break the front desk).
+      if (typeof c.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) continue
       const slotAt = at(day, c.time, tz)
+      if (!Number.isFinite(slotAt)) continue
       if (slotAt < now + 2 * H) continue // need at least 2 hours' notice
       out.push({ id: `${c.classId}@${dateId(day, tz)}`, at: slotAt, label: `${label(slotAt, tz)} (${c.className} class)`, classId: c.classId, className: c.className })
     }
   }
   return out.sort((a, b) => a.at - b.at)
+}
+
+/** Open class times a child's session can move to: future, not the session itself, not one they already have. */
+export function movableTargets<S extends { id: string; at: number; classId: string }>(slots: S[], mine: { id: string; at: number }[], fromId: string, now: number): S[] {
+  const mineAt = new Set(mine.map((m) => m.at))
+  const mineIds = new Set(mine.map((m) => m.id))
+  return slots.filter((s) => s.id !== fromId && s.at > now && !mineIds.has(s.id) && !mineAt.has(s.at))
 }
 
 /** Money in the academy's currency. */
@@ -125,6 +135,9 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
   if (!text) throw new HttpsError('invalid-argument', 'text is required')
   await checkCap(who.academyId)
   const history = (Array.isArray(req.data?.history) ? (req.data.history as DeskMessage[]) : []).slice(-10)
+  // The parent's language: what the app is set to, or Korean writing in the message. Fixed replies follow it.
+  const ko = req.data?.lang === 'ko' || /[가-힣]/.test(text)
+  const L = (en: string, kr: string) => (ko ? kr : en)
 
   const now = Date.now()
   const [userSnap, kidsSnap, classes, academySnap, oneOffsSnap, trialsSnap] = await Promise.all([
@@ -159,6 +172,9 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
 
   const settings = await loadAcademy(who.academyId)
   const billing = billingFromAcademy(academySnap.data())
+  // "Free" only when the academy's own trial policy says so (never assumed).
+  const freeTrial = !!billing.trialPolicy && /free|무료/i.test(billing.trialPolicy)
+  const trialWord = freeTrial ? 'Free trial' : 'Trial'
   const facts = buildFacts(String(academySnap.get('name') ?? settings.name), billing, classes, kids, myTrials.map((tr) => ({ childName: String(tr.childName), slotLabel: String(tr.slotLabel) })), slots)
 
   // Execute one validated action. Returns a human summary and optional hand-off.
@@ -167,9 +183,12 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
     if (action.type === 'book_trial') {
       const slot = slots.find((s) => s.id === action.slotId)
       const childName = clip(action.childName, 30).split(' ')[0]
-      const childAge = Math.max(3, Math.min(18, Math.round(Number(action.childAge) || 0))) || null
+      // An age the parent gave (3 to 18); a missing or odd one stays unknown, never made up.
+      const ageN = Math.round(Number(action.childAge))
+      const childAge = Number.isFinite(ageN) && ageN >= 3 && ageN <= 18 ? ageN : null
       if (!slot || !childName) {
-        return { done: null, handoff: null, reply: `Sorry, that time isn't open. Open times: ${slots.slice(0, 4).map((s) => s.label).join(', ') || 'none this week'}. Which works for you?` }
+        const open = slots.slice(0, 4).map((s) => s.label).join(', ')
+        return { done: null, handoff: null, reply: L(`Sorry, that time isn't open. Open times: ${open || 'none this week'}. Which works for you?`, `죄송해요, 그 시간은 비어 있지 않아요. 가능한 시간: ${open || '이번 주에는 없어요'}. 어느 시간이 좋으세요?`) }
       }
       // Duplicate protection inside a transaction: the same child cannot be booked twice for the same slot.
       const trialRef = db.collection('trialBookings').doc()
@@ -187,29 +206,29 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
         })
         tx.set(db.collection('schedule').doc(`trial-${trialRef.id}`), {
           type: 'trial', academyId: who.academyId, at: Timestamp.fromMillis(slot.at), classId: slot.classId,
-          label: `Free trial: ${childName}${childAge ? ` (${childAge})` : ''}`, trialId: trialRef.id, parentUid: who.uid,
+          label: `${trialWord}: ${childName}${childAge ? ` (${childAge})` : ''}`, trialId: trialRef.id, parentUid: who.uid,
         })
         // Billing's part of the hand-off: a welcome pack with a first-month invoice draft, test mode only.
         // A first-month amount is included only when the academy has set its tuition.
         tx.set(db.collection('invoices').doc(`trial-${trialRef.id}`), {
           academyId: who.academyId, parentIds: [who.uid], studentId: null, childName, type: 'trial-welcome',
           month: monthId(slot.at, tz), amount: 0, firstMonthDraft: billing.tuitionMonthly, currency: billing.currency, status: 'draft', testMode: true,
-          note: billing.tuitionMonthly
-            ? `Free trial on ${slot.label}. First month ${formatMoney(billing.tuitionMonthly, billing.currency)} only if they join.`
-            : `Free trial on ${slot.label}. Monthly tuition is not set yet, so no amount is shown.`,
+          note: `${trialWord} on ${slot.label}${billing.trialPolicy ? ` (${billing.trialPolicy})` : ' (trial policy not set: the academy confirms any fee)'}. ` + (billing.tuitionMonthly
+            ? `First month ${formatMoney(billing.tuitionMonthly, billing.currency)} only if they join.`
+            : 'Monthly tuition is not set yet, so no amount is shown.'),
           createdAt: now2,
         })
         const log = db.collection('staffLog')
-        tx.set(log.doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: `Booked a free trial for ${childName}${childAge ? ` (age ${childAge})` : ''}, ${slot.label}`, ref: trialRef.id })
+        tx.set(log.doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: `Booked a ${freeTrial ? 'free ' : ''}trial for ${childName}${childAge ? ` (age ${childAge})` : ''}, ${slot.label}`, ref: trialRef.id })
         tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 1), who: 'front-desk', what: `Handed off to billing: ${task.charAt(0).toLowerCase()}${task.slice(1)}`, handoff: 'billing', ref: trialRef.id })
         tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 2), who: 'billing', what: `Drafted ${childName}'s trial welcome pack and a first-month invoice draft (test mode)`, ref: trialRef.id })
         return ''
       })
       if (typeof dup === 'object') {
         const others = slots.filter((s) => s.id !== slot.id).slice(0, 3).map((s) => s.label).join(', ')
-        return { done: null, handoff: null, reply: `Sorry, ${slot.label} was just booked by another family.${others ? ` Open times: ${others}.` : ''} Which works for you?` }
+        return { done: null, handoff: null, reply: L(`Sorry, ${slot.label} was just booked by another family.${others ? ` Open times: ${others}.` : ''} Which works for you?`, `죄송해요, ${slot.label}은 방금 다른 가족이 예약했어요.${others ? ` 가능한 시간: ${others}.` : ''} 어느 시간이 좋으세요?`) }
       }
-      if (dup) return { done: null, handoff: null, reply: `${childName} is already booked for a free trial on ${dup}. Is there another day you would like instead?` }
+      if (dup) return { done: null, handoff: null, reply: L(`${childName} is already booked for a trial on ${dup}. Is there another day you would like instead?`, `${childName}은(는) 이미 ${dup}에 체험 수업이 예약되어 있어요. 다른 날을 원하세요?`) }
       return {
         done: { type: 'book_trial', summary: `Trial for ${childName}, ${slot.label}` },
         handoff: { from: 'front-desk', to: 'billing', task, result: `Welcome pack and first-month invoice draft for ${childName} (test mode)` },
@@ -219,18 +238,30 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
     // move_class or cancel_class
     const kid = kids.find((k) => k.studentId === action.studentId)
     const session = kid?.sessions.find((s) => s.id === action.sessionId && !s.id.startsWith('makeup:'))
-    const target = action.type === 'move_class' ? slots.find((s) => s.id === action.toSlotId && s.classId !== kid?.classId && s.at > (session?.at ?? 0)) : null
+    // A move goes to any open future class time the child doesn't already have (earlier or later, any class),
+    // never to the session being moved, a past time, or a time that overlaps one of the child's own classes.
+    const target = action.type === 'move_class' && kid ? movableTargets(slots, kid.sessions, session?.id ?? '', t).find((s) => s.id === action.toSlotId) : null
     if (!kid || !session || (action.type === 'move_class' && !target)) {
-      return { done: null, handoff: null, reply: `Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${kid.sessions.slice(0, 3).map((s) => s.label).join(', ') || 'none'}.` : ''} Which one should I change?` }
+      const next = kid ? kid.sessions.slice(0, 3).map((s) => s.label).join(', ') || L('none', '없음') : ''
+      const noSpare = action.type === 'move_class' && kid && session && movableTargets(slots, kid.sessions, session.id, t).length === 0
+      if (noSpare) return { done: null, handoff: null, reply: L(`There's no other open class time this week to move ${kid!.firstName} to. I can cancel this class instead, or the academy can help directly.`, `이번 주에는 ${kid!.firstName}을(를) 옮길 다른 수업 시간이 없어요. 이 수업을 취소하거나 학원에 직접 문의하실 수 있어요.`) }
+      return { done: null, handoff: null, reply: L(`Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${next}.` : ''} Which one should I change?`, `죄송해요, 그 수업을 찾지 못했어요. ${kid ? `${kid.firstName}의 다음 수업: ${next}.` : ''} 어떤 수업을 바꿀까요?`) }
     }
     // Every guardian of the child sees the change, not only the one who asked for it.
     const guardians = (kidsSnap.docs.find((d) => d.id === kid.studentId)?.get('parentIds') as string[] | undefined) ?? []
     const base = { academyId: who.academyId, studentId: kid.studentId, parentIds: [...new Set([who.uid, ...guardians])], createdAt: now2, by: 'front-desk' }
-    const batch = db.batch()
-    batch.set(db.collection('schedule').doc(`absence-${kid.studentId}-${session.id}`), { ...base, type: action.type === 'move_class' ? 'moved' : 'cancelled', at: Timestamp.fromMillis(session.at), label: `${kid.firstName}: ${action.type === 'move_class' ? 'moved' : 'cancelled'} (${session.label})` })
-    if (target) batch.set(db.collection('schedule').doc(`makeup-${kid.studentId}-${target.id}`), { ...base, type: 'makeup', at: Timestamp.fromMillis(target.at), classId: target.classId, label: `${kid.firstName}: make-up class (${target.label})` })
-    batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: target ? `Moved ${kid.firstName}'s class from ${session.label} to ${target.label}` : `Cancelled ${kid.firstName}'s class on ${session.label}` })
-    await batch.commit()
+    // One transaction: if another guardian already moved or cancelled this session (or the confirmation is stale),
+    // nothing is written twice and the parent is told what already happened.
+    const absenceRef = db.collection('schedule').doc(`absence-${kid.studentId}-${session.id}`)
+    const already = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(absenceRef)
+      if (cur.exists) return String(cur.get('type') ?? 'changed')
+      tx.set(absenceRef, { ...base, type: action.type === 'move_class' ? 'moved' : 'cancelled', at: Timestamp.fromMillis(session.at), label: `${kid.firstName}: ${action.type === 'move_class' ? 'moved' : 'cancelled'} (${session.label})` })
+      if (target) tx.set(db.collection('schedule').doc(`makeup-${kid.studentId}-${target.id}`), { ...base, type: 'makeup', at: Timestamp.fromMillis(target.at), classId: target.classId, label: `${kid.firstName}: make-up class (${target.label})` })
+      tx.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now2, who: 'front-desk', what: target ? `Moved ${kid.firstName}'s class from ${session.label} to ${target.label}` : `Cancelled ${kid.firstName}'s class on ${session.label}` })
+      return ''
+    })
+    if (already) return { done: null, handoff: null, reply: L(`${kid.firstName}'s class on ${session.label} was already ${already === 'cancelled' ? 'cancelled' : 'moved'}. Nothing else was changed.`, `${kid.firstName}의 ${session.label} 수업은 이미 ${already === 'cancelled' ? '취소' : '변경'}되었어요. 더 바뀐 것은 없어요.`) }
     return { done: { type: action.type, summary: target ? `${kid.firstName}: ${session.label} → ${target.label}` : `${kid.firstName}: cancelled ${session.label}` }, handoff: null, reply: '' }
   }
 
@@ -242,15 +273,17 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
       ? { type: 'move_class', studentId: String(ca.studentId ?? ''), sessionId: String(ca.sessionId ?? ''), toSlotId: String(ca.toSlotId ?? '') }
       : { type: 'cancel_class', studentId: String(ca.studentId ?? ''), sessionId: String(ca.sessionId ?? '') }
     const r = await execute(action, now)
+    // Say only what actually happened: the academy's schedule (which staff see) is updated; no message is sent.
     const reply = r.done
-      ? (confirmAction.type === 'move_class' ? `Done — ${r.done.summary}. I've let the teacher know.` : `Done — ${r.done.summary}. I've let the teacher know.`)
+      ? L(`Done — ${r.done.summary}. The academy's schedule is updated.`, `완료했어요 — ${r.done.summary}. 학원 시간표에 반영됐어요.`)
       : r.reply
     return { reply, done: r.done, handoff: null, pending: null, ms: Date.now() - t0 }
   }
 
   const system = `You are ${FRONT_DESK.name}, the ${FRONT_DESK.label} at the academy. You are an AI and say so if asked.
 You chat with a parent on the academy website. Be warm, clear and brief: 1 to 3 short sentences. Reply in the language the parent writes in (English or Korean).
-You can: answer questions about the academy, book a free trial class for a new child, and move or cancel one of the parent's children's classes.
+You can: answer questions about the academy, book a trial class for a new child (call it free only if the trial policy says so), and move or cancel one of the parent's children's classes.
+Before booking a trial you need the child's first name; ask for their age if the parent hasn't said it, but don't insist. Never say you have told or messaged anyone: you update the schedule, which staff can see.
 Only take an action when the parent has clearly asked for it and you know every detail; otherwise ask one short question. Never invent times: use only the ids listed below.
 Never ask for or repeat personal details beyond a child's first name and age. You cannot take payments.
 

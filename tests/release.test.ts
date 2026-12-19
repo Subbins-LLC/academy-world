@@ -5,6 +5,7 @@ import { csvFields, isClockTime, parseCsv } from '../src/setup/csv'
 import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
 import { skillEvidence } from '../functions/src/skills'
 import { redactOtherNames } from '../functions/src/group'
+import { movableTargets, upcomingSlots } from '../functions/src/office'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -461,5 +462,28 @@ describe('group class: classmates redacted by whole name only (release pass)', (
     expect(redactOtherNames('민지야, 잘했어! Mina, your turn.', 'Mina', ['민지', 'Mina'])).toBe('a classmate야, 잘했어! Mina, your turn.')
     // Two students called Mina: in Mina's own record her name stays.
     expect(redactOtherNames('Mina, great answer!', 'Mina', ['Mina', 'Mina'])).toBe('Mina, great answer!')
+  })
+})
+
+describe('front desk: schedule safety (release pass)', () => {
+  const tz = 'Asia/Seoul'
+  const now = Date.parse('2026-12-21T09:00:00+09:00') // a Monday morning
+  it('a class saved with a blank or bad time is skipped instead of breaking every slot', () => {
+    const classes = [
+      { classId: 'a', className: 'A', day: 1, time: '16:00' },
+      { classId: 'b', className: 'B', day: 1, time: '' },
+      { classId: 'c', className: 'C', day: 1, time: '25:99' },
+    ] as Parameters<typeof upcomingSlots>[0]
+    const slots = upcomingSlots(classes, now, 7, tz)
+    expect(slots.every((s) => s.classId === 'a')).toBe(true)
+    expect(slots.length).toBeGreaterThan(0)
+  })
+  it('a move goes to an open future time the child does not already have (earlier or later, any class)', () => {
+    const slots = [
+      { id: 'x@1', at: now + 3e6, classId: 'x' }, { id: 'y@1', at: now + 4e6, classId: 'y' },
+      { id: 'mine@2', at: now + 9e6, classId: 'mine' }, { id: 'past', at: now - 1, classId: 'y' },
+    ]
+    const mine = [{ id: 'mine@1', at: now + 5e6 }, { id: 'mine@2', at: now + 9e6 }]
+    expect(movableTargets(slots, mine, 'mine@1', now).map((s) => s.id)).toEqual(['x@1', 'y@1'])
   })
 })
