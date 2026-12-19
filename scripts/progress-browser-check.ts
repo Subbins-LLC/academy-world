@@ -90,12 +90,15 @@ for (const [i, answers] of lessons.entries()) {
 }
 await new Promise((r) => setTimeout(r, 2500))
 const skills = (await db.doc(`skills/${SID}`).get()).data() ?? {}
-const items = (skills.items ?? []) as { label: string; status: string; attempts: number; correct: number; history: { correct: boolean }[] }[]
+const items = (skills.items ?? []) as { label: string; kind?: string; status: string; attempts: number; correct: number; history: { correct: boolean }[] }[]
 const grammar = items.find((i) => /past/i.test(i.label))
 console.log('      skills:', JSON.stringify(items.map((i) => ({ label: i.label, status: i.status, correct: i.correct, attempts: i.attempts, last3: i.history.slice(-3).map((h) => h.correct) }))))
 check(!!grammar && grammar.attempts === 3, `the grammar point has three lessons of evidence (${grammar?.attempts} attempts)`)
 check(grammar?.status === 'mastered', `after three lessons with improving accuracy it is mastered (${grammar?.status})`)
-check(items.some((i) => i.status === 'practising'), 'other skills are still practising, not everything is mastered')
+// Only the practised grammar point may move: phrases the student never said and unrelated points stay unknown
+// (before Dec 19 word overlap recorded unused phrases as "practising", which is what this used to look for).
+check(items.filter((i) => i.status === 'mastered').every((i) => /past/i.test(i.label)) && items.filter((i) => i.kind === 'phrase').length === 0,
+  `nothing unrelated is promoted: only the practised grammar point is mastered, unused phrases stay unknown (${items.map((i) => `${i.label}:${i.status}`).join(', ')})`)
 
 // The parent view shows the skill map and the chart.
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

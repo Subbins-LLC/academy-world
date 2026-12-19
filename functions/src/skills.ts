@@ -40,8 +40,58 @@ function mentions(label: string, text: string): boolean {
 export interface LessonEvidence {
   corrections: { said: string; better: string; note?: string }[]
   turns: { who: string; text: string; fix?: { better: string; why: string }; ok?: boolean }[]
-  unit?: { grammarPoint?: { name: string }; targetPhrases?: string[]; title?: string } | null
+  unit?: { grammarPoint?: { name: string; explanation?: string; examples?: string[] }; targetPhrases?: string[]; title?: string } | null
   memoryMistakes?: string[]
+}
+
+// Grammar terms say what a skill is called, not what a sentence using it contains.
+const GENERIC = new Set('past present future simple perfect continuous progressive tense tenses verb verbs irregular regular words word sentence sentences mixes mixed drops leaves uses use using with without question questions form forms plural singular article articles about when'.split(' '))
+/** The words a sentence that really practises this skill would contain (e.g. "went", "saw" for irregular past; "since"). */
+export function signalWords(...texts: (string | undefined)[]): Set<string> {
+  const out = new Set<string>()
+  for (const t of texts) for (const w of tokens(t ?? '')) if (w.length > 2 && !STOP.has(w) && !GENERIC.has(w)) out.add(w)
+  return out
+}
+/** Words without surrounding quotes ("'since'" -> "since"; "I'm" stays "i'm"). */
+const tokens = (t: string) => norm(t).split(' ').map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean)
+const hasSignal = (signals: Set<string>, text: string) => tokens(text).some((w) => signals.has(w))
+
+export interface SkillTouch { key: string; label: string; kind: 'grammar' | 'phrase'; correct: boolean }
+
+/**
+ * What one lesson shows about each skill (pure, unit-tested). Evidence only, per skill:
+ *  - incorrect when a correction points at that skill;
+ *  - correct only when a student sentence the teacher marked ok actually attempts that skill (contains its signal
+ *    words), so "Hello!" or "Fine." marked ok never clears a grammar point or a remembered mistake;
+ *  - a target phrase counts only when the student really used the phrase (not mere word overlap);
+ *  - anything ambiguous leaves the skill unknown.
+ */
+export function skillEvidence(ev: LessonEvidence): SkillTouch[] {
+  const out: SkillTouch[] = []
+  const studentTurns = ev.turns.filter((t) => t.who === 'student' && t.text)
+  const okTurns = studentTurns.filter((t) => t.ok === true && !t.fix)
+  const gp = ev.unit?.grammarPoint
+  if (gp?.name && studentTurns.length > 0) {
+    const mistakes = ev.corrections.filter((c) => mentions(gp.name, `${c.note ?? ''} ${c.better}`))
+    const signals = signalWords(gp.name, gp.explanation, ...(gp.examples ?? []))
+    const attemptedOk = okTurns.some((t) => hasSignal(signals, t.text))
+    if (mistakes.length > 0) out.push({ key: `grammar:${norm(gp.name)}`, label: gp.name, kind: 'grammar', correct: false })
+    else if (attemptedOk) out.push({ key: `grammar:${norm(gp.name)}`, label: gp.name, kind: 'grammar', correct: true })
+  }
+  for (const p of (ev.unit?.targetPhrases ?? []).slice(0, 3)) {
+    const core = norm(p.replace(/(\.\.\.|…)+\s*$/, ''))
+    if (core.split(' ').filter(Boolean).length === 0) continue
+    if (studentTurns.some((t) => ` ${norm(t.text)} `.includes(` ${core} `))) out.push({ key: `phrase:${norm(p)}`, label: p, kind: 'phrase', correct: true })
+  }
+  for (const m of (ev.memoryMistakes ?? []).slice(0, 4)) {
+    const label = m.split(':')[0].trim()
+    if (!label || studentTurns.length < 2) continue
+    const corrected = ev.corrections.some((c) => mentions(label, `${c.note ?? ''} ${c.said} ${c.better}`))
+    const signals = signalWords(label)
+    if (corrected) out.push({ key: `mistake:${norm(label)}`, label, kind: 'grammar', correct: false })
+    else if (signals.size > 0 && okTurns.some((t) => hasSignal(signals, t.text))) out.push({ key: `mistake:${norm(label)}`, label, kind: 'grammar', correct: true })
+  }
+  return out
 }
 
 /** Update a student's skill map after a lesson, in a transaction. */
@@ -65,6 +115,8 @@ export async function updateSkills(academyId: string, studentId: string, lessonI
         it = { key, label, kind, status: 'new', attempts: 0, correct: 0, history: [], lastSeenAt: null }
         items.push(it); byKey.set(key, it)
       }
+      // One lesson is one piece of evidence per skill: a repeated save never adds it again.
+      if (it.history.some((h) => h.lessonId === lessonId)) return
       it.attempts++
       if (correct) it.correct++
       it.history.push({ at: now, correct, lessonId })
@@ -77,30 +129,7 @@ export async function updateSkills(academyId: string, studentId: string, lessonI
       it.status = last3.length === 3 && last3[2].correct && rightIn3 >= 2 && it.correct >= 2 ? 'mastered' : 'practising'
     }
 
-    // Evidence only: a skill is recorded when the lesson actually shows something about it. No evidence (no
-    // attempt, no correction, no marked-correct sentence) leaves the skill unknown — it is never counted as correct.
-    // 1. This week's unit: the grammar point. Incorrect when a correction points at it; correct only when the
-    //    teacher marked a student sentence ok and no correction pointed at the grammar point.
-    if (unitGrammar && studentTurns.length > 0) {
-      const mistakes = ev.corrections.filter((c) => mentions(unitGrammar, `${c.note ?? ''} ${c.better}`))
-      const anyOk = studentTurns.some((t) => t.ok === true)
-      if (mistakes.length > 0) touch(`grammar:${norm(unitGrammar)}`, unitGrammar, 'grammar', false)
-      else if (anyOk) touch(`grammar:${norm(unitGrammar)}`, unitGrammar, 'grammar', true)
-    }
-    // Target phrases: only when the student actually used one in a sentence.
-    for (const p of unitPhrases.slice(0, 3)) {
-      const used = studentTurns.some((t) => overlap(p, t.text) >= 0.6 || norm(t.text).includes(norm(p)))
-      if (used) touch(`phrase:${norm(p)}`, p, 'phrase', true)
-    }
-    // 2. The student's own recurring mistakes (from memory): incorrect when a correction points at one; correct
-    //    only when there was a corrected-free attempt the teacher marked ok.
-    for (const m of (ev.memoryMistakes ?? []).slice(0, 4)) {
-      const label = m.split(':')[0].trim()
-      const corrected = ev.corrections.some((c) => mentions(label, `${c.note ?? ''} ${c.said} ${c.better}`))
-      const anyOk = studentTurns.some((t) => t.ok === true)
-      if (studentTurns.length >= 2 && corrected) touch(`mistake:${norm(label)}`, label, 'grammar', false)
-      else if (studentTurns.length >= 2 && anyOk) touch(`mistake:${norm(label)}`, label, 'grammar', true)
-    }
+    for (const e of skillEvidence(ev)) touch(e.key, e.label, e.kind, e.correct)
 
     tx.set(ref, {
       academyId, studentId, parentIds, level: toLevel(level), updatedAt: now,

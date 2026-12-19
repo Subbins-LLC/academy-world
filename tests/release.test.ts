@@ -3,6 +3,7 @@ import { calcPricing, parseField } from '../src/lib/pricingCalc'
 import { createAcademyRefusal, currencyForTimezone, inviteDecision, resolveChild, resolveClass, PARENT_LINK_COLLECTIONS, PARENT_LINK_DOCS } from '../functions/src/accounts'
 import { csvFields, isClockTime, parseCsv } from '../src/setup/csv'
 import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
+import { skillEvidence } from '../functions/src/skills'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -420,5 +421,35 @@ describe('addresses and stored preferences never crash the app (release pass)', 
     expect(normalizeLang('ko')).toBe('ko')
     expect(normalizeLang(null)).toBe('en')
     expect(normalizeLang('korean?')).toBe('en')
+  })
+})
+
+describe('skill map: evidence must be about the skill (release pass)', () => {
+  const unit = { grammarPoint: { name: 'Past simple, irregular verbs', explanation: 'go-went, see-saw, buy-bought', examples: ['I went to the park.'] }, targetPhrases: ["I'm into…", 'on the weekend'] }
+  const lesson = (said: string[], extra: Partial<Parameters<typeof skillEvidence>[0]> = {}) => skillEvidence({
+    corrections: [], unit, memoryMistakes: ['Past perfect', "Mixes up 'since' and 'for'"],
+    turns: said.flatMap((t) => [{ who: 'teacher', text: 'Q?' }, { who: 'student', text: t, ok: true }]), ...extra,
+  })
+  it('greetings marked correct never count for a grammar point or a remembered mistake', () => {
+    expect(lesson(['Hello!', 'Fine.'])).toEqual([])
+  })
+  it('a correct sentence that uses the grammar point counts for it, and only for it', () => {
+    const ev = lesson(['I went to the park.', 'I saw a dog.'])
+    expect(ev.map((e) => `${e.key}:${e.correct}`)).toEqual(['grammar:past simple irregular verbs:true'])
+  })
+  it('a remembered mistake is cleared only by a correct sentence that attempts it ("since")', () => {
+    expect(lesson(['I have lived here since 2020.', 'Fine.']).some((e) => e.key.startsWith('mistake:mixes up') && e.correct)).toBe(true)
+    expect(lesson(['I like soccer.', 'Fine.']).some((e) => e.key.startsWith('mistake:'))).toBe(false)
+    // "Past perfect" has no words a sentence would contain: never marked correct from an unrelated sentence.
+    expect(lesson(['I had eaten.', 'I went home.']).some((e) => e.key === 'mistake:past perfect')).toBe(false)
+  })
+  it('a correction pointing at the grammar marks it incorrect', () => {
+    const ev = lesson(['I goed home.', 'Fine.'], { corrections: [{ said: 'I goed home.', better: 'I went home.', note: 'The past of go is went.' }] })
+    expect(ev.find((e) => e.key.startsWith('grammar:'))?.correct).toBe(false)
+  })
+  it('a phrase counts only when it is actually used, not by word overlap', () => {
+    expect(lesson(["I'm into soccer these days."]).some((e) => e.key === "phrase:i'm into")).toBe(true)
+    expect(lesson(['I play soccer on weekends.']).some((e) => e.key.startsWith('phrase:on the weekend'))).toBe(false)
+    expect(lesson(['I play soccer on the weekend.']).some((e) => e.key.startsWith('phrase:on the weekend'))).toBe(true)
   })
 })
