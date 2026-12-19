@@ -417,6 +417,9 @@ export class PushToTalk {
   private rec: Recognition | null = null
   private finalText = ''
   private interim = ''
+  private startedAt = 0
+  /** How long the microphone was open for the last finished turn (ms): the student's speaking time, pauses included. */
+  lastMs = 0
   onInterim?: (text: string) => void
   onError?: (error: string) => void
 
@@ -426,6 +429,7 @@ export class PushToTalk {
     if (!Ctor) return false
     this.finalText = ''
     this.interim = ''
+    this.startedAt = Date.now()
     const rec = new Ctor()
     rec.lang = 'en-US'
     rec.continuous = true
@@ -457,6 +461,8 @@ export class PushToTalk {
 
   finish(): string {
     const text = (this.finalText + this.interim).trim()
+    this.lastMs = this.startedAt ? Date.now() - this.startedAt : 0
+    this.startedAt = 0
     this.rec?.abort()
     this.rec = null
     return text

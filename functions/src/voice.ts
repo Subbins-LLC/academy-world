@@ -250,6 +250,10 @@ const elevenClient = async () => {
   }
   return eleven
 }
+/** Load the ElevenLabs SDK ahead of the first sentence (the classroom warm-up calls this). No request, no credits. */
+export async function preloadVoice(): Promise<void> {
+  if (provider() === 'elevenlabs') await elevenClient().catch(() => undefined)
+}
 // Circuit breaker: after an ElevenLabs failure (no key, plan limit, outage) skip it for a minute so every sentence
 // falls straight back to Chirp 3 HD instead of paying the failed request's latency again and again.
 let elevenDownUntil = 0
@@ -291,11 +295,21 @@ function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pc
 /** One sentence as base64 PCM chunks (24 kHz, 16-bit mono): first chunk at once, then ~0.25 s batches. */
 async function* elevenStream(text: string, voice: string, rate?: number, model?: string): AsyncGenerator<string> {
   if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
+  // The first-audio clock covers everything before the first chunk: loading the SDK on a fresh instance, the request
+  // and its response headers (on Dec 19 a fresh instance waited ~23 s here, outside the old clock).
+  const startedAt = Date.now()
   let stream: ReadableStream<Uint8Array>
-  try {
-    stream = await (await elevenClient()).textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model))
-  } catch (e) {
-    elevenFailed(e)
+  {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
+    try {
+      stream = await Promise.race([(async () => (await elevenClient()).textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model)))(), deadline])
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith(ELEVEN_SLOW_MARK)) elevenSlow(e)
+      elevenFailed(e)
+    } finally {
+      clearTimeout(timer)
+    }
   }
   const it = (stream as unknown as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]()
   let pending = Buffer.alloc(0)
@@ -305,7 +319,8 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
     let next: IteratorResult<Uint8Array>
     if (!sent) {
       let timer: ReturnType<typeof setTimeout> | undefined
-      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
+      const left = Math.max(200, ELEVEN_FIRST_MS - (Date.now() - startedAt))
+      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), left)))
       try {
         next = await Promise.race([it.next(), timeout])
       } catch (e) {

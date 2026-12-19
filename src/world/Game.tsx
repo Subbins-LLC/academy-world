@@ -488,7 +488,7 @@ export function Game() {
       {canLesson && !lessonActive && !panel && !chooser && profile?.studentId && (
         <MissionCard studentId={profile.studentId} focus={focus || t('lt.unit')} onStart={() => begin('mission', null)} onCosmetic={(id) => void setCosmetic(profile.studentId!, id)} />
       )}
-      {role && !lessonActive && !panel && !chooser && <GuideCard role={role} goal={goal} here={spot} places={places} onGo={goTo} />}
+      {role && !lessonActive && !panel && !chooser && <GuideCard role={role} goal={goal} here={spot} places={places} onGo={goTo} actionShown={Boolean(prompt)} />}
       {chooser && !lessonActive && <LessonChooser needsPlacement={needsPlacement} onPick={begin} onClose={() => setChooser(false)} />}
       {!lessonActive && !panel && !chooser && <TouchControls />}
       <LessonUI />

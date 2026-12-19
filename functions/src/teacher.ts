@@ -5,7 +5,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { tzOf } from './kst.js'
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
 import { chatStream, LLM_SECRETS, type ChatMessage } from './llm.js'
-import { canStreamVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
+import { canStreamVoice, preloadVoice, synthesize, synthesizeStream, teacherElevenVoice, VOICE_SECRETS } from './voice.js'
 import { AI_ANSWER, checkInput, excerpt, isAiQuestion, privacyNote, redactPII, SAFE_REDIRECT, SELF_HARM_REPLY, VIOLENCE_REPLY, teacherSentenceUnsafe, type SafetyKind } from './safety.js'
 import { checkCap, demoVoiceAllowed, estimateTokens, meter } from './usage.js'
 import { adjustNote, levelBlock, PROFILES, toLevel, typeNote, type Level, type LessonType } from './levels.js'
@@ -14,6 +14,7 @@ import { rateLimit, RATE_LIMITS } from './rateLimit.js'
 import { provider } from './llm.js'
 import { TeacherStreamParser, type TeacherEvent } from './teacherFormat.js'
 import { MIN_INSTANCES } from './warm.js'
+import { dropTemplateFragments, summaryForPrompt } from './speakable.js'
 
 /** Academy settings that shape the lesson (Phase 9). Defaults are the demo academy's. */
 export interface AcademySettings {
@@ -257,11 +258,12 @@ export function stageNote(ctx: StudentContext, turn: number): string {
   const u = ctx.unit
   const prompt = (i: number) => u?.practicePrompts[i % Math.max(1, u.practicePrompts.length)]
   if (turn === 0) {
-    const last = ctx.memory?.lastLessons?.[0]?.summary
+    const lastRaw = ctx.memory?.lastLessons?.[0]?.summary
+    const last = lastRaw ? summaryForPrompt(lastRaw) : ''
     return [
       `Start the lesson now. Greet ${ctx.firstName} by name.`,
       firstMeeting ? `This is your first lesson together: include exactly "I'm ${teacherNameFor(ctx.teacher, ctx.academy.teacherName)}, an AI teacher."` : '',
-      last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them.` : '',
+      last ? `In one short sentence, bring up one specific detail from your most recent lesson together (${last}), so they know you remember them. Say it in your own natural words: never read out notes, labels, quotation marks or phrases ending in "…".` : '',
       note ? `Then say in one short, friendly sentence that ${note.author} asked you to work on this today: "${note.text}".` : '',
       u ? `Say that this week's unit is "${u.title}", then ask a warm-up question based on this idea, rephrased for their level: "${prompt(0)}"` : `Then ask one easy warm-up question about one of their interests.`,
     ].filter(Boolean).join(' ')
@@ -308,7 +310,13 @@ interface TurnInput {
   perf?: { ok: number; fix: number; lastWords: number }
 }
 
-export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: MIN_INSTANCES, concurrency: 40 }, async (req, res) => {
+// 1 GiB and a full vCPU: streamed voice for many concurrent lessons ran out of the default 256 MiB on Dec 19 (the
+// instance was killed mid-reply, the lesson froze and the next reply waited for a cold start), and loading the voice
+// SDK on a fraction of a CPU blocked the whole reply for seconds.
+// The teacher's own instances load the voice SDK as they start (the always-warm one does it off the request path),
+// so the first greeting never waits for it. Other functions share this bundle and skip it.
+if (process.env.K_SERVICE === 'teacherturn') void preloadVoice()
+export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM_SECRETS, ...VOICE_SECRETS], timeoutSeconds: 60, minInstances: MIN_INSTANCES, concurrency: 40, memory: '1GiB', cpu: 1 }, async (req, res) => {
   const t0 = Date.now()
   const data = (req.data ?? {}) as TurnInput
   const who = resolveStudent(req)
@@ -318,7 +326,7 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   // monthly allowance, or go unmetered.
   if (data.warm) {
     await rateLimit(req, RATE_LIMITS.warm)
-    await loadStudent(who.studentId, true)
+    await Promise.all([loadStudent(who.studentId, true), preloadVoice()])
     return { warm: true, ms: Date.now() - t0 }
   }
 
@@ -456,6 +464,13 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
     messages[messages.length - 1].content = messages[messages.length - 1].content.replace('(Teacher note: ', `(Teacher note: You already said "${AI_ANSWER}" Do not repeat it; continue kindly. `)
   }
   const parser = new TeacherStreamParser(text)
+  // In the greeting, note-style fragments ('"I'm into…"' from lesson notes) are removed before a sentence is shown
+  // or spoken (later turns may quote a unit's target phrase such as "How long have you...?" on purpose).
+  const cleanSay = <E extends { type: string; text?: string }>(ev: E): E | null => {
+    if (ev.type !== 'say' || typeof ev.text !== 'string' || turn !== 0) return ev
+    const t = dropTemplateFragments(ev.text)
+    return t ? { ...ev, text: t } : null
+  }
   let stopped = false
   let usage: { prompt_tokens: number; completion_tokens: number } | null = null
   let outChars = 0
@@ -466,7 +481,9 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
   let answeredBy: 'fireworks' | 'openscale' = provider('TEACHER_MODEL').name === 'Fireworks' ? 'fireworks' : 'openscale'
   for await (const delta of chatStream('TEACHER_MODEL', messages, { maxTokens: 220, temperature: 0.7, onUsage: (u) => (usage = u), onProvider: (p) => (answeredBy = p) })) {
     outChars += delta.length
-    for (const ev of parser.push(delta)) {
+    for (const raw of parser.push(delta)) {
+      const ev = cleanSay(raw)
+      if (!ev) continue
       if (ev.type === 'say' && teacherSentenceUnsafe(ev.text)) {
         await blocked(ev.text)
         stopped = true
@@ -477,7 +494,9 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
     if (stopped) break
   }
   if (!stopped)
-    for (const ev of parser.end()) {
+    for (const raw of parser.end()) {
+      const ev = cleanSay(raw)
+      if (!ev) continue
       // A reply that ended mid-sentence (the stream stopped early): never speak half a sentence after whole ones.
       if (ev.type === 'say' && said.length > 0 && !/[.!?…"'”)\]]\s*$/.test(ev.text)) {
         console.warn(`[teacher] dropped an unfinished last sentence: "${ev.text.slice(0, 60)}"`)
@@ -498,11 +517,13 @@ export const teacherTurn = onCall({ enforceAppCheck: APP_CHECK, secrets: [...LLM
     firstMs: firstMs || undefined,
   })
   const end = turn >= total - 1
+  // One line per turn for diagnosing reply speed in the logs (no student text, no personal data).
+  console.log(JSON.stringify({ tag: 'teacherTurnTiming', turn, lessonType, provider: answeredBy, voice: voiceOn, firstTextMs, firstAudioMs: firstMs, totalMs: Date.now() - t0, sentences: said.length }))
   return { fix, say: said.join(' '), hints, turn, total, end, level: ctx.level, lessonType, ms: { first: firstMs, firstText: firstTextMs, total: Date.now() - t0 }, notice: voiceBlocked ? 'demoVoiceOff' : undefined }
 })
 
 /** Repeats the teacher's last sentence more slowly (the "Say it slower" button in the lesson). */
-export const saySlower = onCall({ enforceAppCheck: APP_CHECK, secrets: VOICE_SECRETS, timeoutSeconds: 30, minInstances: 0, concurrency: 40 }, async (req) => {
+export const saySlower = onCall({ enforceAppCheck: APP_CHECK, secrets: VOICE_SECRETS, timeoutSeconds: 30, minInstances: 0, concurrency: 40, memory: '512MiB' }, async (req) => {
   const t0 = Date.now()
   const who = resolveStudent(req)
   await rateLimit(req, RATE_LIMITS.slower)
@@ -510,6 +531,8 @@ export const saySlower = onCall({ enforceAppCheck: APP_CHECK, secrets: VOICE_SEC
   if (!text) throw new HttpsError('invalid-argument', 'text is required')
   const ctx = await loadStudent(who.studentId)
   if (ctx.academyId !== who.academyId) throw new HttpsError('permission-denied', 'Wrong academy.')
+  // The slower repeat is paid voice too, so it respects the academy's monthly AI allowance like every lesson turn.
+  await checkCap(who.academyId)
   if (ctx.academy.demo && !(await demoVoiceAllowed())) return { audio: null, ms: Date.now() - t0, notice: 'demoVoiceOff' }
   const voice = ctx.teacher.id === 'ms-kim' && ctx.academy.teacherVoice ? ctx.academy.teacherVoice : ctx.teacher.voice
   const base = PROFILES[ctx.level].rate * ctx.teacher.rate

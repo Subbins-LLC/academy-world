@@ -98,6 +98,18 @@ export function redactPII(text: string): { clean: string; kinds: string[] } {
   return { clean, kinds: [...kinds] }
 }
 
+/** What a transcript keeps in place of a message the safety filter blocked (the message itself is never stored). */
+export const BLOCKED_TEXT = '[message removed by the safety filter]'
+
+/**
+ * The student turn that may be stored in a shared or saved transcript. A blocked message (care, violence or
+ * unsafe) is replaced by a neutral placeholder and marked flagged; an allowed one keeps only its PII-cleaned text.
+ */
+export function storableStudentTurn(check: InputCheck | null, raw: string): { text: string; flagged?: true } {
+  if (check && check.verdict !== 'ok') return { text: BLOCKED_TEXT, flagged: true }
+  return { text: check?.clean ?? redactPII(raw).clean }
+}
+
 export function checkInput(text: string): InputCheck {
   const { clean, kinds } = redactPII(text)
   if (SELF_HARM.test(text)) return { verdict: 'care', kind: 'self-harm', clean, piiKinds: kinds }

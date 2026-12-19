@@ -18,7 +18,7 @@ const CONTENT = {
     priceAlt: `or ₩${PRICE_KRW.toLocaleString('en-US')} per month`,
     per: 'per student / month',
     perDay: 'about 67¢ a student a day',
-    pilot: 'Free during the pilot · No card needed',
+    pilot: '30-day free pilot · No credit card',
     included: 'Included for every student',
     features: [
       ['Voice lessons with an AI teacher who remembers', 'Greets them by name, recalls last week, corrects gently, Starter to Advanced'],
@@ -77,7 +77,7 @@ const CONTENT = {
     priceAlt: `또는 학생 1명당 월 $${PRICE_USD}`,
     per: '학생 1명 / 1개월',
     perDay: '학생 1명당 하루 약 ₩830',
-    pilot: '파일럿 기간 무료 · 카드 필요 없음',
+    pilot: '30일 무료 파일럿 · 카드 등록 없음',
     included: '모든 학생에게 포함',
     features: [
       ['학생을 기억하는 AI 선생님과 음성 수업', '이름을 부르고, 지난주를 기억하고, 부드럽게 고쳐 줘요. 입문~고급'],

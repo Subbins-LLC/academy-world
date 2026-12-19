@@ -6,7 +6,7 @@ const EN = {
   updated: 'Last updated December 2026 · Free pilot',
   sections: [
     ['Who we are', 'Academy World is made by Subbins LLC. These terms are between Subbins LLC and the academy that creates an Academy World account. Teachers, students and parents use Academy World through their academy.'],
-    ['The free pilot', 'Academy World is free during the pilot, and no card is needed. Before the pilot ends we will tell the academy owner the date and the price (currently $20 or ₩25,000 per student each month). Nothing is charged unless the owner chooses to continue.'],
+    ['The free pilot', 'The free pilot lasts 30 days from sign-up, and no credit card is needed. Before the pilot ends we will tell the academy owner the date and the price (currently $20 or ₩25,000 per student each month). Nothing is charged unless the owner chooses to continue.'],
     ['Cancelling', 'An academy can stop at any time, with no setup fee and no contract. Closing the academy in Setup > Privacy & safety deletes all of its data immediately.'],
     ['AI teachers and staff', 'Lessons, reports, front-desk answers and invoice drafts are written by AI. AI can make mistakes. Every AI character is labelled as AI. Academy World adds daily speaking practice; it does not replace your teachers, and your staff review lessons and reports in the teacher’s room.'],
     ['Your academy’s responsibilities', 'The owner decides who joins, keeps login links and QR cards safe, and gets the consent its local law requires from parents or guardians before creating a child’s login. Use only real names and details the academy is allowed to share.'],
@@ -23,7 +23,7 @@ const KO = {
   updated: '최종 업데이트: 2026년 12월 · 무료 파일럿',
   sections: [
     ['우리는 누구인가요', '아카데미 월드는 Subbins LLC가 만듭니다. 이 약관은 Subbins LLC와 아카데미 월드 계정을 만든 학원 사이의 약관입니다. 선생님, 학생, 학부모는 학원을 통해 아카데미 월드를 사용합니다.'],
-    ['무료 파일럿', '파일럿 기간 동안 아카데미 월드는 무료이며 카드가 필요 없습니다. 파일럿이 끝나기 전에 종료일과 요금(현재 학생 1명당 월 ₩25,000 또는 $20)을 원장님께 알려 드립니다. 원장님이 계속 사용하기로 하지 않으면 어떤 요금도 청구되지 않습니다.'],
+    ['무료 파일럿', '무료 파일럿은 가입일부터 30일이며 카드 등록이 필요 없습니다. 파일럿이 끝나기 전에 종료일과 요금(현재 학생 1명당 월 ₩25,000 또는 $20)을 원장님께 알려 드립니다. 원장님이 계속 사용하기로 하지 않으면 어떤 요금도 청구되지 않습니다.'],
     ['해지', '학원은 언제든 사용을 멈출 수 있고, 시작 비용이나 약정이 없습니다. 설정 > 개인정보와 안전에서 학원 계정을 닫으면 모든 데이터가 즉시 삭제됩니다.'],
     ['AI 선생님과 직원', '수업, 리포트, 안내 데스크 답변, 청구서 초안은 AI가 작성합니다. AI는 실수할 수 있습니다. 모든 AI 캐릭터는 AI로 표시됩니다. 아카데미 월드는 매일의 말하기 연습을 더해 줄 뿐 선생님을 대신하지 않으며, 학원 선생님은 선생님 방에서 수업과 리포트를 확인합니다.'],
     ['학원의 책임', '원장님은 누가 참여할지 정하고, 로그인 링크와 QR 카드를 안전하게 관리하며, 아이의 로그인을 만들기 전에 법이 요구하는 보호자 동의를 받습니다. 학원이 공유할 수 있는 이름과 정보만 사용해 주세요.'],

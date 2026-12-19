@@ -130,7 +130,7 @@ Write about THIS week's activity only; use last week only as background if it he
           ],
           { maxTokens: attempt === 1 ? 800 : 1200, temperature: 0.4, json: true },
         )
-        void meter(academyId, { kind: 'reports', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(facts) + 200, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tA })
+        void meter(academyId, { kind: 'reports', provider: r.providerId, tokensIn: r.usage?.prompt_tokens ?? estimateTokens(facts) + 200, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tA })
         const j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
         const en = clip(j.en ?? j.english ?? j.EN, 1200)
         const ko = clip(j.ko ?? j.korean ?? j.KO, 1200)

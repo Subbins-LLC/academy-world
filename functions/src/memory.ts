@@ -5,7 +5,7 @@ import { APP_CHECK } from './guard.js'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { chat, LLM_SECRETS, provider } from './llm.js'
-import { redactPII } from './safety.js'
+import { BLOCKED_TEXT, checkInput, redactPII } from './safety.js'
 import { LEVELS, toLevel, type Level } from './levels.js'
 import { checkCap, estimateTokens, meter } from './usage.js'
 import { updateSkills } from './skills.js'
@@ -148,6 +148,13 @@ export function fallbackNotes(
 }
 
 interface NotesView { summary: string; improved: string; needsWork: string; nextGoal: string; newPhrase: string }
+/** Sum of the microphone time of spoken student turns, each capped at 60 s, never more than the lesson itself. */
+export function speakingSeconds(turns: unknown, lessonMinutes: number): number {
+  const list = Array.isArray(turns) ? (turns as { who?: string; spokeMs?: unknown; flagged?: boolean }[]) : []
+  const ms = list.slice(0, 40).filter((t) => t?.who === 'student').reduce((n, t) => n + Math.max(0, Math.min(60_000, Number(t.spokeMs) || 0)), 0)
+  return Math.min(Math.round(ms / 1000), Math.max(1, lessonMinutes) * 60)
+}
+
 interface SavedLessonResult { lessonId: string; notes: NotesView; minutes: number; placement: { level: string; reason: string } | null; habit: { streak: number; newBadges: string[] } | null; fallbackNotes?: boolean }
 
 export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRETS, timeoutSeconds: 60, minInstances: 0 }, async (req) => {
@@ -161,7 +168,9 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
     .map((t): SavedTurn => {
       // A message the safety filter blocked is never kept or sent on: it stays marked as flagged, without its text.
       const who: SavedTurn['who'] = t.who === 'student' ? 'student' : 'teacher'
-      if (t.flagged) return { who, text: '[message removed by the safety filter]', flagged: true }
+      // The server re-checks every student turn too: a turn saved before its flag arrived (an interrupted reply) or a
+      // crafted request can never store a blocked message.
+      if (t.flagged || (who === 'student' && checkInput(String(t.text ?? '')).verdict !== 'ok')) return { who, text: BLOCKED_TEXT, flagged: true }
       return { who, text: redactPII(clip(t.text, 400)).clean, ...(t.fix ? { fix: { better: clip(t.fix.better, 200), why: clip(t.fix.why, 80) } } : {}), ...(t.ok ? { ok: true } : {}) }
     })
     .filter((t) => t.text)
@@ -242,6 +251,8 @@ export const finishLesson = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SE
     if (cur.exists) return cur.data() as Record<string, unknown>
     tx.set(lessonRef, {
       academyId: who.academyId, studentId: who.studentId, parentIds, date: now, minutes, source: 'live',
+      // Microphone time on spoken turns (typed turns count 0): the measured speaking time, never more than the lesson.
+      speakingSeconds: speakingSeconds(data.turns, minutes),
       turns, corrections: turns.filter((t) => t.fix).map((t) => ({ said: t.text, better: t.fix!.better, note: t.fix!.why })),
       unitId: ctx.unit?.id ?? null, unitTitle: ctx.unit?.title ?? null,
       lessonType: clip(data.lessonType ?? 'unit', 30), level: placement?.level ?? ctx.level,

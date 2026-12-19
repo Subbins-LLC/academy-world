@@ -4,7 +4,7 @@
 in a 3D campus you can walk through in the browser. Built in one week for the Fireworks Buildathon (Startup track)
 by Subbins LLC, with Claude Code on Fireworks Nexus.
 
-**Live:** https://academy-world-subbins.web.app (one click, no sign-up: "Demo, enter as: Demo Student")
+**Live:** https://academy-world-subbins.web.app (one-click demo login, no sign-up: "Try the live demo", or enter as Parent, Academy Owner or Teacher)
 
 | | |
 |---|---|
@@ -14,6 +14,108 @@ by Subbins LLC, with Claude Code on Fireworks Nexus.
 | The lesson close-up: streamed voice, corrections, memory card | The owner's board: live numbers, AI staff log, cost and skill progress |
 
 More: [classroom](docs/screenshots/classroom.jpg), [parent view](docs/screenshots/parent-view.jpg).
+
+## How Academy World makes money
+
+**B2B: the academy pays Subbins LLC per student per month** (students enrolled in the academy).
+**$20 per student/month in the US · ₩25,000 in Korea.** No setup fee, no contract, cancel any month.
+
+| Stage | What happens | Where in the app |
+|---|---|---|
+| 1. Demo | An owner tries the live demo (one click, no sign-up) | Landing page |
+| 2. Free pilot | **30-day free pilot, no credit card** | "Start a free pilot" |
+| 3. Set up | Add classes and students (form or CSV), share invite links | Setup + launch checklist |
+| 4. Lessons | Students practise; reports, trials and invoice drafts run | Campus, owner's board |
+| 5. Pilot results | The owner sees what the pilot did, next to what it would cost | Owner's board → **Pilot results** |
+| 6. Activation | The owner presses **Request paid activation** | Owner's board → **Plan & billing** |
+| 7. Subscription | Monthly subscription: students × price | Today activated by Subbins by hand |
+
+- **Billing today:** manual activation on request. The request (academy, owner, student count, date) is saved and
+  appears in an admin-only list at `/admin` (Subbins staff; claim set with `scripts/set-subbins-admin.ts`). Nothing is
+  charged in the app, no card is taken and no email is sent.
+- **Next:** Stripe subscriptions (Subbins LLC has an approved Stripe account; not connected yet).
+- **Later (future, SPEC section 2):** learners paying directly for after-hours practice.
+
+Two money flows, never mixed up:
+1. **The Academy World subscription** the academy pays Subbins LLC: the **Plan & billing** card.
+2. **Tuition invoices to parents** that Ben (the AI billing clerk) drafts *for the academy*, in **test mode only**:
+   the **Billing** card. Academy World never collects tuition.
+
+**Illustrative revenue (not a forecast):** students × price, per month and per year.
+
+| Students | US, per month ($20) | US, per year | Korea, per month (₩25,000) | Korea, per year |
+|---:|---:|---:|---:|---:|
+| 10 | $200 | $2,400 | ₩250,000 | ₩3,000,000 |
+| 30 | $600 | $7,200 | ₩750,000 | ₩9,000,000 |
+| 100 | $2,000 | $24,000 | ₩2,500,000 | ₩30,000,000 |
+| 500 | $10,000 | $120,000 | ₩12,500,000 | ₩150,000,000 |
+
+Modelled gross margin is 72–90% (US) and 68–88% (Korea); the assumptions and what is still unconfirmed are in
+[docs/UNIT_ECONOMICS.md](docs/UNIT_ECONOMICS.md).
+
+## What an academy gains
+
+Every number below is either measured in the app or taken from a cited source, with its assumption next to it.
+
+**1. Speaking time.**
+- *In class (estimate):* in a 50-minute class of 10 students, each student speaks about **1.5 minutes**. Assumes
+  teacher talk takes 65–75% of class time (an observational study of 12 ESL sessions found about 65%; the literature
+  it reviews reports 70–75%) and that students share the rest evenly. Source:
+  [core.ac.uk/download/487625692.pdf](https://core.ac.uk/download/487625692.pdf).
+- *In Academy World (measured from the code and lesson records):* every AI lesson gives the student **6 speaking
+  turns** at the default length (4 short, 8 long), all one-on-one with the teacher. At 3 lessons a week that is
+  **18 one-on-one speaking turns a week**, outside class time.
+- *Speaking seconds:* from Dec 19 each spoken turn's microphone time is saved with the lesson (`speakingSeconds`,
+  typed turns count 0) and shown on the owner's **Pilot results** card. We have no real-student voice lessons yet
+  (the demo data is made up and the automated checks type their answers), so **we do not publish a measured
+  seconds-per-lesson figure yet**; a pilot academy sees its own.
+
+**2. Parent communication.**
+- *Benchmark:* full-time teachers spend about **1.8 hours a week communicating and co-operating with parents and
+  guardians** (OECD, [Results from TALIS 2024](https://doi.org/10.1787/90df6235-en), Table 6.1, lower-secondary
+  average).
+- *What the AI staff handle (measured):* Sunny, the AI front desk, answers parents' questions, books free trials and
+  moves or cancels classes at any hour (the office check books a trial and shows it on the owner's board in about
+  3.6 s). One click writes **weekly reports for 20 students in English and Korean in 4.4 s** (Dec 14) and **7.1 s**
+  (Dec 19), in our automated checks against the real models.
+- We do not claim a number of hours saved: that depends on how much of a teacher's parent time an academy hands over.
+
+**3. Time to start (measured):** from an empty academy to a student's first lesson in **48 s** in the automated
+Phase 9 check (Dec 19; 49 s on Dec 14). That is a scripted browser; a person typing takes longer, and the target was
+under 5 minutes.
+
+## Ready for pilots
+
+**How an academy starts today**
+1. **Start a free pilot**: email sign-up and the academy's name; the 30-day pilot starts, no card.
+2. **Launch checklist** (top of Setup): name your AI teacher, add a class, add students, choose this week's unit,
+   first student joins.
+3. **Add people**: a form, or **paste CSV** exported from their current academy software (`role, name, class or
+   child`, one person per line). It is a paste-in, not a live integration.
+4. **Invite links**: one per person to copy into the messaging app they already use, plus printable student cards
+   with a QR code. No email is sent.
+5. **First lesson**: the student opens their link and the academy's own AI teacher greets them by name
+   (48 s from an empty academy in the automated check).
+
+**How it fits the existing workflow**
+- **Alongside their academy management software:** students come in by CSV; nothing has to be replaced.
+- **Their curriculum and textbook:** each class has a weekly unit; paste a textbook page or word list (or a photo of
+  a page) and the AI drafts it; a teacher edits and publishes it.
+- **Reports in Korean and English:** the owner opens each weekly report with English and Korean side by side to copy
+  into KakaoTalk or any messaging app; parents can read theirs in the app and copy it with one tap.
+- **The human teacher stays in charge:** the teacher's room shows every AI lesson's transcript and corrections and
+  flagged moments; teachers leave notes the AI teacher follows in the next lesson and can correct its memory.
+
+**Live today vs next**
+
+| Live today (everything a pilot academy needs) | Next |
+|---|---|
+| Sign-up, launch checklist, CSV paste, invite links and QR cards | **Live payments** (Stripe subscriptions) |
+| AI lessons with memory, levels, units, missions, group class | **Email / SMS sending** (today nothing is sent) |
+| AI front desk, tuition invoice drafts (test mode), bilingual reports | **KakaoTalk delivery** of reports |
+| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Account recovery** for invited parents and students (today they join on one device without a password; a lost device means asking the academy for help) |
+| Privacy export/delete, safety filters, per-academy AI allowance | |
+
 
 ## What it does
 
@@ -86,13 +188,14 @@ every-action audit, a device pass, and a graphics pass — all logged with timin
 
 - **Customer:** English academies and tutoring centres (Korea and the US first). They already pay for software,
   extra speaking practice and parent communication.
-- **Price:** $20 (₩25,000) per student per month. No setup fee. Free during the pilot.
+- **Price:** $20 (₩25,000) per student per month. No setup fee. 30-day free pilot, no credit card.
 - **Unit economics (measured from the usage meter, Dec 17 — full model in [docs/UNIT_ECONOMICS.md](docs/UNIT_ECONOMICS.md)):**
   one teacher turn is about 1,124 tokens in, 105 out and 121 characters of voice. That is about $0.0003 of model
   (hedged across Fireworks and OpenScale) and $0.011 of voice at $80 per million characters, so **voice is ~95% of
-  the AI cost**. A student doing three lessons a week plus daily missions costs about **$2.54 a month**: **72–90%
-  gross margin** at $20 / ₩25,000 across voice prices of $60–220 per million characters (the one number to confirm
-  is ElevenLabs' real rate for eleven_v4). Fixed costs of $43–373 a month put break-even at **3–24 paying students**.
+  the AI cost**. A student doing three lessons a week plus daily missions costs about **$2.54 a month**. Modelled gross
+  margin: **72–90% in the US ($20) and 68–88% in Korea (₩25,000)** across voice prices of $60–220 per million
+  characters; 72% / 67% for a student at the fair-use cap. Unconfirmed: ElevenLabs' real rate for eleven_v4 (the
+  meter assumes $80/M), Korean VAT (67–86% if ₩25,000 includes VAT) and card fees (~3% assumed). Fixed costs of $43–373 a month put break-even at **3–24 paying students**.
 - **Cost control:** every AI call is metered per academy; the monthly allowance scales with enrollment ($5 per
   student, $25 minimum) and the owner's board shows this month's minutes and cost. During the free pilot a $150 a
   month ceiling per academy is locked in the security rules, so no sign-up can spend more than that. Local automated
@@ -133,12 +236,15 @@ Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
   keeps their role, profile and claims; a spent link is refused; parent invitations link skills and streaks too;
   duplicate student or class names are reported instead of guessed (`npm run check:accounts`).
 - **Safety filters (English and Korean)** remove personal details before any model sees them and block unsafe or
-  self-harm messages (including a blocked message never being re-sent in later history or notes). Filters are
+  self-harm messages (a blocked message is replaced by a placeholder before it is stored, in 1:1 and group classes,
+  and is never re-sent in later history or notes). Filters are
   best-effort; human teachers review lessons and flagged moments.
 - **The shared live demo is locked** (`demoLocked`, set by `npm run seed:live`): its name, teacher settings, people,
-  class add/remove and student deletions are refused by the rules and the server. Everything else (lessons, units,
-  notes, front desk, reports) works, and the whole demo academy (including group sessions and their nested turns) is
-  rebuilt fresh every day at 04:00 Korea time by a scheduled function (`functions/src/demoReset.ts`), so one
+  class add/remove and student deletions are refused by the rules and the server, and a browser can't create, rewrite
+  or delete its students, lessons, reports, invoices, schedules, trials or skill maps (only the tour's edits: teacher
+  memory notes, unit content, a class's AI teacher and unit, teacher notes). Everything else (lessons, units, notes,
+  front desk, reports, all through the server) works, and the whole demo academy (including group sessions and their nested turns) is
+  rebuilt fresh every night at 2 a.m. US Pacific time by a scheduled function (`functions/src/demoReset.ts`), so one
   visitor's activity never carries over for long. A subtle notice in the demo asks visitors to use fictional
   information only. Only the demo academy (`sunshine`) is ever touched.
 - Content filters and personal-detail redaction on everything students type; no live payments, no email or SMS.

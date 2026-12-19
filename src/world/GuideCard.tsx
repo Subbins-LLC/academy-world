@@ -1,18 +1,23 @@
 import { useState } from 'react'
 import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
-import { usePhone } from '../lib/useMedia'
+import { useMedia, usePhone } from '../lib/useMedia'
 import { ROLE_PLACES, type Place, type PlaceId } from './guide'
 
 /**
  * "Where to go": the places that matter to this role, most important first, each with "Take me there".
  * The chosen place also gets a glowing beacon in the 3D world (see Beacon), so nobody wonders where to walk.
  */
-export function GuideCard({ role, goal, here, places, onGo }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void }) {
+export function GuideCard({ role, goal, here, places, onGo, actionShown = false }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void; actionShown?: boolean }) {
   const { t, lang } = useT()
   const academy = useAcademy()
-  const [open, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
+  const [stored, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
   const phone = usePhone()
+  // Below 960 px wide the open card reaches the centre, where "Talk to Ms. Kim" (or another action) appears: while an
+  // action is on screen the card folds to its header, so the button is never covered. The visitor's choice is kept.
+  const narrow = useMedia('(max-width: 959px)')
+  const [force, setForce] = useState(false) // the visitor reopened it while folded
+  const open = stored && (!(actionShown && narrow) || force)
   const [more, setMore] = useState(false)
   const all = ROLE_PLACES[role] ?? []
   // On a phone: just the place to go now (the goal, or the first one), and "More" for the rest.
@@ -20,6 +25,8 @@ export function GuideCard({ role, goal, here, places, onGo }: { role: string; go
   const ids = phone && !more ? all.filter((id) => id === first) : all
   if (!all.length) return null
   const toggle = () => {
+    if (!open && stored) return setForce(true) // folded only because of the action: just reopen it
+    setForce(false)
     localStorage.setItem('guideClosed', open ? '1' : '0')
     setOpen(!open)
   }

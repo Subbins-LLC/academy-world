@@ -169,11 +169,11 @@ try {
     const p = await ctx.newPage()
     await p.addInitScript(() => localStorage.setItem('lang', 'en'))
     await p.goto(`${BASE}/`)
-    const cta = p.getByRole('button', { name: /Try a lesson now/ }).first()
+    const cta = p.getByRole('button', { name: /Try the live demo/ }).first()
     await cta.waitFor()
     const box = await cta.boundingBox()
     const vh = p.viewportSize()?.height ?? 800
-    check(!!box && box.y + box.height <= vh, `${name}: "Try a lesson now" is on the first screen (${box ? Math.round(box.y + box.height) : '?'} of ${vh} px)`)
+    check(!!box && box.y + box.height <= vh, `${name}: "Try the live demo" is on the first screen (${box ? Math.round(box.y + box.height) : '?'} of ${vh} px)`)
     await p.close()
     await ctx.close()
   }

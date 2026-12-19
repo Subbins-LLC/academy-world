@@ -157,7 +157,7 @@ export function BuiltPage() {
           <li>• {ko ? '실결제 없음: 청구서는 테스트 모드 초안이고 이메일이나 문자를 보내지 않아요.' : 'No live payments: invoices are drafts in test mode and nothing is sent by email or SMS.'}</li>
           <li>• {ko ? '응답 시간은 측정값 범위이며 보장이 아니에요. 느린 네트워크에서는 더 길어질 수 있어요.' : 'Response times are measured ranges, not guarantees; slow networks take longer.'}</li>
           <li>• {ko ? '안전 필터와 AI 교정은 최선의 노력이며 실수할 수 있어요. 선생님이 모든 수업을 검토해요.' : 'Safety filters and AI corrections are best-effort and can make mistakes; human teachers review every lesson.'}</li>
-          <li>• {ko ? '공유 데모는 매일 한국 시간 오전 4시에 새로 초기화되고, 데모 학원의 이름·사람·반은 보기 전용이에요.' : 'The shared demo is rebuilt daily at 4 a.m. Korea time; its name, people and classes are view-only.'}</li>
+          <li>• {ko ? '공유 데모는 매일 한국 시간 오후 7시(미국 태평양 시간 새벽 2시)에 새로 초기화되고, 데모 학원의 이름·사람·반은 보기 전용이에요.' : 'The shared demo is rebuilt nightly at 2 a.m. US Pacific time; its name, people and classes are view-only.'}</li>
           <li>• {ko ? '단가·원가 가정은 docs/UNIT_ECONOMICS.md에 정리했고, 음성 단가는 실제 요금제로 확인이 필요해요.' : 'Price and cost assumptions are in docs/UNIT_ECONOMICS.md; the real voice rate still needs confirming on the actual plan.'}</li>
         </ul>
 

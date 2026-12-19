@@ -11,6 +11,8 @@ import { teacherBody } from './body'
 export interface Turn {
   who: 'teacher' | 'student'
   text: string
+  /** Microphone time for a spoken student turn (typed turns have none). */
+  spokeMs?: number
   fix?: { better: string; why: string }
   ok?: boolean
   /** the content filter answered this turn (shows as a flagged moment for the human teacher) */
@@ -116,6 +118,23 @@ function perf() {
 }
 
 let teacher: Teacher | null = null
+// The lesson must never lock on the voice: once a reply's text is complete the student may answer at once, and if the
+// voice still hasn't finished a few seconds after it reasonably should have (autoplay blocked, a stream that never
+// ends), the turn is handed to the student anyway. A reply that never arrives at all ends in a visible error.
+let voiceWatchdog: ReturnType<typeof setTimeout> | null = null
+let replyWatchdog: ReturnType<typeof setTimeout> | null = null
+const clearWatchdogs = () => {
+  if (voiceWatchdog) clearTimeout(voiceWatchdog)
+  if (replyWatchdog) clearTimeout(replyWatchdog)
+  voiceWatchdog = replyWatchdog = null
+}
+/** How long reading `text` aloud should take, plus a margin (about 2.5 words a second, at least 4 s). */
+export function voiceGraceMs(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length
+  return Math.max(4000, Math.round((words / 2.5) * 1000) + 3000)
+}
+/** Longest wait for any of a reply's text before the lesson shows an error and lets the student try again. */
+export const REPLY_TIMEOUT_MS = 30_000
 // The reply being streamed: a newer turn (the student interrupted) supersedes it, and "your turn" waits until it's in.
 let turnSeq = 0
 let streaming = false
@@ -166,6 +185,18 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
   }
   const seq = ++turnSeq
   streaming = true
+  clearWatchdogs()
+  // No text at all after REPLY_TIMEOUT_MS: drop this reply (late sentences are ignored) and let the student retry.
+  replyWatchdog = setTimeout(() => {
+    if (seq !== turnSeq || !mine()) return
+    const got = state.turns[idx]?.text
+    if (got) return
+    turnSeq++
+    streaming = false
+    t.stop()
+    set({ error: 'teacherError', errorMessage: null, phase: 'listening' })
+    t.setMood('neutral')
+  }, REPLY_TIMEOUT_MS)
   // This reply's own bubble (and the student line before it), so a late sentence never lands in a newer bubble.
   const idx = state.turns.length
   set((s) => ({ turns: [...s.turns, { who: 'teacher', text: '' }], hints: [] }))
@@ -231,6 +262,8 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
     if (result.filtered && isStudentTurn) markStudent({ flagged: true })
     set({ end: result.end, level: result.level ?? state.level, turnNo: result.turn, turnTotal: result.total ?? state.turnTotal, notice: result.notice ?? state.notice })
     streaming = false
+    if (replyWatchdog) clearTimeout(replyWatchdog)
+    replyWatchdog = null
     if (t.idle) {
       // The voice already finished while the last sentences were arriving: hand over now.
       if (result.end) finish()
@@ -238,10 +271,27 @@ async function runTurn(payload: object, isStudentTurn: boolean) {
         set({ phase: 'listening' })
         t.setMood('listening')
       }
+    } else {
+      // The text is complete but the voice is still going (or never started): the student can answer right away
+      // (Send and Talk work while she is "talking"; answering interrupts her), and if the voice hasn't finished well
+      // after it should have, hand the turn over and stop the stuck audio.
+      if (state.phase === 'thinking' || state.phase === 'starting') set({ phase: 'speaking' })
+      const text = state.turns[idx]?.text ?? ''
+      voiceWatchdog = setTimeout(() => {
+        if (seq !== turnSeq || !mine() || t.idle) return
+        console.warn('[lesson] the voice did not finish in time; handing the turn to the student')
+        t.stop()
+        if (result.end) finish()
+        else if (state.phase === 'speaking' || state.phase === 'thinking' || state.phase === 'starting') {
+          set({ phase: 'listening' })
+          t.setMood('listening')
+        }
+      }, voiceGraceMs(text))
     }
   } catch (e) {
     if (seq !== turnSeq || !mine()) return
     streaming = false
+    clearWatchdogs()
     console.error(e)
     const err = e as { code?: string; message?: string }
     const stopped = err.code === 'functions/resource-exhausted'
@@ -270,14 +320,14 @@ export async function startLesson(lessonType = 'unit', pictureId: string | null 
   await runTurn({ start: true }, false)
 }
 
-export async function sendStudentText(raw: string) {
+export async function sendStudentText(raw: string, spokeMs = 0) {
   const text = raw.trim()
   if (!text || !state.active || state.phase === 'thinking' || state.phase === 'done') return
   unlockAudio()
   const t = getTeacher()
   t.stop() // the student may interrupt
   const past = history()
-  set((s) => ({ turns: [...s.turns, { who: 'student', text }], phase: 'thinking', interim: '', error: null, hints: [] }))
+  set((s) => ({ turns: [...s.turns, { who: 'student', text, ...(spokeMs > 0 ? { spokeMs } : {}) }], phase: 'thinking', interim: '', error: null, hints: [] }))
   t.setMood('thinking')
   await runTurn({ text, history: past }, true)
 }
@@ -311,7 +361,7 @@ async function saveLesson() {
   set({ saving: true, saveError: false })
   try {
     const r = await finishLessonFn({
-      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.ok ? { ok: true } : {}), ...(t.flagged ? { flagged: true } : {}) })),
+      turns: turns.map((t) => ({ who: t.who, text: t.text, ...(t.fix ? { fix: t.fix } : {}), ...(t.ok ? { ok: true } : {}), ...(t.flagged ? { flagged: true } : {}), ...(t.spokeMs ? { spokeMs: t.spokeMs } : {}) })),
       score: state.score,
       startedAt: state.startedAt,
       lessonType: state.lessonType,

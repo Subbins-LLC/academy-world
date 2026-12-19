@@ -36,7 +36,31 @@ export function useDocumentScroll(bg = '#fbf9f5') {
     const meta = document.querySelector('meta[name=theme-color]')
     const prevTheme = meta?.getAttribute('content')
     meta?.setAttribute('content', bg)
+    // A link like /#demo or /pricing#roi: the browser tried to jump before the page could scroll (the class above
+    // only now makes it scrollable), so jump to the section here, and again as images above it load and shift it.
+    // scroll-padding-top in index.css keeps it clear of the sticky header.
+    const timers: number[] = []
+    const id = decodeURIComponent(location.hash.slice(1))
+    if (id) {
+      let userScrolled = false
+      const stop = () => { userScrolled = true }
+      window.addEventListener('wheel', stop, { passive: true, once: true })
+      window.addEventListener('touchstart', stop, { passive: true, once: true })
+      window.addEventListener('keydown', stop, { once: true })
+      for (const delay of [0, 150, 500, 1200]) {
+        timers.push(window.setTimeout(() => {
+          if (userScrolled || location.hash.slice(1) !== id) return
+          document.getElementById(id)?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' })
+        }, delay))
+      }
+      timers.push(window.setTimeout(() => {
+        window.removeEventListener('wheel', stop)
+        window.removeEventListener('touchstart', stop)
+        window.removeEventListener('keydown', stop)
+      }, 1500))
+    }
     return () => {
+      timers.forEach((t) => clearTimeout(t))
       html.classList.remove('doc-scroll')
       document.body.style.background = prev
       if (prevTheme) meta?.setAttribute('content', prevTheme)

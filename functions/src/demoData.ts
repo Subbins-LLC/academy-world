@@ -7,7 +7,7 @@ import { CURRICULUM, unitId } from './curriculum.js'
 export const ACADEMY_ID = 'sunshine'
 
 /** Collections that hold records belonging to an academy (used by the demo reset and the live clear). */
-export const DEMO_COLLECTIONS = ['users', 'students', 'memory', 'lessons', 'schedule', 'trialBookings', 'invoices', 'staffLog', 'reports', 'classes', 'units', 'teacherNotes', 'invites', 'safetyLog', 'usage', 'streaks', 'skills', 'groupSessions', 'missions', 'presence']
+export const DEMO_COLLECTIONS = ['users', 'students', 'memory', 'lessons', 'schedule', 'trialBookings', 'invoices', 'staffLog', 'reports', 'classes', 'units', 'teacherNotes', 'invites', 'safetyLog', 'usage', 'streaks', 'skills', 'groupSessions', 'missions', 'presence', 'activationRequests']
 
 function rng(seed: number) {
   return () => {
@@ -93,7 +93,9 @@ export function buildDemoData(nowMs = Date.now()) {
       // Fictional tuition and class facts for Sunshine English Academy. Other academies set their own in Setup >
       // Settings (or leave them blank, and the AI staff say they don't have that information).
       settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316', timezone: 'Asia/Seoul', tuitionMonthly: 280000, currency: 'KRW', lessonMinutes: 50, ageRange: '7 to 14', trialPolicy: 'free 50-minute trial class' },
-      createdAt: new Date('2026-09-01T00:00:00+09:00'),
+      // The pilot started when the made-up history starts (two weeks ago), so the owner's Plan & billing and Pilot
+      // results cards show a pilot in progress with real numbers from the seeded lessons.
+      createdAt: new Date(HISTORY_START - KST.H),
     },
   ])
 

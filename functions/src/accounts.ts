@@ -152,24 +152,30 @@ export interface ExistingMember { role?: string; academyId?: string; displayName
 export interface InviteDoc { academyId: string; role: string; name?: string; studentId?: string; parentOf?: string[]; acceptedUids?: string[] }
 export type InviteDecision =
   | { kind: 'join' }
-  | { kind: 'already-member'; role: string; academyId: string }
+  /** link: an existing parent may be linked to this invite's children (the link is theirs: unused or used by them). */
+  | { kind: 'already-member'; role: string; academyId: string; link: boolean }
   | { kind: 'other-academy' }
   | { kind: 'used' }
 
 /**
  * What should happen when `uid` opens an invite. An existing member is never changed or overwritten (an owner
  * opening their own academy's link stays the owner, and no profile field or role claim changes). A link that
- * someone else already accepted is spent. Pure, so every role combination can be unit-tested.
+ * someone else already accepted is spent — for an existing parent too: they are never linked to the children on
+ * another parent's invite. Pure, so every role combination can be unit-tested.
  */
 export function inviteDecision(existing: ExistingMember | null, invite: InviteDoc, uid: string, claim?: { role?: string; academyId?: string }): InviteDecision {
   const mine = existing?.academyId ? existing : claim?.academyId ? { academyId: claim.academyId, role: claim.role } : null
+  const accepted = invite.acceptedUids ?? []
+  const spentByOther = accepted.length > 0 && !accepted.includes(uid)
   if (mine?.academyId) {
     if (mine.academyId !== invite.academyId) return { kind: 'other-academy' }
+    const role = String(mine.role ?? invite.role)
+    // An existing parent opening a parent invite someone else already used: spent, and no child is linked.
+    if (role === 'parent' && invite.role === 'parent' && spentByOther) return { kind: 'used' }
     // Already in this academy (any role: owner, teacher, student, parent): keep the existing membership exactly.
-    return { kind: 'already-member', role: String(mine.role ?? invite.role), academyId: mine.academyId }
+    return { kind: 'already-member', role, academyId: mine.academyId, link: role === 'parent' && invite.role === 'parent' }
   }
-  const accepted = invite.acceptedUids ?? []
-  if (accepted.length > 0 && !accepted.includes(uid)) return { kind: 'used' }
+  if (spentByOther) return { kind: 'used' }
   return { kind: 'join' }
 }
 
@@ -223,9 +229,12 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
     const sids = invDoc.role === 'parent' ? (invDoc.parentOf ?? []) : []
     const links = sids.length ? await parentRefs(tx, sids) : []
     if (decision.kind === 'already-member') {
-      // Repeat acceptance by the same parent: make sure every child record is linked (older links lacked skills/streaks).
-      // The profile and role are never rewritten.
-      if (decision.role === 'parent' && invDoc.role === 'parent') for (const ref of links) tx.update(ref, { parentIds: FieldValue.arrayUnion(uid) })
+      // An existing parent with their own parent invite (a repeat, or a new link for a second child): link every child
+      // record and spend the link so nobody else can use it. The profile and role are never rewritten.
+      if (decision.link) {
+        for (const ref of links) tx.update(ref, { parentIds: FieldValue.arrayUnion(uid) })
+        if (!(invDoc.acceptedUids ?? []).includes(uid)) tx.update(invRef, { acceptedUids: FieldValue.arrayUnion(uid), acceptedAt: Timestamp.now() })
+      }
       return { academyId: decision.academyId, role: decision.role, name: existing?.displayName ?? invDoc.name ?? '', alreadyMember: true as const, studentId: existing?.studentId }
     }
     // New member: create the profile and the role claims from the invite.

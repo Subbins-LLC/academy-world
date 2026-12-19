@@ -61,7 +61,7 @@ export const draftUnit = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
         ],
         { maxTokens: 600, temperature: 0.4, json: true },
       )
-  void meter(academyId, { kind: 'unit', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + (image ? 1500 : 300), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tUnit })
+  void meter(academyId, { kind: 'unit', provider: r.providerId, tokensIn: r.usage?.prompt_tokens ?? estimateTokens(source) + (image ? 1500 : 300), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tUnit })
   let j: Record<string, unknown>
   try {
     j = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))

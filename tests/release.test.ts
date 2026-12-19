@@ -6,7 +6,7 @@ import { needsLook, slippingStudents } from '../src/lib/boardMetrics'
 import { splitWeeks, weekFacts } from '../functions/src/reports'
 import { addLocalDays, dayStart, monthStart, weekStart } from '../functions/src/kst'
 import { fallbackNotes } from '../functions/src/memory'
-import { checkInput } from '../functions/src/safety'
+import { BLOCKED_TEXT, checkInput, storableStudentTurn } from '../functions/src/safety'
 import { DEMO_COLLECTIONS, buildDemoData } from '../functions/src/demoData'
 
 const DAY = 86400_000
@@ -78,7 +78,7 @@ describe('invitations: existing memberships are never replaced', () => {
     for (const role of ['owner', 'teacher-admin', 'student', 'parent']) {
       for (const inviteRole of ['owner', 'teacher-admin', 'student', 'parent']) {
         const d = inviteDecision({ academyId: 'sunshine', role }, { ...invite, role: inviteRole }, 'u1')
-        expect(d).toEqual({ kind: 'already-member', role, academyId: 'sunshine' })
+        expect(d).toEqual({ kind: 'already-member', role, academyId: 'sunshine', link: role === 'parent' && inviteRole === 'parent' })
       }
     }
   })
@@ -92,7 +92,18 @@ describe('invitations: existing memberships are never replaced', () => {
     expect(inviteDecision(null, invite, 'u1')).toEqual({ kind: 'join' })
   })
   it('claims without a profile still count as an existing member', () => {
-    expect(inviteDecision(null, invite, 'u1', { academyId: 'sunshine', role: 'owner' })).toEqual({ kind: 'already-member', role: 'owner', academyId: 'sunshine' })
+    expect(inviteDecision(null, invite, 'u1', { academyId: 'sunshine', role: 'owner' })).toEqual({ kind: 'already-member', role: 'owner', academyId: 'sunshine', link: false })
+  })
+  it("an existing parent is never linked to the children on another parent's used invite", () => {
+    const parentInvite = { academyId: 'sunshine', role: 'parent', parentOf: ['kid-of-b'], acceptedUids: ['parent-b'] }
+    const parentA = { academyId: 'sunshine', role: 'parent' }
+    expect(inviteDecision(parentA, parentInvite, 'parent-a')).toEqual({ kind: 'used' })
+    expect(inviteDecision(null, parentInvite, 'parent-a', { academyId: 'sunshine', role: 'parent' })).toEqual({ kind: 'used' })
+    // Their own invite (repeat) or an unused one made for them (a second child) still links.
+    expect(inviteDecision(parentA, { ...parentInvite, acceptedUids: ['parent-a'] }, 'parent-a')).toMatchObject({ kind: 'already-member', link: true })
+    expect(inviteDecision(parentA, { ...parentInvite, acceptedUids: [] }, 'parent-a')).toMatchObject({ kind: 'already-member', link: true })
+    // Staff opening a parent link never links themselves and never spends it.
+    expect(inviteDecision({ academyId: 'sunshine', role: 'owner' }, { ...parentInvite, acceptedUids: [] }, 'o')).toMatchObject({ link: false })
   })
   it('parent linking covers skills and streaks as well as lessons, reports and invoices', () => {
     expect(PARENT_LINK_DOCS).toEqual(expect.arrayContaining(['students', 'memory', 'skills', 'streaks']))
@@ -250,6 +261,15 @@ describe('safety: multilingual and varied phrasing', () => {
       expect(checkInput(t).piiKinds).toEqual([])
     }
   })
+  it('a blocked group-class message never reaches the shared transcript; allowed ones keep only cleaned text', () => {
+    for (const t of ['저는 죽고 싶어요', '내일 죽이고 싶어요', '시발 진짜']) {
+      const stored = storableStudentTurn(checkInput(t), t)
+      expect(stored).toEqual({ text: BLOCKED_TEXT, flagged: true })
+    }
+    const ok = storableStudentTurn(checkInput('My name is Jane Smith'), 'My name is Jane Smith')
+    expect(ok.flagged).toBeUndefined()
+    expect(ok.text).not.toMatch(/Jane|Smith/)
+  })
 })
 
 describe('finishLesson fallback notes and demo reset coverage', () => {
@@ -271,5 +291,39 @@ describe('finishLesson fallback notes and demo reset coverage', () => {
     const acad = a.docs.find(([p]) => p === 'academies/sunshine')![1] as { settings: Record<string, unknown> }
     expect(acad.settings.tuitionMonthly).toBe(280000)
     expect(acad.settings.currency).toBe('KRW')
+  })
+})
+
+describe('student deletion: leftover shared text keeps the event, not the name', () => {
+  it('replaces whole names only, longest first, in English and Korean', async () => {
+    const { redactStudentName } = await import('../functions/src/privacy')
+    expect(redactStudentName("Moved Mina Park's class to Friday", ['Mina Park', 'Mina'], 'a deleted student')).toBe("Moved a deleted student's class to Friday")
+    expect(redactStudentName('Great job, Mina! Joy, your turn!', ['Mina'], 'a classmate')).toBe('Great job, a classmate! Joy, your turn!')
+    expect(redactStudentName('Jo met Joy', ['Jo'], 'X')).toBe('X met Joy')
+    expect(redactStudentName('민지 학생의 수업을 옮겼어요', ['민지'], '삭제된 학생')).toBe('삭제된 학생 학생의 수업을 옮겼어요')
+    expect(redactStudentName('Booked a free trial for Leo', ['A'], 'X')).toBe('Booked a free trial for Leo')
+  })
+})
+
+describe('plan & billing and pilot results: the subscription math the owner sees', () => {
+  it('a 30-day free pilot, students × price in the academy currency, nothing due today, no auto-charging', async () => {
+    const { planFor, formatPlanMoney, PILOT_DAYS } = await import('../functions/src/plan')
+    const DAY = 86_400_000
+    const start = Date.UTC(2026, 11, 1)
+    expect(PILOT_DAYS).toBe(30)
+    const p = planFor(start, start + 14 * DAY, 20, 'KRW')
+    expect(p).toMatchObject({ plan: 'pilot', daysLeft: 16, students: 20, currency: 'KRW', pricePerStudent: 25000, monthlyAfterPilot: 500000, dueToday: 0, autoCharge: false })
+    expect(formatPlanMoney(p.monthlyAfterPilot, p.currency)).toBe('₩500,000')
+    const us = planFor(start, start + 1, 12, 'USD')
+    expect(us).toMatchObject({ daysLeft: 30, monthlyAfterPilot: 240, pricePerStudent: 20 })
+    expect(formatPlanMoney(us.monthlyAfterPilot, us.currency)).toBe('$240')
+    expect(planFor(start, start + 31 * DAY, 5, 'EUR')).toMatchObject({ plan: 'pilot-ended', daysLeft: 0, currency: 'USD', monthlyAfterPilot: 100 })
+  })
+  it('speaking time is microphone time on spoken student turns only, capped per turn and by the lesson length', async () => {
+    const { speakingSeconds } = await import('../functions/src/memory')
+    expect(speakingSeconds([{ who: 'student', spokeMs: 4200 }, { who: 'teacher', spokeMs: 9000 }, { who: 'student' }, { who: 'student', spokeMs: 5800 }], 3)).toBe(10)
+    expect(speakingSeconds([{ who: 'student', spokeMs: 999_999 }], 3)).toBe(60)
+    expect(speakingSeconds([{ who: 'student', spokeMs: 60_000 }, { who: 'student', spokeMs: 60_000 }], 1)).toBe(60)
+    expect(speakingSeconds('nonsense', 2)).toBe(0)
   })
 })

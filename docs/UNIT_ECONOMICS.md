@@ -1,8 +1,15 @@
 # Are we profitable at $20 / ₩25,000 per student per month?
 
-**Yes, comfortably.** Gross margin is **72–90% per student** in every case modelled below, and the fixed costs are
-covered by **3 to 24 paying students** (one small academy). The one number to confirm is what the AI voice really
-costs us per character (see "The one real risk").
+**Yes, comfortably, on these assumptions.** Modelled gross margin per typical student is **72–90% in the US ($20)
+and 68–88% in Korea (₩25,000)** across voice prices of $60–220 per million characters. A student who uses the whole
+fair-use allowance still leaves **72% (US) / 67% (KR)**. Fixed costs are covered by **3 to 24 paying students**.
+
+**Still unconfirmed** (so these are modelled margins, not measured ones):
+- the ElevenLabs plan and per-character rate for `eleven_v4` (the usage meter assumes $80 per million; see "The one
+  real risk");
+- Korean VAT treatment: if ₩25,000 is quoted including 10% VAT, Korean margins are 67–86%;
+- card / payment fees (~3% assumed; no payment provider is live yet);
+- the exchange rate (₩1,450 per $ assumed).
 
 Calculated Thu Dec 17, 2026 from usage measured in the app.
 
@@ -58,7 +65,7 @@ If the Korean price is quoted including 10% VAT, net revenue is ₩22,727 ($15.6
 
 At $15.57 contribution per student (the $165 voice case), **break-even is 3–24 paying students**.
 The free pilot costs about **$1.94 per student per month** (at $80/M), so a 40-student, one-month pilot costs ~$78.
-The shared public demo has a daily AI/voice budget (`DEMO_DAILY_CAP_USD`): $2 a day by default, raised to $6 for the judging window; past it, lessons continue in text with the free device voice. The shared demo is rebuilt fresh every day at 4 a.m. Korea time.
+The shared public demo has a daily AI/voice budget (`DEMO_DAILY_CAP_USD`): $2 a day by default, raised to $6 for the judging window; past it, lessons continue in text with the free device voice. The shared demo is rebuilt fresh every night at 2 a.m. US Pacific time.
 
 ## The one real risk: the voice price
 
@@ -78,6 +85,6 @@ that cheap. I could not confirm our actual plan and rate from here. It matters i
 
 ## Verdict
 
-At $20 / ₩25,000 we keep roughly **$14–18 of every $20** (₩17,000–₩22,000 of every ₩25,000) after AI, hosting and
-card fees. There's even room for a volume price for large academies (e.g. $15 above 100 students keeps a 71% gross
+At $20 / ₩25,000 we keep roughly **$14–18 of every $20** (72–90%) and **₩17,000–₩22,000 of every ₩25,000**
+(68–88%) after AI, hosting and card fees, on the assumptions above. There's even room for a volume price for large academies (e.g. $15 above 100 students keeps a 71% gross
 margin at voice prices up to $165/M). Profitability doesn't depend on the voice price; the fair-use allowance and one pricing-page sentence do.

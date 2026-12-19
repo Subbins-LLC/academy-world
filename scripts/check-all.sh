@@ -31,6 +31,7 @@ run rules    npx vitest run tests/rules.test.ts
 run data     npx tsx scripts/check-phase1.ts
 run phase1   npx tsx scripts/browser-check.ts "$OUT/p1"
 run lesson   npx tsx scripts/lesson-browser-check.ts "$OUT/p2"
+run robust   npx tsx scripts/lesson-robust-check.ts "$OUT/robust"
 # Units before memory: the memory check rewrites Mina's memory, and the units check expects her seeded weak point.
 run units    npx tsx scripts/units-browser-check.ts "$OUT/p7"
 run memory   npx tsx scripts/memory-browser-check.ts "$OUT/p3"
@@ -54,6 +55,8 @@ run sell     npx tsx scripts/sell-browser-check.ts "$OUT/sell"
 run release  npx tsx scripts/release-browser-check.ts "$OUT/release"
 run devices  npx tsx scripts/devices-browser-check.ts "$OUT/devices"
 run actions  npx tsx scripts/actions-browser-check.ts "$OUT/actions"
+run seed2    npm run -s seed
+run business npx tsx scripts/business-browser-check.ts "$OUT/business"
 
 echo "Total $(( ($(date +%s) - T0) / 60 )) min."
 if [ -n "$FAILED" ]; then echo "FAILED:$FAILED (logs in $OUT/logs)"; exit 1; fi

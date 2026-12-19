@@ -9,6 +9,12 @@ import { BuiltPage } from './ui/BuiltPage'
 import { TermsPage } from './ui/TermsPage'
 import { ContactPage } from './ui/ContactPage'
 import { FinishSetup } from './setup/FinishSetup'
+import { AdminPage } from './ui/AdminPage'
+
+// "/pricing/" and "/pricing" are the same page: drop trailing slashes once, keeping the query and the #section.
+if (location.pathname.length > 1 && location.pathname.endsWith('/')) {
+  history.replaceState(history.state, '', (location.pathname.replace(/\/+$/, '') || '/') + location.search + location.hash)
+}
 
 // The 3D world (three.js, models) loads only after login, so the landing page appears fast.
 const Game = lazy(() => import('./world/Game').then((m) => ({ default: m.Game })))
@@ -33,6 +39,7 @@ export default function App() {
   if (location.pathname === '/built') return <BuiltPage />
   if (location.pathname === '/terms') return <TermsPage />
   if (location.pathname === '/contact') return <ContactPage />
+  if (location.pathname === '/admin') return <AdminPage />
   if (!ready || (user && profileLoading && !profile)) return loading
   const join = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)
   if (join) return <Join code={join[1]} />

@@ -32,7 +32,7 @@ function useTalk() {
     down.current = false
     const text = ptt.finish()
     setRecording(false)
-    if (text) void sendStudentText(text)
+    if (text) void sendStudentText(text, ptt.lastMs)
   }, [])
   return { begin, end, micError }
 }
@@ -242,7 +242,7 @@ export function LessonUI() {
                 placeholder={phone || !voiceIn ? t('typeHere') : t('typeOrSpace')}
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-orange-400"
               />
-              <button disabled={busy || !typed.trim()} className="shrink-0 rounded-xl bg-slate-800 px-3 py-2 font-semibold text-white disabled:opacity-40 sm:px-4">
+              <button data-testid="send" disabled={busy || !typed.trim()} className="shrink-0 rounded-xl bg-slate-800 px-3 py-2 font-semibold text-white disabled:opacity-40 sm:px-4">
                 {t('send')}
               </button>
             </form>

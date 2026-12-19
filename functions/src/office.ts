@@ -178,6 +178,8 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
         const existing = await tx.get(db.collection('trialBookings').where('academyId', '==', who.academyId).where('status', '==', 'booked').where('slotAt', '==', Timestamp.fromMillis(slot.at)))
         const same = existing.docs.find((x) => String(x.get('childName') ?? '').toLowerCase() === childName.toLowerCase() && (x.get('parentUid') === who.uid || x.get('parentUid') == null))
         if (same) return same.get('slotLabel') as string
+        // A slot holds one trial: another family that booked this class time a moment ago wins, re-checked here.
+        if (existing.docs.some((x) => x.get('classId') === slot.classId)) return { taken: true as const }
         tx.set(trialRef, {
           academyId: who.academyId, parentUid: who.uid, parentName, childName, childAge,
           slotAt: Timestamp.fromMillis(slot.at), slotLabel: slot.label, classId: slot.classId,
@@ -203,6 +205,10 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
         tx.set(log.doc(), { academyId: who.academyId, at: Timestamp.fromMillis(now2.toMillis() + 2), who: 'billing', what: `Drafted ${childName}'s trial welcome pack and a first-month invoice draft (test mode)`, ref: trialRef.id })
         return ''
       })
+      if (typeof dup === 'object') {
+        const others = slots.filter((s) => s.id !== slot.id).slice(0, 3).map((s) => s.label).join(', ')
+        return { done: null, handoff: null, reply: `Sorry, ${slot.label} was just booked by another family.${others ? ` Open times: ${others}.` : ''} Which works for you?` }
+      }
       if (dup) return { done: null, handoff: null, reply: `${childName} is already booked for a free trial on ${dup}. Is there another day you would like instead?` }
       return {
         done: { type: 'book_trial', summary: `Trial for ${childName}, ${slot.label}` },
@@ -217,7 +223,9 @@ export const frontDesk = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECRE
     if (!kid || !session || (action.type === 'move_class' && !target)) {
       return { done: null, handoff: null, reply: `Sorry, I couldn't find that class. ${kid ? `${kid.firstName}'s next classes: ${kid.sessions.slice(0, 3).map((s) => s.label).join(', ') || 'none'}.` : ''} Which one should I change?` }
     }
-    const base = { academyId: who.academyId, studentId: kid.studentId, parentIds: [who.uid], createdAt: now2, by: 'front-desk' }
+    // Every guardian of the child sees the change, not only the one who asked for it.
+    const guardians = (kidsSnap.docs.find((d) => d.id === kid.studentId)?.get('parentIds') as string[] | undefined) ?? []
+    const base = { academyId: who.academyId, studentId: kid.studentId, parentIds: [...new Set([who.uid, ...guardians])], createdAt: now2, by: 'front-desk' }
     const batch = db.batch()
     batch.set(db.collection('schedule').doc(`absence-${kid.studentId}-${session.id}`), { ...base, type: action.type === 'move_class' ? 'moved' : 'cancelled', at: Timestamp.fromMillis(session.at), label: `${kid.firstName}: ${action.type === 'move_class' ? 'moved' : 'cancelled'} (${session.label})` })
     if (target) batch.set(db.collection('schedule').doc(`makeup-${kid.studentId}-${target.id}`), { ...base, type: 'makeup', at: Timestamp.fromMillis(target.at), classId: target.classId, label: `${kid.firstName}: make-up class (${target.label})` })
@@ -274,7 +282,7 @@ Reply with JSON only:
   } catch {
     out = { reply: r.text.replace(/[{}"]/g, '').slice(0, 300), action: null }
   }
-  void meter(who.academyId, { kind: 'frontDesk', tokensIn: r.usage?.prompt_tokens ?? estimateTokens(system), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tDesk })
+  void meter(who.academyId, { kind: 'frontDesk', provider: r.providerId, tokensIn: r.usage?.prompt_tokens ?? estimateTokens(system), tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text), firstMs: Date.now() - tDesk })
   let reply = clip(out.reply, 600) || 'Sorry, could you say that again?'
   const action = out.action && typeof out.action === 'object' ? out.action : null
 
@@ -346,7 +354,7 @@ export const billingRun = onCall({ enforceAppCheck: APP_CHECK, secrets: LLM_SECR
       ],
       { maxTokens: 900, temperature: 0.3, json: true },
     )
-    void meter(who.academyId, { kind: 'billing', tokensIn: r.usage?.prompt_tokens ?? 300, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
+    void meter(who.academyId, { kind: 'billing', provider: r.providerId, tokensIn: r.usage?.prompt_tokens ?? 300, tokensOut: r.usage?.completion_tokens ?? estimateTokens(r.text) })
     try {
       drafts = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1))
     } catch {

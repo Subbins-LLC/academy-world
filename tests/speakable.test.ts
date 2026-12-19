@@ -15,3 +15,15 @@ describe('speakable: text as the voice should say it', () => {
     expect(speakable('Fruit, e.g. apples, pears, etc.')).toBe('Fruit, for example, apples, pears, and so on.')
   })
 })
+
+describe('the greeting never reads lesson-note templates aloud', () => {
+  it('drops a quoted phrase stem ending in an ellipsis, keeps real quotes', async () => {
+    const { dropTemplateFragments, summaryForPrompt } = await import('../functions/src/speakable')
+    expect(dropTemplateFragments('I remember you love soccer and "I\'m into…"!')).toBe('I remember you love soccer!')
+    expect(dropTemplateFragments('Last time we learned "How about...?", remember?')).toBe('Last time we learned, remember?')
+    expect(dropTemplateFragments('Hi Mina! You said "I went to the park."')).toBe('Hi Mina! You said "I went to the park."')
+    expect(dropTemplateFragments("I'm Ms. Kim, an AI teacher.")).toBe("I'm Ms. Kim, an AI teacher.")
+    expect(summaryForPrompt('Talked about soccer. Practised: past tense. New phrase: "I\'m into…"')).toBe('Talked about soccer. Practised: past tense.')
+    expect(summaryForPrompt('Talked about cats.')).toBe('Talked about cats.')
+  })
+})

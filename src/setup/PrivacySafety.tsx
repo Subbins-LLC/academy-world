@@ -12,7 +12,7 @@ import { useT } from '../lib/i18n'
 type Doc = DocumentData & { id: string }
 const exportFn = httpsCallable<{ studentId: string }, unknown>(functions, 'exportStudent')
 const closeFn = httpsCallable<{ confirmName: string }, { deleted: number; logins: number; authFailed?: number }>(functions, 'deleteAcademy')
-const deleteFn = httpsCallable<{ studentId: string; confirmName: string }, { deleted: number; loginErrors?: string[] }>(functions, 'deleteStudent')
+const deleteFn = httpsCallable<{ studentId: string; confirmName: string }, { deleted: number; loginErrors?: string[]; recordErrors?: number }>(functions, 'deleteStudent')
 const KIND_ICON: Record<string, string> = { 'self-harm': '🆘', violence: '⚠️', unsafe: '⛔', 'personal-info': '🔒', 'output-blocked': '🛡️' }
 
 /** The exact first name or the exact full name (any case). */
@@ -81,7 +81,7 @@ export function PrivacySafety() {
     const r = await deleteFn({ studentId: confirm.id, confirmName: confirm.typed }).catch((e) => (setErr(friendlyError(e, t)), null))
     if (!r) return
     // Report honestly when a login could not be removed: never call a partial deletion complete.
-    setMsg(r.data.loginErrors?.length ? t('exportLoginWarning') : `${t('deletedRecords')}: ${r.data.deleted}`)
+    setMsg(r.data.recordErrors ? t('deleteRecordsWarning') : r.data.loginErrors?.length ? t('exportLoginWarning') : `${t('deletedRecords')}: ${r.data.deleted}`)
     setConfirm(null)
   }
   const closeMatches = !!closing && closing.typed.trim().toLowerCase().replace(/\s+/g, ' ') === academy.name.trim().toLowerCase().replace(/\s+/g, ' ')

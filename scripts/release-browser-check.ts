@@ -115,7 +115,7 @@ try {
     await ctx.close()
   }
 
-  // ---- "Try a lesson now" goes straight into the demo lesson (no flash of "Finish setting up your academy") ----
+  // ---- "Try the live demo" goes straight into the demo lesson (no flash of "Finish setting up your academy") ----
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
     await ctx.addInitScript(() => {
@@ -128,10 +128,10 @@ try {
     const p = await ctx.newPage()
     p.on('pageerror', (e) => errors.push(e.message))
     await p.goto(BASE + '/')
-    await p.getByRole('button', { name: /Try a lesson now/ }).first().click()
+    await p.getByRole('button', { name: /Try the live demo/ }).first().click()
     const inGame = await until(p, async () => (await p.locator('[data-testid=room]').count()) > 0, 40000)
     const flashed = await p.evaluate(() => Boolean((window as unknown as { __finishSeen?: boolean }).__finishSeen))
-    check(inGame && !flashed, 'landing "Try a lesson now" goes straight into the demo campus, never flashing "Finish setting up your academy"')
+    check(inGame && !flashed, 'landing "Try the live demo" goes straight into the demo campus, never flashing "Finish setting up your academy"')
     await ctx.close()
   }
 

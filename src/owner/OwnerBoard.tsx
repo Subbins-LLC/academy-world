@@ -10,6 +10,7 @@ import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { PracticeBoard } from '../habits/Habits'
 import { RoleHowTo } from '../ui/RoleHowTo'
+import { PilotResultsCard, PlanBillingCard, pilotNumbers, planFor, usePlanData } from './BusinessCards'
 
 type Doc = DocumentData & { id: string }
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
@@ -50,7 +51,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const week = weekId(now, tz)
   const weekBegin = weekStart(now, tz)
   const weekBeginTs = useMemo(() => Timestamp.fromMillis(weekBegin), [weekBegin])
-  const lessonsSince = useMemo(() => Timestamp.fromMillis(addLocalDays(now, -28, tz)), [now, tz])
+  // A boundary that only moves once a day: `now` changes on every render, and a new Timestamp in the listener's deps
+  // would tear down and re-create the lessons subscription on each render (every snapshot re-rendering again).
+  const today0 = dayStart(now, tz)
+  const lessonsSince = useMemo(() => Timestamp.fromMillis(addLocalDays(today0, -28, tz)), [today0, tz])
 
   const students = useLive(a ? query(collection(db, 'students'), where('academyId', '==', a)) : null, [a])
   const classes = useLive(a ? query(collection(db, 'classes'), where('academyId', '==', a)) : null, [a])
@@ -170,6 +174,10 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
 
   const shown = reportsWeek.docs.find((r) => r.id === openReport)
   const studentCount = students.docs.length
+  // The Academy World subscription (paid to Subbins LLC), and what the pilot did from real records.
+  const planData = usePlanData(a)
+  const plan = planFor(planData.createdAt, now, studentCount, academy.currency ?? (academy.demo ? 'KRW' : 'USD'))
+  const pilot = pilotNumbers(planData.createdAt, now, lessons.docs, reportsAll.docs, trials.docs)
 
   return (
     <div data-testid="owner-board" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 overflow-y-auto rounded-2xl bg-slate-50 p-4 text-slate-800 shadow-2xl">
@@ -193,6 +201,11 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
       {!(students.loaded && lessons.loaded) ? <BoardSkeleton /> : (<>
       <ValueStrip lessons={oneOnOne(last7).length} practised={practised7} minutes={minutes7} reports={reports7}
         students={studentCount} trials={trials7} slipping={slipping.length} />
+
+      <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[2fr_1fr]">
+        <PilotResultsCard n={pilot} plan={plan} now={now} />
+        <PlanBillingCard plan={plan} request={planData.request} loaded={planData.loaded} />
+      </div>
 
       <div className="mb-3 rounded-xl border border-indigo-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -353,6 +366,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
         </Card>
 
         <Card title={`💳 ${t('billing')}`}>
+          <div data-testid="tuition-flow-note" className="mb-1 text-[11px] text-slate-500">{lang === 'ko' ? '학부모 수강료 청구서 — 학원이 학부모에게 받는 금액. 벤(AI)이 테스트 모드로 초안만 작성해요.' : 'Tuition invoices to parents — what your academy charges families. Ben (AI) drafts them in test mode only.'}</div>
           <div className="text-sm">{unpaid.length} {t('unpaidThisMonth')}{unpaid.some((u) => u.flagged) ? ` · ${t('flagged')}` : ''}</div>
           <div className="mt-1 max-h-20 overflow-y-auto text-xs text-slate-600">{unpaid.map((u) => names.get(u.studentId as string)).join(', ')}</div>
           <button data-testid="run-billing" disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
@@ -481,13 +495,10 @@ function SpeedCard({ academyId }: { academyId: string }) {
 function ValueStrip({ lessons, practised, minutes, reports, students, trials, slipping }: { lessons: number; practised: number; minutes: number; reports: number; students: number; trials: number; slipping: number }) {
   const { t, lang } = useT()
   const ko = lang === 'ko'
-  // Estimated staff time the AI reports took over in the last 7 days: 10 minutes per report (the same assumption
-  // as /pricing). Clearly labelled as an estimate, not a measured saving.
-  const hours = (reports * 10) / 60
   const tiles: [string, string, string | null][] = [
     [String(lessons), ko ? '1:1 AI 수업' : 'one-on-one AI lessons', students ? `${practised}/${students} ${ko ? '명이 최근 7일 연습' : 'students practised'}` : null],
-    [String(minutes), ko ? '분 영어 말하기' : 'minutes of English spoken', null],
-    [hours ? hours.toFixed(1) : '0', t('estimatedHoursSaved'), `${reports} ${ko ? '개 리포트 · 개당 약 10분 가정' : 'reports · assumes 10 min each'}`],
+    [String(minutes), ko ? '분 1:1 영어 연습' : 'minutes of one-on-one English practice', null],
+    [String(reports), ko ? '개 학부모 리포트 (영·한)' : 'parent reports written (English + Korean)', null],
     [String(trials), ko ? '써니가 예약한 체험' : 'trials booked by Sunny', slipping ? `${slipping} ${ko ? '명 주의 필요' : 'students need a look'}` : null],
   ]
   return (

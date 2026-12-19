@@ -7,39 +7,43 @@ import { SignIn } from '../setup/SignIn'
 import { Signup } from '../setup/Signup'
 import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
 
-// Every claim on this page is either measured in the app (BUILD_LOG.md: reply time, report speed, safety suite)
-// or shown as plain arithmetic the visitor can check (price per day, report time at 10 minutes each).
+// Every claim on this page is either measured in the app (BUILD_LOG.md: reply time, report speed, safety suite),
+// a cited source (teacher talk time, OECD TALIS 2024; see README "What an academy gains"), or plain arithmetic the
+// visitor can check (price per day).
 
 const ROLE_ORDER: DemoRole[] = ['student', 'parent', 'owner', 'teacher']
 const ROLE_ICON: Record<DemoRole, string> = { student: '🎒', parent: '👪', owner: '🏫', teacher: '🧑‍🏫' }
 
 const COPY = {
   en: {
-    kicker: 'For English academies',
-    h1a: 'Every student gets a speaking teacher',
-    h1b: 'who remembers them.',
-    sub: 'Academy World adds daily AI speaking lessons, an after-hours front desk and weekly parent reports to your academy. Kids practise by voice in a 3D campus they want to visit. You see every lesson on one board.',
-    tryLesson: 'Try a lesson now',
-    tryLessonHint: 'No sign-up · about 2 minutes',
+    kicker: 'For English academy owners',
+    h1a: 'Give every student',
+    h1b: 'a personal speaking teacher.',
+    sub: 'More speaking practice for every student, weekly parent reports written for you in English and Korean, and less admin, without hiring another teacher. Students practise by voice with an AI teacher who remembers them; you see every lesson on one board.',
+    priceLine: '$20 per student/month · ₩25,000 in Korea',
+    pilotTerms: '30-day free pilot, no credit card',
+    tryLesson: 'Try the live demo',
+    tryLessonHint: 'No sign-up · a 2-minute lesson',
+    calc: 'Calculate your savings',
     pilot: 'Start a free pilot',
     orAs: 'Or walk in as a',
     heroNote: 'Real app, real AI replies. Every AI character is labelled as AI.',
     proof: [
       ['about 1–2 s', 'for Ms. Kim to answer by voice (measured 0.9–2.0 s; varies with the network)'],
-      ['~15 s', 'to write 20 parent reports, English + 한국어'],
+      ['4–7 s', 'to write 20 parent reports, English + 한국어 (measured 4.4 s and 7.1 s)'],
       ['Starter → Advanced', 'levels, set by a short placement chat'],
       ['31 / 31', 'scripted safety tests passed: on-topic, no personal data'],
     ],
     tryExample: 'Try saying: “Last weekend I go to the park with my brother.”',
     sharedDemo: 'Shared demo: every visitor uses the same made-up academy. Please enter only fictional information.',
-    demoReset: 'The demo is rebuilt fresh every day at 4 a.m. Korea time.',
+    demoReset: 'The demo is rebuilt fresh every night at 2 a.m. US Pacific time.',
     demoKicker: 'Live demo',
     demoTitle: 'Walk in as anyone. One click.',
     demoSub: 'A real academy with 20 made-up students and two weeks of history. Nothing to install, works on your phone.',
     roleHint: {
       student: 'Walk to Ms. Kim and take a voice lesson. She remembers last week.',
       parent: 'Read this week’s report and ask Sunny at the front desk anything.',
-      owner: 'Open the board: classes, trials, students slipping, 20 reports in 15 seconds.',
+      owner: 'Open the board: pilot results, your plan, trials, students slipping, 20 reports in seconds.',
       teacher: 'Read every AI lesson and leave Ms. Kim a note she follows.',
     },
     valueKicker: 'What $20 a student buys',
@@ -48,7 +52,7 @@ const COPY = {
       {
         tag: 'For students',
         title: 'A one-on-one speaking lesson, every day',
-        body: 'In a class of ten, each child gets a few minutes to speak. With Ms. Kim every turn is theirs. She greets them by name, remembers last week’s mistake, corrects it gently on the board and moves at their level.',
+        body: 'In a 50-minute class of ten, each child speaks for about 1.5 minutes. With Ms. Kim every turn is theirs. She greets them by name, remembers last week’s mistake, corrects it gently on the board and moves at their level.',
         points: ['Usually answers by voice in about 1–2 seconds', 'Remembers each student’s mistakes, goals and interests', 'Role-plays, picture talk, story retell and a daily 5-minute mission', 'Laptop, iPad or phone. Nothing to install'],
         img: '/media/phone/lesson.jpg',
         alt: 'A lesson on a phone: Ms. Kim corrects “goed” to “went” on the board',
@@ -64,7 +68,7 @@ const COPY = {
       {
         tag: 'For owners',
         title: 'Your evenings back. Trials booked while you sleep.',
-        body: 'Sunny answers parents and books free trials straight into your schedule. Ben drafts invoices and flags who hasn’t paid. Twenty parent reports write themselves in fifteen seconds. It all lands on one board, so you see who is slipping before they quit.',
+        body: 'Sunny answers parents and books free trials straight into your schedule. Ben drafts invoices and flags who hasn’t paid. Twenty parent reports write themselves in seconds. It all lands on one board, so you see who is slipping before they quit.',
         points: ['Students slipping, flagged early', 'Every trial booking and hand-off, logged', 'Weekly units drafted from a textbook page', 'Your teachers review every lesson and steer the AI'],
         img: '/media/phone/owner.jpg',
         alt: 'The owner’s board on a phone',
@@ -74,11 +78,12 @@ const COPY = {
     mathTitle: 'The work it takes off your desk',
     mathCols: ['', 'Today', 'With Academy World'],
     mathRows: [
-      ['Weekly reports for 20 students', 'about 3 hours (10 min each)', '15 seconds, in 2 languages'],
+      ['Speaking time per student', 'about 1.5 min in a 50-min class of 10 (est.: teacher talk takes 65–75% of class time¹)', '6 one-on-one speaking turns in every AI lesson, as often as they practise'],
+      ['Parent communication', 'about 1.8 hours a week per teacher (OECD TALIS 2024²)', 'weekly reports for 20 students in English and Korean in 4–7 seconds (measured)'],
       ['A parent asks about a trial at 11 PM', 'answered tomorrow, maybe', 'answered and booked tonight'],
-      ['Monthly invoices and who hasn’t paid', 'an afternoon', 'one click (drafts for you to check)'],
-      ['Speaking practice per student', 'a few minutes in class', 'a one-on-one lesson every day'],
+      ['Monthly tuition invoices to parents', 'done by hand', 'drafted in one click (test mode, for you to check)'],
     ],
+    mathNote: 'Sources: ¹ observational study of ESL classes (core.ac.uk/download/487625692.pdf); ² OECD, Results from TALIS 2024 (doi.org/10.1787/90df6235-en), Table 6.1.',
     keepTitle: 'Keep one student, pay for twelve.',
     keepBody: 'At $250 tuition a month, one student who stays instead of leaving covers Academy World for 12 students.',
     keepCta: 'Try your own numbers',
@@ -88,7 +93,7 @@ const COPY = {
     tabs: [
       { id: 'lesson', label: 'The lesson', video: '/media/lesson.mp4', poster: '/media/lesson.jpg', caption: 'A student walks in, Ms. Kim recalls last week, corrects “goed” → “went”, and the scorecard comes up.' },
       { id: 'office', label: 'Front office', video: '/media/office.mp4', poster: '/media/office.jpg', caption: 'A parent books a free trial with Sunny, who hands the welcome pack to Ben in billing.' },
-      { id: 'owner', label: 'Owner’s board', video: '/media/owner.mp4', poster: '/media/owner.jpg', caption: 'The owner’s board updates live, and 20 reports are written in English and Korean in about 15 seconds.' },
+      { id: 'owner', label: 'Owner’s board', video: '/media/owner.mp4', poster: '/media/owner.jpg', caption: 'The owner’s board updates live, and 20 reports are written in English and Korean in seconds.' },
     ],
     trustKicker: 'You stay in charge',
     trustTitle: 'Built for the trust parents give you',
@@ -102,37 +107,40 @@ const COPY = {
     price: '$20',
     priceUnit: 'per student / month',
     priceDay: 'About 67¢ a student a day. Lessons, missions, reports, front desk and the board all included.',
-    priceNote: 'Free during the pilot · No card · Cancel any month',
+    priceNote: '30-day free pilot · No credit card · Cancel any month',
     priceCta: 'See what’s included',
     finalTitle: 'Walk into the academy.',
     finalSub: 'Take a two-minute lesson with Ms. Kim and see whether she remembers you next time.',
   },
   ko: {
-    kicker: '영어 학원을 위한',
-    h1a: '모든 학생에게,',
-    h1b: '나를 기억하는 말하기 선생님을.',
-    sub: '아카데미 월드는 학원에 매일 AI 말하기 수업, 퇴근 후에도 일하는 안내 데스크, 주간 학부모 리포트를 더해 줘요. 아이들은 가고 싶은 3D 캠퍼스에서 목소리로 연습하고, 원장님은 모든 수업을 하나의 보드에서 봐요.',
-    tryLesson: '지금 수업 체험하기',
-    tryLessonHint: '가입 없이 · 약 2분',
+    kicker: '영어 학원 원장님을 위한',
+    h1a: '모든 학생에게',
+    h1b: '나만의 말하기 선생님을.',
+    sub: '선생님을 더 뽑지 않아도, 학생마다 말하기 연습은 늘고, 영어·한국어 주간 학부모 리포트는 자동으로 쓰이고, 행정 업무는 줄어요. 학생은 자기를 기억하는 AI 선생님과 목소리로 연습하고, 원장님은 모든 수업을 하나의 보드에서 봐요.',
+    priceLine: '학생 1명당 월 ₩25,000 · 미국 $20',
+    pilotTerms: '30일 무료 파일럿, 카드 등록 없음',
+    tryLesson: '라이브 데모 체험하기',
+    tryLessonHint: '가입 없이 · 2분 수업',
+    calc: '절감 효과 계산하기',
     pilot: '무료 파일럿 시작',
     orAs: '다른 역할로 둘러보기:',
     heroNote: '실제 앱, 실제 AI 응답이에요. 모든 AI 캐릭터는 AI로 표시돼요.',
     proof: [
       ['약 1~2초', '김 선생님이 목소리로 대답하기까지 (측정 0.9~2.0초, 네트워크에 따라 달라요)'],
-      ['약 15초', '학부모 리포트 20개, 영어 + 한국어'],
+      ['4~7초', '학부모 리포트 20개, 영어 + 한국어 (측정 4.4초, 7.1초)'],
       ['입문 → 고급', '짧은 레벨 테스트로 레벨 설정'],
       ['31 / 31', '대본 안전 테스트 통과: 주제 유지, 개인정보 묻지 않음'],
     ],
     tryExample: '이렇게 말해 보세요: “Last weekend I go to the park with my brother.”',
     sharedDemo: '공유 데모예요: 모든 방문자가 같은 가상 학원을 함께 써요. 가상의 정보만 입력해 주세요.',
-    demoReset: '데모는 매일 한국 시간 오전 4시에 새로 초기화돼요.',
+    demoReset: '데모는 매일 한국 시간 오후 7시(미국 태평양 시간 새벽 2시)에 새로 초기화돼요.',
     demoKicker: '라이브 데모',
     demoTitle: '누구로든 들어가 보세요. 클릭 한 번.',
     demoSub: '가상의 학생 20명과 2주간의 기록이 있는 실제 학원이에요. 설치 없이 휴대폰에서도 돼요.',
     roleHint: {
       student: '김 선생님께 걸어가 음성 수업을 해 보세요. 지난주를 기억해요.',
       parent: '이번 주 리포트를 읽고 안내 데스크 써니에게 무엇이든 물어보세요.',
-      owner: '보드 열기: 수업, 체험 예약, 주의 학생, 리포트 20개를 15초에.',
+      owner: '보드 열기: 파일럿 결과, 요금제, 체험 예약, 주의 학생, 리포트 20개를 몇 초에.',
       teacher: '모든 AI 수업을 읽고, 김 선생님이 따를 메모를 남겨요.',
     },
     valueKicker: '학생 1명당 ₩25,000으로 얻는 것',
@@ -141,7 +149,7 @@ const COPY = {
       {
         tag: '학생',
         title: '매일 1:1 말하기 수업',
-        body: '열 명이 있는 반에서 한 아이가 말할 수 있는 시간은 몇 분뿐이에요. 김 선생님과는 모든 차례가 그 아이의 것이에요. 이름을 부르며 인사하고, 지난주 실수를 기억해 칠판에서 부드럽게 고쳐 주고, 레벨에 맞춰 진행해요.',
+        body: '학생 10명의 50분 수업에서 한 아이가 말하는 시간은 약 1.5분이에요. 김 선생님과는 모든 차례가 그 아이의 것이에요. 이름을 부르며 인사하고, 지난주 실수를 기억해 칠판에서 부드럽게 고쳐 주고, 레벨에 맞춰 진행해요.',
         points: ['보통 1~2초 안에 목소리로 대답', '학생마다 실수, 목표, 관심사를 기억', '역할극, 그림 설명, 이야기 다시 말하기, 매일 5분 미션', '노트북, 아이패드, 휴대폰. 설치 필요 없음'],
         img: '/media/phone/lesson.jpg',
         alt: '휴대폰 수업 화면: 김 선생님이 칠판에서 “goed”를 “went”로 고쳐 줘요',
@@ -157,7 +165,7 @@ const COPY = {
       {
         tag: '원장님',
         title: '저녁 시간은 돌려받고, 체험 예약은 자는 동안에도.',
-        body: '써니는 학부모 문의에 답하고 무료 체험 수업을 바로 일정에 넣어요. 벤은 청구서 초안을 만들고 미납을 표시해요. 학부모 리포트 20개가 15초 만에 쓰여요. 모든 게 하나의 보드에 모여서, 그만두기 전에 주의가 필요한 학생이 보여요.',
+        body: '써니는 학부모 문의에 답하고 무료 체험 수업을 바로 일정에 넣어요. 벤은 청구서 초안을 만들고 미납을 표시해요. 학부모 리포트 20개가 몇 초 만에 쓰여요. 모든 게 하나의 보드에 모여서, 그만두기 전에 주의가 필요한 학생이 보여요.',
         points: ['주의가 필요한 학생을 미리 표시', '모든 체험 예약과 인수인계 기록', '교재 페이지로 만드는 주간 단원', '선생님이 모든 수업을 보고 AI를 이끌어요'],
         img: '/media/phone/owner.jpg',
         alt: '휴대폰 원장 보드',
@@ -167,11 +175,12 @@ const COPY = {
     mathTitle: '원장님 책상에서 덜어 주는 일',
     mathCols: ['', '지금', '아카데미 월드와 함께'],
     mathRows: [
-      ['학생 20명 주간 리포트', '약 3시간 (1명당 10분)', '15초, 2개 언어'],
+      ['학생 1명의 말하기 시간', '학생 10명의 50분 수업에서 약 1.5분 (추정: 수업 시간의 65~75%가 교사 발화¹)', '모든 AI 수업에서 1:1 말하기 6번, 연습할 때마다'],
+      ['학부모 소통', '교사 1명당 주 약 1.8시간 (OECD TALIS 2024²)', '학생 20명 주간 리포트를 영어·한국어로 4~7초에 (측정)'],
       ['밤 11시 학부모의 체험 수업 문의', '내일 답장, 아마도', '오늘 밤 답하고 예약까지'],
-      ['월 청구서와 미납 확인', '오후 반나절', '클릭 한 번 (확인할 초안)'],
-      ['학생 1명의 말하기 연습', '수업 중 몇 분', '매일 1:1 수업'],
+      ['학부모 수강료 청구서', '직접 작성', '클릭 한 번으로 초안 (테스트 모드, 직접 확인)'],
     ],
+    mathNote: '출처: ¹ ESL 수업 관찰 연구 (core.ac.uk/download/487625692.pdf); ² OECD, Results from TALIS 2024 (doi.org/10.1787/90df6235-en), 표 6.1.',
     keepTitle: '한 명이 남으면, 열두 명 비용이 해결돼요.',
     keepBody: '수강료가 월 ₩300,000이라면, 그만두려던 학생 한 명이 남는 것만으로 학생 12명의 아카데미 월드 비용이 해결돼요.',
     keepCta: '우리 학원 숫자로 계산하기',
@@ -181,7 +190,7 @@ const COPY = {
     tabs: [
       { id: 'lesson', label: '수업', video: '/media/lesson.mp4', poster: '/media/lesson.jpg', caption: '학생이 걸어 들어오면 김 선생님이 지난주를 기억하고, “goed” → “went”를 고쳐 주고, 성적표가 나와요.' },
       { id: 'office', label: '안내 데스크', video: '/media/office.mp4', poster: '/media/office.jpg', caption: '학부모가 써니와 무료 체험을 예약하면, 써니가 청구 담당 벤에게 환영 안내를 넘겨요.' },
-      { id: 'owner', label: '원장 보드', video: '/media/owner.mp4', poster: '/media/owner.jpg', caption: '원장 보드가 실시간으로 바뀌고, 리포트 20개가 영어와 한국어로 약 15초 만에 쓰여요.' },
+      { id: 'owner', label: '원장 보드', video: '/media/owner.mp4', poster: '/media/owner.jpg', caption: '원장 보드가 실시간으로 바뀌고, 리포트 20개가 영어와 한국어로 몇 초 만에 쓰여요.' },
     ],
     trustKicker: '결정은 원장님이',
     trustTitle: '학부모가 맡긴 신뢰에 맞게 만들었어요',
@@ -195,7 +204,7 @@ const COPY = {
     price: '₩25,000',
     priceUnit: '학생 1명 / 월',
     priceDay: '학생 1명당 하루 약 ₩830. 수업, 미션, 리포트, 안내 데스크, 보드 모두 포함.',
-    priceNote: '파일럿 기간 무료 · 카드 필요 없음 · 언제든 해지',
+    priceNote: '30일 무료 파일럿 · 카드 등록 없음 · 언제든 해지',
     priceCta: '포함된 기능 보기',
     finalTitle: '학원에 걸어 들어가 보세요.',
     finalSub: '김 선생님과 2분 수업을 해 보고, 다음에 정말 기억하는지 확인해 보세요.',
@@ -328,6 +337,10 @@ export function Landing() {
               {c.h1a} <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-yellow-100 bg-clip-text text-transparent">{c.h1b}</span>
             </h1>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-slate-300 [text-wrap:pretty] max-[380px]:mt-3 max-[380px]:text-[15px] max-[380px]:leading-snug sm:text-lg">{c.sub}</p>
+            <p data-testid="hero-price" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] max-[380px]:mt-3">
+              <span className="font-extrabold text-white">{c.priceLine}</span>
+              <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[13px] font-bold text-emerald-200 ring-1 ring-emerald-300/30">{c.pilotTerms}</span>
+            </p>
 
             <div className="mt-8 flex flex-col gap-3 max-[380px]:mt-5 sm:flex-row sm:items-center [&>button]:whitespace-nowrap">
               <button onClick={() => enter('student', true)} disabled={busy !== null}
@@ -343,6 +356,7 @@ export function Landing() {
                 {c.pilot} →
               </button>
             </div>
+            <a data-testid="hero-calc" href="/pricing#roi" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-orange-200 underline decoration-orange-300/50 underline-offset-4 hover:text-white">🧮 {c.calc} →</a>
             <div className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 text-sm text-slate-400">
               <span className="mr-1">{c.orAs}</span>
               {(['parent', 'owner', 'teacher'] as DemoRole[]).map((r) => (
@@ -506,11 +520,12 @@ export function Landing() {
               {c.mathRows.map(([what, before, after]) => (
                 <li key={what} className="grid gap-1.5 px-5 py-4 sm:grid-cols-[1.3fr_1fr_1.2fr] sm:items-center sm:gap-4 sm:px-6">
                   <div className="font-bold text-slate-900">{what}</div>
-                  <div className="text-sm text-slate-500"><span className="sm:hidden">{c.mathCols[1]}: </span><span className="line-through decoration-slate-300">{before}</span></div>
+                  <div className="text-sm text-slate-500"><span className="sm:hidden">{c.mathCols[1]}: </span><span>{before}</span></div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><span aria-hidden="true">→</span>{after}</div>
                 </li>
               ))}
             </ul>
+            <p data-testid="math-sources" className="border-t border-slate-100 px-5 py-3 text-[11px] leading-snug text-slate-400 sm:px-6">{c.mathNote}</p>
           </div>
           <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-700 p-7 text-white shadow-xl shadow-emerald-700/20">
             <div>

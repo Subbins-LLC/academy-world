@@ -30,17 +30,21 @@ const followOffset = (aspect: number) => {
 // It is aimed a little below her face, so her eyes sit near the top third of the frame, not mid-screen.
 /** How far the camera sits to the side of the teacher, so she sits in the free area left of the lesson board.
  *  A narrow portrait screen has a narrow field of view, so the offset shrinks with it (otherwise she'd be cut off). */
-const closeupOffsetX = (aspect: number) => 0.42 * THREE.MathUtils.clamp(aspect / 1.3, 0.45, 1)
+/** The lesson board is a bottom sheet below 640 px wide (unless the window is short, where it is a side panel): the
+ *  same rule as the board's CSS (max-sm, short), so the camera frames her above the sheet in any narrow window. */
+const boardIsSheet = () => typeof window !== 'undefined' && window.innerWidth < 640 && window.innerHeight > 500
+/** With a side board she sits left of it; with a bottom-sheet board she is centred, clear of the corner badges. */
+const closeupOffsetX = (aspect: number) => (boardIsSheet() ? 0 : 0.42 * THREE.MathUtils.clamp(aspect / 1.3, 0.45, 1))
 /** On a phone (board as a bottom sheet) aim lower so the teacher sits higher, above the sheet. On a portrait
  *  tablet the board is a side panel, so keep her face in the upper third. */
 const closeupLook = (aspect: number) => {
-  const phone = aspect < 0.6
+  const phone = aspect < 0.6 || boardIsSheet()
   const drop = phone ? THREE.MathUtils.clamp((1.3 - aspect) * 0.75, 0, 0.55) : THREE.MathUtils.clamp((1.0 - aspect) * 0.3, 0, 0.12)
   return new THREE.Vector3(stage.pos[0] + closeupOffsetX(aspect), 1.38 - drop, stage.pos[1])
 }
 /** On a portrait screen step back: far on a phone (teacher + bottom-sheet board), a little on an upright tablet. */
 const closeupPos = (aspect: number) => {
-  const phone = aspect < 0.6
+  const phone = aspect < 0.6 || boardIsSheet()
   const back = phone ? THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 2.1) : THREE.MathUtils.clamp(1 / Math.max(0.3, aspect), 1, 1.3)
   return new THREE.Vector3(stage.pos[0] + closeupOffsetX(aspect), phone ? 1.6 : 1.55, stage.pos[1] + 1.25 * back)
 }
@@ -102,7 +106,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
   const walking = useRef(0)
   const room = useRef<RoomId | null>(null)
   const held = useHeldKeys()
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
   const lookTarget = useRef(new THREE.Vector3(SPAWN[0], 0.8, SPAWN[1]))
   const stepClock = useRef(0)
 
@@ -125,8 +129,15 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
         path.current = []
         pos.current = [x, z]
       },
+      // Where the teacher's face (about 1.55 m up) is on screen, in page pixels: the narrow-window check makes sure
+      // the lesson board never covers it.
+      face: () => {
+        const v = new THREE.Vector3(stage.pos[0], 1.55, stage.pos[1]).project(camera)
+        const r = gl.domElement.getBoundingClientRect()
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, inFront: v.z < 1 }
+      },
     }
-  }, [])
+  }, [camera, gl])
 
   useEffect(() => {
     if (intro.on) {

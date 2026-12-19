@@ -32,6 +32,19 @@ service cloud.firestore {
     function demoLocked(a) {
       return get(/databases/$(database)/documents/academies/$(a)).data.get('demoLocked', false) == true;
     }
+    // The academy a write is about (the existing record, or the new one being created).
+    function writeAcademy() {
+      return resource != null ? resource.data.academyId : request.resource.data.academyId;
+    }
+    // In the locked shared demo, browsers may only make the edits its tour shows (teacher memory notes, unit content,
+    // a class's AI teacher and unit, teacher notes). Students, lessons, reports, invoices, schedules, trials, skills and
+    // memory can't be created, rewritten or deleted from a browser there; the server (Admin SDK) is unaffected.
+    function notDemo() { return !demoLocked(writeAcademy()); }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    // Reading a record that doesn't exist yet (a new student before their first lesson) reveals nothing, so any
+    // academy member may get "not there yet" instead of a permission error that looks like a broken screen.
+    function missingForMember() { return resource == null && signedIn() && request.auth.token.academyId != null; }
+
     match /academies/{academyId} {
       allow read: if inAcademy(academyId);
       // Owners change only the name and settings. Created by the server; closed only by deleteAcademy (which deletes
@@ -48,22 +61,25 @@ service cloud.firestore {
 
     match /students/{id} {
       allow read: if canReadStudentRecord(resource.data);
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
     }
 
     match /memory/{studentId} {
-      allow read: if canReadStudentRecord(resource.data);
-      allow write: if staffCanWrite();
+      allow read: if missingForMember() || (resource != null && canReadStudentRecord(resource.data));
+      allow create, delete: if staffCanWrite() && notDemo();
+      // A teacher's edit of the notes (goal, mistakes, interests) works in the demo too; nothing else does.
+      allow update: if staffCanWrite()
+        && (notDemo() || onlyKeys(['nextGoal', 'mistakes', 'interests', 'editedByTeacherAt']));
     }
 
     match /lessons/{id} {
       allow read: if canReadStudentRecord(resource.data);
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
     }
 
     match /reports/{id} {
       allow read: if canReadStudentRecord(resource.data);
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
     }
 
     // Classes and their weekly units: everyone in the academy can read them (the lesson uses them);
@@ -71,27 +87,28 @@ service cloud.firestore {
     match /classes/{id} {
       allow read: if inAcademy(resource.data.academyId);
       // In the shared demo, classes can be edited (unit, teacher) but not added or removed.
-      allow update: if staffCanWrite();
+      allow update: if staffCanWrite() && (notDemo() || onlyKeys(['aiTeacherId', 'currentUnitId']));
       allow create: if staffCanWrite() && !demoLocked(request.resource.data.academyId);
       allow delete: if staffCanWrite() && !demoLocked(resource.data.academyId);
     }
     match /units/{id} {
       allow read: if isStaff(resource.data.academyId)
         || (inAcademy(resource.data.academyId) && resource.data.status == 'published');
-      allow write: if staffCanWrite();
+      allow create, delete: if staffCanWrite() && notDemo();
+      allow update: if staffCanWrite() && (notDemo()
+        || onlyKeys(['title', 'grammarPoint', 'targetPhrases', 'vocabulary', 'practicePrompts', 'status']));
     }
 
     // Skill map: each student's grammar points and phrases (Phase 12). Server-written; family and staff read.
     match /skills/{studentId} {
       // A student may look up their own (possibly not-yet-created) map; a missing doc has no data to check.
-      allow read: if (resource == null && signedIn() && role() == 'student' && request.auth.token.studentId == studentId)
-        || (resource != null && canReadStudentRecord(resource.data));
-      allow write: if staffCanWrite();
+      allow read: if missingForMember() || (resource != null && canReadStudentRecord(resource.data));
+      allow write: if staffCanWrite() && notDemo();
     }
 
     // Streaks, badges and cosmetics (Phase 13): family and staff read; only the student sets their own cosmetic.
     match /streaks/{studentId} {
-      allow read: if (resource == null && signedIn() && role() == 'student' && request.auth.token.studentId == studentId)
+      allow read: if missingForMember()
         || (resource != null && (isStaff(resource.data.academyId)
           || (inAcademy(resource.data.academyId) && (
             (role() == 'student' && request.auth.token.studentId == studentId)
@@ -136,7 +153,9 @@ service cloud.firestore {
     // Notes from the human teacher to Ms. Kim: staff only (Ms. Kim reads them on the server).
     match /teacherNotes/{id} {
       allow read: if isStaff(resource.data.academyId);
-      allow write: if staffCanWrite();
+      allow create: if staffCanWrite();
+      allow update: if staffCanWrite() && (notDemo() || onlyKeys(['active']));
+      allow delete: if staffCanWrite() && notDemo();
     }
 
     // Class times are for everyone in the academy; a child's moved/cancelled/make-up entries only for their family and staff;
@@ -147,19 +166,29 @@ service cloud.firestore {
         || isStaff(resource.data.academyId)
         || (resource.data.type == 'trial' && resource.data.parentUid == request.auth.uid)
         || (resource.data.type in ['moved', 'cancelled', 'makeup'] && canReadStudentRecord(resource.data)));
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
     }
 
     match /trialBookings/{id} {
       allow read: if isStaff(resource.data.academyId)
         || (inAcademy(resource.data.academyId) && resource.data.parentUid == request.auth.uid);
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
     }
 
     match /invoices/{id} {
       allow read: if isStaff(resource.data.academyId)
         || (inAcademy(resource.data.academyId) && role() == 'parent' && request.auth.uid in resource.data.parentIds);
-      allow write: if staffCanWrite();
+      allow write: if staffCanWrite() && notDemo();
+    }
+
+    // Paid-activation requests (the Academy World subscription, paid to Subbins LLC): written only by the server.
+    // The academy's owner sees their own request; Subbins staff (custom claim subbinsAdmin, set by
+    // scripts/set-subbins-admin.ts) see the list of all requests.
+    match /activationRequests/{academyId} {
+      allow read: if (signedIn() && request.auth.token.get('subbinsAdmin', false) == true)
+        || (resource != null && isOwner(resource.data.academyId))
+        || (resource == null && isOwner(academyId));
+      allow write: if false;
     }
 
     // Written by Cloud Functions only; the owner's board reads it.
