@@ -32,6 +32,7 @@ run data     npx tsx scripts/check-phase1.ts
 run phase1   npx tsx scripts/browser-check.ts "$OUT/p1"
 run lesson   npx tsx scripts/lesson-browser-check.ts "$OUT/p2"
 run robust   npx tsx scripts/lesson-robust-check.ts "$OUT/robust"
+run layout   npx tsx scripts/lesson-layout-check.ts "$OUT/layout"
 # Units before memory: the memory check rewrites Mina's memory, and the units check expects her seeded weak point.
 run units    npx tsx scripts/units-browser-check.ts "$OUT/p7"
 run memory   npx tsx scripts/memory-browser-check.ts "$OUT/p3"

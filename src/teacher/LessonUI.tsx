@@ -5,46 +5,100 @@ import { levelName } from '../../functions/src/levels'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useSession } from '../lib/session'
-import { getLesson, lastTeacherText, leaveLesson, retrySave, saySlower, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
+import { getLesson, lastTeacherText, leaveLesson, retrySave, retryStart, saySlower, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
 import { usePhone } from '../lib/useMedia'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Picture } from './pictures'
 
 const ptt = new PushToTalk()
 
-/** Hold to talk (button or Space). Releasing sends right away. Stable callbacks so the Space listeners attach once. */
+/** Hold to talk (button or Space). Releasing sends right away. Stable callbacks so the Space listeners attach once.
+ *  The Talk button captures its pointer, so a finger sliding off the button doesn't end the hold early; a second
+ *  finger is ignored; up, cancel, lost capture, blur, tab hide and unmount each end the hold exactly once. */
 function useTalk() {
   const [micError, setMicError] = useState<string | null>(null)
   const down = useRef(false)
+  const pointer = useRef<number | null>(null)
   const begin = useCallback(() => {
-    if (down.current || !canListen()) return
+    if (down.current || !canListen()) return false
     const s = getLesson()
-    if (!s.active || s.phase === 'thinking' || s.phase === 'starting' || s.phase === 'done') return
+    if (!s.active || s.phase === 'thinking' || s.phase === 'starting' || s.phase === 'done') return false
     down.current = true
     setMicError(null)
     ptt.onInterim = (t) => setInterim(t)
     ptt.onError = (e) => setMicError(e)
     if (ptt.start()) setRecording(true)
     else down.current = false
+    return down.current
   }, [])
   const end = useCallback(() => {
+    pointer.current = null
     if (!down.current) return
     down.current = false
     const text = ptt.finish()
     setRecording(false)
     if (text) void sendStudentText(text, ptt.lastMs)
   }, [])
-  return { begin, end, micError }
+  const pointerDown = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (pointer.current !== null || down.current) return // a second finger while one is holding
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (!begin()) return
+    pointer.current = e.pointerId
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    } catch {
+      /* capture unsupported: up/cancel still end the hold */
+    }
+  }, [begin])
+  const pointerEnd = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (pointer.current !== null && e.pointerId !== pointer.current) return
+    end()
+  }, [end])
+  // Leaving the lesson while holding never leaves the microphone on.
+  useEffect(() => () => end(), [end])
+  return { begin, end, pointerDown, pointerEnd, micError }
+}
+
+/** How much of the bottom of the layout viewport the on-screen keyboard (or a browser bar) covers right now. */
+function useViewportInset() {
+  const [inset, setInset] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [])
+  return inset
 }
 
 export function LessonUI() {
   const phone = usePhone()
   const { t, lang } = useT()
-  const { teacherName } = useAcademy()
+  const { teacherName, teacherNameKo } = useAcademy()
+  const shownTeacher = lang === 'ko' ? teacherNameKo || teacherName : teacherName
   const s = useLesson((x) => x)
   const talk = useTalk()
   const [typed, setTyped] = useState('')
   const boardEnd = useRef<HTMLDivElement>(null)
+  // The board sits right above the real controls (whose height changes with hints, notices and errors) and the
+  // on-screen keyboard, instead of a fixed guess that let the transcript collapse to nothing on small phones.
+  const controls = useRef<HTMLDivElement>(null)
+  const [controlsH, setControlsH] = useState(150)
+  const kb = useViewportInset()
+  useEffect(() => {
+    const el = controls.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setControlsH(Math.round(el.getBoundingClientRect().height)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
   const voiceIn = canListen()
   const { profile } = useSession()
   // What Ms. Kim remembers about this student, shown on the board (the star of the lesson, visible before she speaks).
@@ -72,7 +126,7 @@ export function LessonUI() {
       if (!isSpace(e) || typing(e) || keyboardControl(e)) return
       e.preventDefault()
       if (e.repeat) return
-      talk.begin()
+      void talk.begin()
     }
     const ku = (e: KeyboardEvent) => {
       if (!isSpace(e) || typing(e) || keyboardControl(e)) return
@@ -92,9 +146,14 @@ export function LessonUI() {
     }
   }, [talk.begin, talk.end])
 
+  // Keep the latest line in view inside the transcript only (never scroll the page), unless the student scrolled
+  // up to review an earlier line.
+  const transcript = useRef<HTMLDivElement>(null)
+  const pinned = useRef(true)
   useEffect(() => {
-    boardEnd.current?.scrollIntoView({ block: 'end' })
-  }, [s.turns, s.interim])
+    const el = transcript.current
+    if (el && pinned.current) el.scrollTop = el.scrollHeight
+  }, [s.turns, s.interim, controlsH, kb])
 
   if (!s.active) return null
   const busy = s.phase === 'thinking' || s.phase === 'starting'
@@ -106,12 +165,15 @@ export function LessonUI() {
   }
   // What the student should do next, true to their device: a phone has no Space bar, and Firefox has no voice input.
   const phaseLabel = s.phase !== 'listening' ? t(`phase.${s.phase}`) : !voiceIn ? t('yourTurnType') : phone ? t('yourTurnTalk') : t('phase.listening')
+  // Small screens (phones either way up, short windows): memory folds to one line and only the inline correction shows.
+  const compact = phone
+  const sheetBottom = controlsH + kb + 24
 
   return (
     <div className="pointer-events-none absolute inset-0">
       {/* AI label in the close-up */}
       <div className="absolute left-3 top-[88px] rounded-xl bg-indigo-600 px-3 py-1.5 text-white shadow-lg sm:left-4 sm:top-24 sm:px-4 sm:py-2">
-        <div data-testid="teacher-name" className="text-base font-bold sm:text-lg">{teacherName}</div>
+        <div data-testid="teacher-name" className="text-base font-bold sm:text-lg">{shownTeacher}</div>
         <div className="text-xs font-semibold uppercase tracking-wide opacity-90">🤖 {t('aiTeacherBadge')}</div>
       </div>
 
@@ -128,8 +190,9 @@ export function LessonUI() {
       </div>
 
       {/* The board: transcript, corrections, running score */}
-      <div className="pointer-events-auto absolute bottom-40 right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl max-sm:inset-x-2 max-sm:bottom-[212px] max-sm:top-auto max-sm:h-[32%] max-sm:w-auto max-sm:max-w-none max-sm:border-4 max-sm:p-3 short:inset-x-auto short:right-2 short:top-[70px] short:bottom-[128px] short:h-auto short:w-[40%] short:border-4 short:p-2">
-        <div className="mb-2 flex items-center justify-between">
+      <div data-testid="lesson-board" style={{ ['--sheet-bottom' as string]: `${sheetBottom}px` }}
+        className="pointer-events-auto absolute bottom-[max(10rem,var(--sheet-bottom))] right-4 top-20 flex w-[38%] max-w-xl flex-col rounded-2xl border-8 border-amber-800 bg-[#1f3d33] p-4 text-white shadow-2xl max-sm:inset-x-2 max-sm:bottom-[var(--sheet-bottom)] max-sm:top-auto max-sm:h-[max(32%,190px)] max-sm:max-h-[calc(100%-var(--sheet-bottom)-136px)] max-sm:min-h-[150px] max-sm:w-auto max-sm:max-w-none max-sm:border-4 max-sm:p-2.5 short:inset-x-auto short:right-2 short:top-[60px] short:bottom-[var(--sheet-bottom)] short:h-auto short:max-h-none short:min-h-0 short:w-[44%] short:border-4 short:p-2">
+        <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
           <div>
             <div className="font-bold tracking-wide text-emerald-100">{t('board')}</div>
             <div data-testid="lesson-meta" className="text-[11px] text-emerald-200/80">
@@ -142,8 +205,8 @@ export function LessonUI() {
           </div>
         </div>
         {(memory?.nextGoal || memory?.goals?.length || memory?.mistakes?.length || memory?.interests?.length) ? (
-          <div data-testid="remembers" className="mb-2 shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-emerald-50">
-            <div className="font-semibold text-amber-200">🧠 {t('remembers')}</div>
+          <details data-testid="remembers" open={!compact} className="mb-1.5 max-h-[30%] shrink overflow-y-auto rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-emerald-50">
+            <summary className="cursor-pointer font-semibold text-amber-200">🧠 {t('remembers')}</summary>
             <div className="mt-1 space-y-0.5">
               {(memory.nextGoal || memory.goals?.[0]) && (
                 <div><span className="font-semibold text-emerald-200">{t('remembersGoal')}:</span> {memory.nextGoal || memory.goals?.[0]}</div>
@@ -155,17 +218,19 @@ export function LessonUI() {
                 <div><span className="font-semibold text-sky-200">{t('remembersLikes')}:</span> {memory.interests.slice(0, 4).join(', ')}</div>
               )}
             </div>
-          </div>
+          </details>
         ) : null}
         {s.lessonType === 'picture' && s.pictureId && (
-          <div data-testid="board-picture" className="mb-2 h-36 shrink-0 overflow-hidden rounded-lg border-4 border-amber-100 bg-white">
+          <div data-testid="board-picture" className="mb-1.5 h-36 shrink overflow-hidden rounded-lg border-4 border-amber-100 bg-white max-sm:h-24 max-sm:min-h-[64px] short:h-20 short:min-h-[56px]">
             <Picture id={s.pictureId} />
           </div>
         )}
-        <div data-testid="transcript" role="log" aria-live="polite" aria-label={t('board')} className="flex-1 space-y-2 overflow-y-auto pr-1 font-sans text-[15px] leading-snug">
+        <div data-testid="transcript" ref={transcript} role="log" aria-live="polite" aria-label={t('board')} tabIndex={0}
+          onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24 }}
+          className="min-h-[88px] flex-1 basis-0 space-y-2 overflow-y-auto overscroll-contain pr-1 font-sans text-[15px] leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300 short:min-h-[64px]">
           {s.turns.map((turn, i) => (
             <div key={i} className={turn.who === 'teacher' ? 'text-emerald-50' : 'text-sky-200'}>
-              <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? `${teacherName}:` : `${t('you')}:`}</span>
+              <span className="mr-1 font-bold opacity-80">{turn.who === 'teacher' ? `${shownTeacher}:` : `${t('you')}:`}</span>
               {turn.text || <span className="animate-pulse opacity-60">…</span>}
               {turn.ok && <span className="ml-1">✅</span>}
               {turn.fix && (
@@ -184,14 +249,15 @@ export function LessonUI() {
           {s.phase === 'recording' && <div className="italic text-sky-200/80">🎤 {s.interim || t('listeningDots')}</div>}
           <div ref={boardEnd} />
         </div>
-        {s.corrections.length > 0 && (
-          <div className="mt-2 border-t border-white/20 pt-2 text-sm">
+        {/* A recap of recent corrections on roomy screens only: on phones the inline correction is the one place. */}
+        {s.corrections.length > 0 && !compact && (
+          <div className="mt-2 max-h-[30%] shrink-0 overflow-y-auto border-t border-white/20 pt-2 text-sm short:hidden">
             <div className="mb-1 font-semibold text-amber-200">
               {t('corrections')} ({s.corrections.length})
             </div>
             {/* The fixed sentence is the point: it wraps instead of being cut off. Phones show only the latest one. */}
             {s.corrections.slice(-3).map((c, i, all) => (
-              <div key={i} className={`mb-1 leading-snug last:mb-0 ${i < all.length - 1 ? 'max-sm:hidden short:hidden' : ''}`}>
+              <div key={i} className={`mb-1 leading-snug last:mb-0 ${i < all.length - 1 ? 'max-sm:hidden' : ''}`}>
                 <span className="text-red-300/90 line-through decoration-red-300/60">{c.said}</span>
                 <span className="block font-semibold text-emerald-200"><span aria-hidden="true">→ </span>{c.better}</span>
                 {c.why && <span className="block text-xs text-amber-100/90">{c.why}</span>}
@@ -203,17 +269,23 @@ export function LessonUI() {
 
       {/* Controls */}
       {s.phase !== 'done' && (
-        <div className="pointer-events-auto absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] mx-auto flex w-[min(900px,95%)] flex-col items-center gap-2">
+        <div ref={controls} data-testid="lesson-controls" style={{ bottom: `calc(${kb ? `${kb + 8}px` : '1rem'} + env(safe-area-inset-bottom))` }}
+          className="pointer-events-auto absolute inset-x-0 mx-auto flex w-[min(900px,calc(100%-16px))] flex-col items-center gap-1.5 sm:gap-2">
+          {s.canRetryStart && (
+            <button data-testid="retry-start" onClick={() => void retryStart()} className="rounded-full bg-orange-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-600">
+              🔄 {t('startFailedRetry')}
+            </button>
+          )}
           {s.phase === 'listening' && !s.end && lastTeacherText() && (
-            <button data-testid="say-slower" onClick={() => void saySlower()} className="pointer-events-auto rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-indigo-700 shadow hover:bg-white">
-              🔁 {t('saySlower')}
+            <button data-testid="say-slower" disabled={s.slowBusy} aria-busy={s.slowBusy} onClick={() => void saySlower()} className="pointer-events-auto rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-indigo-700 shadow hover:bg-white disabled:opacity-60">
+              🔁 {s.slowBusy ? t('slowerBusy') : t('saySlower')}
             </button>
           )}
           {s.hints.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex max-w-full flex-wrap justify-center gap-2 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:pb-0.5 short:flex-nowrap short:overflow-x-auto">
               {s.hints.map((h) => (
                 <button key={h} disabled={busy} onClick={() => send(h)} data-testid="hint"
-                  className="rounded-full bg-white/90 px-3 py-1.5 text-sm text-slate-800 shadow hover:bg-white disabled:opacity-50">
+                  className="shrink-0 rounded-full bg-white/90 px-3 py-1.5 text-sm text-slate-800 shadow hover:bg-white disabled:opacity-50 max-sm:whitespace-nowrap">
                   {h}
                 </button>
               ))}
@@ -229,36 +301,40 @@ export function LessonUI() {
               data-testid="talk-btn"
               disabled={!voiceIn || busy}
               title={voiceIn ? t('holdToTalk') : t('noVoiceInput')}
-              onPointerDown={talk.begin}
-              onPointerUp={talk.end}
-              onPointerLeave={talk.end}
-              onPointerCancel={talk.end}
-              onLostPointerCapture={talk.end}
+              onPointerDown={talk.pointerDown}
+              onPointerUp={talk.pointerEnd}
+              onPointerCancel={talk.pointerEnd}
+              onLostPointerCapture={talk.pointerEnd}
               onContextMenu={(e) => e.preventDefault()}
-              className={`shrink-0 touch-none select-none rounded-xl px-3 py-3 font-bold text-white shadow sm:px-5 ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
+              className={`shrink-0 touch-none select-none rounded-xl px-2.5 py-3 font-bold text-white shadow max-[359px]:px-2 max-[359px]:text-sm sm:px-5 ${s.phase === 'recording' ? 'bg-red-500' : 'bg-orange-500 hover:bg-orange-600'} disabled:bg-slate-400`}
             >
               🎤 {s.phase === 'recording' ? t('release') : t('talk')}
             </button>
-            <form className="flex flex-1 gap-2" onSubmit={(e) => (e.preventDefault(), send(typed))}>
+            <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => (e.preventDefault(), send(typed))}>
               <input
                 data-testid="type-box"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur() }}
                 placeholder={phone || !voiceIn ? t('typeHere') : t('typeOrSpace')}
-                className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-orange-400"
+                aria-label={t('typeHere')}
+                enterKeyHint="send"
+                className="w-0 min-w-0 flex-1 rounded-xl border border-slate-300 px-2.5 py-2 text-base outline-none focus:border-orange-400 sm:px-3"
               />
-              <button data-testid="send" disabled={busy || !typed.trim()} className="shrink-0 rounded-xl bg-slate-800 px-3 py-2 font-semibold text-white disabled:opacity-40 sm:px-4">
+              <button data-testid="send" disabled={busy || !typed.trim()} className="shrink-0 rounded-xl bg-slate-800 px-2.5 py-2 font-semibold text-white disabled:opacity-40 max-[359px]:px-2 sm:px-4">
                 {t('send')}
               </button>
             </form>
           </div>
           {s.notice === 'demoVoiceOff' && !s.error && (
-        <div data-testid="demo-voice-notice" className="pointer-events-auto rounded bg-amber-500/95 px-3 py-1 text-center text-sm font-semibold text-white shadow">
-          {t('demoVoiceOff')}
-        </div>
-      )}
-      {(talk.micError || s.error) && <div data-testid="lesson-error" className="rounded bg-red-600/90 px-3 py-1 text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : s.error === 'errVerify' ? t('errVerify') : t('teacherError'))}</div>}
+            <div data-testid="demo-voice-notice" className="pointer-events-auto rounded bg-amber-500/95 px-3 py-1 text-center text-sm font-semibold text-white shadow">
+              {t('demoVoiceOff')}
+            </div>
+          )}
+          {s.notice === 'slowerTextOnly' && !s.error && (
+            <div data-testid="slower-text-only" role="status" className="rounded bg-slate-800/90 px-3 py-1 text-center text-sm text-white">{t('slowerTextOnly')}</div>
+          )}
+          {(talk.micError || s.error) && <div data-testid="lesson-error" role="alert" className="rounded bg-red-600/90 px-3 py-1 text-center text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : s.error === 'errVerify' ? t('errVerify') : s.error === 'slowerFailed' ? t('slowerFailed') : t('teacherError'))}</div>}
         </div>
       )}
 

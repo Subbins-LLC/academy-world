@@ -3,7 +3,7 @@
 
 import { speakable } from '../../functions/src/speakable'
 import { teacherBody } from './body'
-import { duckRoomTone } from '../sound/sound'
+import { duckRoomTone, isMuted, subscribeMuted } from '../sound/sound'
 
 // ---------- Teacher voice (speech synthesis) ----------
 
@@ -39,8 +39,31 @@ let audioCtx: AudioContext | null = null
 /** Call from a click or key press (browsers only allow audio after a user gesture). */
 export function unlockAudio() {
   if (typeof window === 'undefined') return
-  audioCtx ??= new AudioContext()
-  if (audioCtx.state === 'suspended') void audioCtx.resume()
+  try {
+    audioCtx ??= new AudioContext()
+    if (audioCtx.state === 'suspended') void audioCtx.resume()
+  } catch {
+    /* no Web Audio: the browser voice or the silent fallback is used */
+  }
+}
+
+// Every teacher voice goes through one gain that follows the HUD mute button, so muting takes effect at once,
+// even in the middle of a sentence.
+let voiceGain: GainNode | null = null
+function voiceOut(ctx: AudioContext): AudioNode {
+  if (!voiceGain || voiceGain.context !== ctx) {
+    voiceGain = ctx.createGain()
+    voiceGain.gain.value = isMuted() ? 0 : 1
+    voiceGain.connect(ctx.destination)
+  }
+  return voiceGain
+}
+if (typeof window !== 'undefined') {
+  subscribeMuted(() => {
+    if (voiceGain) voiceGain.gain.value = isMuted() ? 0 : 1
+    // The browser voice can't be turned down mid-sentence: stop it (the sentence finishes silently).
+    if (isMuted() && canSpeak()) speechSynthesis.cancel()
+  })
 }
 
 function decode(b64: string): Promise<AudioBuffer> | null {
@@ -63,6 +86,8 @@ function logVoice(b64: string) {
  */
 interface QueueItem {
   text: string
+  /** browser-voice speaking rate (the slower repeat uses 0.78) */
+  rate?: number
   audio?: string
   decoded?: Promise<AudioBuffer> | null
   /** streamed sentence (Gemini TTS): PCM chunks (or a fallback clip) arrive while it is queued or playing */
@@ -82,7 +107,7 @@ class StreamPlay {
   constructor(private ctx: AudioContext, private onStart: () => void, private onDone: (started: boolean) => void) {
     this.analyser = ctx.createAnalyser()
     this.analyser.fftSize = 512
-    this.analyser.connect(ctx.destination)
+    this.analyser.connect(voiceOut(ctx))
   }
 
   push(b64: string) {
@@ -151,9 +176,13 @@ export class Speaker {
   private voice: SpeechSynthesisVoice | null = null
   private mouthTimer = 0
   private lastBoundary = 0
+  // Bumped by stop(): a decode, utterance or silent timer from before a stop never plays or advances the queue.
+  private epoch = 0
+  private silentTimer: ReturnType<typeof setTimeout> | null = null
+  // A strong reference to the utterance being spoken (some browsers drop unreferenced utterances mid-sentence).
+  private utterance: SpeechSynthesisUtterance | null = null
   onStart?: () => void
   onIdle?: () => void
-  muted = false
 
   constructor() {
     void teacherVoice().then((v) => (this.voice = v))
@@ -161,10 +190,21 @@ export class Speaker {
   }
 
   /** Queue a sentence. With `audio` (base64 MP3 from the speech model) it plays that; otherwise the browser voice. */
-  speak(sentence: string, audio?: string | null) {
+  speak(sentence: string, audio?: string | null, rate?: number) {
     // Decode right away so the next sentence is ready the moment the current one ends.
-    this.queue.push({ text: sentence, audio: audio ?? undefined, decoded: audio ? decode(audio) : null })
+    let decoded: Promise<AudioBuffer> | null = null
+    try {
+      decoded = audio ? decode(audio) : null
+    } catch {
+      decoded = null // a broken clip falls back to the browser voice
+    }
+    this.queue.push({ text: sentence, rate, audio: audio ?? undefined, decoded })
     if (!this.busy) this.next()
+  }
+
+  /** True when the browser can say a sentence aloud right now (voice available and not muted). */
+  get canSpeakAloud() {
+    return canSpeak() && !isMuted()
   }
 
   /** Start a streamed sentence: the text first, then audio chunks (streamChunk), then streamEnd. */
@@ -212,12 +252,18 @@ export class Speaker {
 
   private playStreamClip(item: QueueItem, done: () => void) {
     const clip = item.stream?.clip ?? null
+    const epoch = this.epoch
     if (clip && audioCtx) {
-      const d = decode(clip)
+      let d: Promise<AudioBuffer> | null = null
+      try {
+        d = decode(clip)
+      } catch {
+        d = null
+      }
       if (d) {
         d.then(
-          (buf) => this.playBuffer(buf, clip, done),
-          () => this.speakWithBrowser(item.text, done),
+          (buf) => epoch === this.epoch && this.playBuffer(buf, clip, done),
+          () => epoch === this.epoch && this.speakWithBrowser(item.text, done),
         )
         return
       }
@@ -230,7 +276,10 @@ export class Speaker {
   }
 
   stop() {
+    this.epoch++
     this.queue = []
+    if (this.silentTimer) clearTimeout(this.silentTimer)
+    this.silentTimer = null
     try {
       this.source?.stop()
     } catch {
@@ -239,6 +288,7 @@ export class Speaker {
     this.source = null
     this.active?.play.stop()
     this.active = null
+    this.utterance = null
     if (canSpeak()) speechSynthesis.cancel()
     this.setSpeaking(false)
     this.busy = false
@@ -309,13 +359,14 @@ export class Speaker {
       return
     }
     if (item.decoded && audioCtx) {
+      const epoch = this.epoch
       item.decoded.then(
-        (buf) => this.playBuffer(buf, item.audio!, done),
-        () => this.speakWithBrowser(item.text, done),
+        (buf) => epoch === this.epoch && this.playBuffer(buf, item.audio!, done),
+        () => epoch === this.epoch && this.speakWithBrowser(item.text, done, item.rate),
       )
       return
     }
-    this.speakWithBrowser(item.text, done)
+    this.speakWithBrowser(item.text, done, item.rate)
   }
 
   /** The mouth follows a streamed sentence's loudness. */
@@ -343,7 +394,7 @@ export class Speaker {
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 512
     src.connect(analyser)
-    analyser.connect(ctx.destination)
+    analyser.connect(voiceOut(ctx))
     const data = new Uint8Array(analyser.fftSize)
     this.source = src
     cancelAnimationFrame(this.mouthTimer)
@@ -369,26 +420,36 @@ export class Speaker {
     tick()
   }
 
-  private speakWithBrowser(text: string, done: () => void) {
-    if (!canSpeak() || this.muted || !this.voice) {
-      // Silent fallback: move the mouth for about as long as the sentence would take to say.
-      this.onStart?.()
+  private speakWithBrowser(text: string, done: () => void, rate = 1.02) {
+    const epoch = this.epoch
+    const finish = () => {
+      if (epoch !== this.epoch) return // stopped meanwhile: the queue was already reset
+      this.utterance = null
+      if (this.silentTimer) clearTimeout(this.silentTimer)
+      this.silentTimer = null
+      done()
+    }
+    if (!canSpeak() || isMuted() || !this.voice) {
+      // Silent fallback: move the mouth for about as long as the sentence would take to say. Nothing is heard, so
+      // this never counts as the voice starting (the reply-speed figure only measures audible speech).
       this.setSpeaking(true)
-      setTimeout(done, Math.max(700, text.split(/\s+/).length * 330))
+      this.silentTimer = setTimeout(finish, Math.max(700, (text.split(/\s+/).length * 330) / Math.min(1, rate)))
       return
     }
     const u = new SpeechSynthesisUtterance(speakable(text))
+    this.utterance = u
     u.voice = this.voice
     u.lang = this.voice.lang
-    u.rate = 1.02
+    u.rate = rate
     u.pitch = 1.08
     u.onstart = () => {
+      if (epoch !== this.epoch) return
       this.onStart?.()
       this.setSpeaking(true)
     }
     u.onboundary = () => (this.lastBoundary = performance.now())
-    u.onend = done
-    u.onerror = done
+    u.onend = finish
+    u.onerror = finish
     speechSynthesis.speak(u)
   }
 }

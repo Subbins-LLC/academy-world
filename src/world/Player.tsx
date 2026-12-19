@@ -75,37 +75,57 @@ const KEY_DIRS: Record<string, Vec2> = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 }
 
-function useHeldKeys() {
+/** A key press aimed at something that handles keys itself (a form field, a button, a link, editable text). */
+export function isInteractiveTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  return !!el?.closest?.('input, textarea, select, button, a[href], summary, [role="button"], [role="dialog"], [contenteditable=""], [contenteditable="true"]')
+}
+
+function useHeldKeys(paused: boolean) {
   const held = useRef(new Set<string>())
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  // Opening a panel, chooser or lesson drops any key still held, so nothing walks on behind it.
   useEffect(() => {
-    const isTyping = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest?.('input, textarea')
+    if (paused) held.current.clear()
+  }, [paused])
+  useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (KEY_DIRS[e.code] && !isTyping(e)) {
-        held.current.add(e.code)
-        e.preventDefault()
-      }
+      // Behind an overlay the arrows scroll and edit natively; in a field they move the caret.
+      if (!KEY_DIRS[e.code] || pausedRef.current || isInteractiveTarget(e.target)) return
+      held.current.add(e.code)
+      e.preventDefault()
     }
     const up = (e: KeyboardEvent) => held.current.delete(e.code)
     const clear = () => held.current.clear()
+    const hidden = () => { if (document.hidden) clear() }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clear)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
+      document.removeEventListener('visibilitychange', hidden)
     }
   }, [])
   return held
 }
 
-export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void; closeup: boolean; cosmetic?: string | null }) {
+export function Player({ target, onRoomChange, closeup, paused = false, cosmetic }: { target: Vec2 | null; onRoomChange: (r: RoomId) => void; closeup: boolean; paused?: boolean; cosmetic?: string | null }) {
   const group = useRef<THREE.Group>(null)
-  const pos = useRef<Vec2>(SPAWN)
+  const pos = useRef<Vec2>([...SPAWN] as Vec2)
+  // A new campus (sign-in, role switch) starts at the gate, not where the last person stood.
+  useEffect(() => {
+    playerState.pos = [...SPAWN] as Vec2
+    playerState.room = 'courtyard'
+  }, [])
   const path = useRef<Vec2[]>([])
   const walking = useRef(0)
   const room = useRef<RoomId | null>(null)
-  const held = useHeldKeys()
+  const held = useHeldKeys(paused || closeup)
+  const stopped = paused || closeup
   const { camera, gl } = useThree()
   const lookTarget = useRef(new THREE.Vector3(SPAWN[0], 0.8, SPAWN[1]))
   const stepClock = useRef(0)
@@ -115,8 +135,8 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
   }, [target, closeup])
 
   useEffect(() => {
-    if (closeup) path.current = []
-  }, [closeup])
+    if (closeup || paused) path.current = []
+  }, [closeup, paused])
 
   // Read-only hook for the automated browser checks: always in dev, and in production only with ?e2e in the URL.
   useEffect(() => {
@@ -165,7 +185,7 @@ export function Player({ target, onRoomChange, closeup, cosmetic }: { target: Ve
     for (let step = 0; step < steps; step++) {
       let dx = 0
       let dz = 0
-      if (!closeup) {
+      if (!stopped) {
         for (const code of held.current) {
           dx += KEY_DIRS[code][0]
           dz += KEY_DIRS[code][1]

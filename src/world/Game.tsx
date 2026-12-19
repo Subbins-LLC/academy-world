@@ -29,7 +29,7 @@ import { FurnitureView } from './FurnitureView'
 import { LabelLayer, LabelProjector, type LabelSpec } from './labels'
 import { DOORS, STAFF, TEACHER_STATIONS, WALL_HEIGHT, type RoomId, type TeacherId, type Vec2 } from './layout'
 import { setStageTeacher, stage } from './stage'
-import { intro, Player, playerState } from './Player'
+import { intro, isInteractiveTarget, Player, playerState } from './Player'
 import { Sky } from './Sky'
 import { Effects, pickQuality, SceneEnvironment } from './Effects'
 import { Beacon } from './Beacon'
@@ -191,18 +191,19 @@ export function Game() {
     if (room === myStation.room && canLesson) warmTeacher()
   }, [room, canLesson, myStation.room])
 
-  // Press Space near the teacher to start the lesson.
+  // Press Space near the teacher to start the lesson: only on the open campus (no chooser, panel or menu on top),
+  // never from a focused control (a lesson card, a link, a form field keeps its own Space), never on a repeat.
   useEffect(() => {
-    if (spot !== 'teacher' || lessonActive || !canLesson) return
+    if (spot !== 'teacher' || lessonActive || !canLesson || chooser || panel || menu) return
     const kd = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !(e.target as HTMLElement)?.closest?.('input, textarea')) {
-        e.preventDefault()
-        void startLesson(needsPlacement ? 'placement' : 'unit')
-      }
+      if (e.code !== 'Space' || e.repeat || e.defaultPrevented) return
+      if (isInteractiveTarget(e.target)) return
+      e.preventDefault()
+      void startLesson(needsPlacement ? 'placement' : 'unit')
     }
     window.addEventListener('keydown', kd)
     return () => window.removeEventListener('keydown', kd)
-  }, [spot, lessonActive, canLesson, needsPlacement])
+  }, [spot, lessonActive, canLesson, needsPlacement, chooser, panel, menu])
 
   // The owner watches hand-offs happen in the office as they are logged.
   useEffect(() => {
@@ -335,7 +336,7 @@ export function Game() {
           <FurnitureView />
           <TeacherCharacter look={teacherShown(myTeacherId).look} pos={myStation.pos} room={myStation.room} active={canLesson} />
           <PraiseSparkles at={[myStation.pos[0], 1.45, myStation.pos[1] + 0.15]} burstAt={praise} />
-          <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
+          <Player target={target} onRoomChange={setRoom} closeup={lessonActive} paused={chooser || !!panel} cosmetic={cosmetic} />
           <SceneReady onReady={markReady} />
           {/* Live wall screens: the owner's room and the teacher's room are worth walking into. */}
           <OwnerWall lang={lang} academyId={profile?.academyId ?? ''} academyName={academy.name || 'Academy World'} teacherName={academy.teacherName} isStaff={role === 'owner'}

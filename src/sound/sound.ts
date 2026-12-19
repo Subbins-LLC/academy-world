@@ -5,13 +5,34 @@ import { useSyncExternalStore } from 'react'
 
 export type SoundName = 'bell' | 'correct' | 'click' | 'door' | 'wrong' | 'stepGrass' | 'stepCarpet'
 
-let muted = localStorage.getItem('muted') === '1'
+/** Storage can be denied (private modes, strict settings): never let that break sound or the page. */
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function writePref(key: string, v: string) {
+  try {
+    localStorage.setItem(key, v)
+  } catch {
+    /* kept in memory for this visit */
+  }
+}
+
+let muted = readPref('muted') === '1'
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 export const isMuted = () => muted
+/** Called on every mute change (the teacher's voice follows the same mute button). Returns an unsubscribe. */
+export function subscribeMuted(l: () => void): () => void {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
 export function setMuted(v: boolean) {
   muted = v
-  localStorage.setItem('muted', v ? '1' : '0')
+  writePref('muted', v ? '1' : '0')
   if (v) {
     stopRoomTone()
     stopMusic()
@@ -187,12 +208,12 @@ export function duckRoomTone(on: boolean) {
 // during a lesson so it never competes with the teacher's voice.
 let music: { gain: GainNode; timer: number } | null = null
 // Off by default: music is a choice the user makes, never forced on them (Chris, Dec 15).
-let musicOn = localStorage.getItem('music') === '1'
+let musicOn = readPref('music') === '1'
 const musicListeners = new Set<() => void>()
 export const isMusicOn = () => musicOn
 export function setMusicOn(v: boolean) {
   musicOn = v
-  localStorage.setItem('music', v ? '1' : '0')
+  writePref('music', v ? '1' : '0')
   if (v && !muted) startMusic()
   else stopMusic()
   musicListeners.forEach((l) => l())
@@ -242,6 +263,8 @@ export function startMusic() {
   let next = ctx.currentTime + 0.1
   const schedule = () => {
     if (!ctx || !music) return
+    // After the tab was in the background the timer falls behind: skip ahead instead of playing a burst of notes.
+    if (next < ctx.currentTime) next = ctx.currentTime + 0.05
     while (next < ctx.currentTime + 1.5) {
       const chord = CHORDS[bar % CHORDS.length]
       for (const f of chord) note(gain, f / 2, next, BAR * 1.1, 0.12, 'sine')
