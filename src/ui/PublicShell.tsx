@@ -1,17 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useT } from '../lib/i18n'
+import { hashId } from '../lib/urls'
+
+export { hashId } from '../lib/urls'
 
 /** The Academy World mark: the favicon's schoolhouse on an orange tile, drawn as SVG (crisp at any size). */
 export function Logo({ size = 36 }: { size?: number }) {
+  // Each logo on a page needs its own gradient id (two logos sharing one id break when one is hidden).
+  const grad = `aw-tile-${useId().replace(/:/g, '')}`
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0 drop-shadow-[0_4px_10px_rgba(249,115,22,0.35)]">
       <defs>
-        <linearGradient id="aw-tile" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={grad} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fb923c" />
           <stop offset="1" stopColor="#ea580c" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill="url(#aw-tile)" />
+      <rect width="64" height="64" rx="16" fill={`url(#${grad})`} />
       <path d="M32 12 12 26h40z" fill="#fff" />
       <rect x="16" y="26" width="32" height="24" fill="#fff" />
       <rect x="28" y="36" width="8" height="14" rx="1.5" fill="#ea580c" />
@@ -40,16 +45,17 @@ export function useDocumentScroll(bg = '#fbf9f5') {
     // only now makes it scrollable), so jump to the section here, and again as images above it load and shift it.
     // scroll-padding-top in index.css keeps it clear of the sticky header.
     const timers: number[] = []
-    const id = decodeURIComponent(location.hash.slice(1))
+    const id = hashId(location.hash)
+    let stop = () => {}
     if (id) {
       let userScrolled = false
-      const stop = () => { userScrolled = true }
+      stop = () => { userScrolled = true }
       window.addEventListener('wheel', stop, { passive: true, once: true })
       window.addEventListener('touchstart', stop, { passive: true, once: true })
       window.addEventListener('keydown', stop, { once: true })
       for (const delay of [0, 150, 500, 1200]) {
         timers.push(window.setTimeout(() => {
-          if (userScrolled || location.hash.slice(1) !== id) return
+          if (userScrolled || hashId(location.hash) !== id) return
           document.getElementById(id)?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' })
         }, delay))
       }
@@ -61,6 +67,9 @@ export function useDocumentScroll(bg = '#fbf9f5') {
     }
     return () => {
       timers.forEach((t) => clearTimeout(t))
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      window.removeEventListener('keydown', stop)
       html.classList.remove('doc-scroll')
       document.body.style.background = prev
       if (prevTheme) meta?.setAttribute('content', prevTheme)
@@ -138,7 +147,7 @@ export function PublicHeader({ dark = false, extra, cta }: { dark?: boolean; ext
             <button data-testid="public-menu" aria-label={t('menu')} aria-expanded={menu} onClick={() => setMenu(!menu)}
               className={`rounded-lg px-2.5 py-2 text-base font-bold ${muted}`}>☰</button>
             {menu && (
-              <div data-testid="public-menu-list" className={`absolute right-0 top-11 z-40 w-56 overflow-hidden rounded-2xl shadow-xl ring-1 ${dark ? 'bg-[#131a3d] text-white ring-white/15' : 'bg-white text-slate-800 ring-slate-900/10'}`}>
+              <div data-testid="public-menu-list" className={`absolute right-0 top-11 z-40 max-h-[calc(100dvh-4.5rem)] w-56 overflow-y-auto overscroll-contain rounded-2xl shadow-xl ring-1 ${dark ? 'bg-[#131a3d] text-white ring-white/15' : 'bg-white text-slate-800 ring-slate-900/10'}`}>
                 {mobileLinks.map((l) => (
                   <a key={l.href} href={l.href} onClick={() => setMenu(false)} className={`block px-4 py-3 text-sm font-semibold ${dark ? 'hover:bg-white/10' : 'hover:bg-slate-50'}`}>{l.label}</a>
                 ))}

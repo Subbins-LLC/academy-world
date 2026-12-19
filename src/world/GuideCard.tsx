@@ -3,6 +3,7 @@ import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
 import { useMedia, usePhone } from '../lib/useMedia'
 import { ROLE_PLACES, type Place, type PlaceId } from './guide'
+import { localGet, localSet } from '../lib/storage'
 
 /**
  * "Where to go": the places that matter to this role, most important first, each with "Take me there".
@@ -11,7 +12,7 @@ import { ROLE_PLACES, type Place, type PlaceId } from './guide'
 export function GuideCard({ role, goal, here, places, onGo, actionShown = false }: { role: string; goal: PlaceId | null; here: PlaceId | null; places: Record<PlaceId, Place>; onGo: (id: PlaceId) => void; actionShown?: boolean }) {
   const { t, lang } = useT()
   const academy = useAcademy()
-  const [stored, setOpen] = useState(() => localStorage.getItem('guideClosed') !== '1')
+  const [stored, setOpen] = useState(() => localGet('guideClosed') !== '1')
   const phone = usePhone()
   // Below 960 px wide the open card reaches the centre, where "Talk to Ms. Kim" (or another action) appears: while an
   // action is on screen the card folds to its header, so the button is never covered. The visitor's choice is kept.
@@ -27,7 +28,7 @@ export function GuideCard({ role, goal, here, places, onGo, actionShown = false 
   const toggle = () => {
     if (!open && stored) return setForce(true) // folded only because of the action: just reopen it
     setForce(false)
-    localStorage.setItem('guideClosed', open ? '1' : '0')
+    localSet('guideClosed', open ? '1' : '0')
     setOpen(!open)
   }
   return (

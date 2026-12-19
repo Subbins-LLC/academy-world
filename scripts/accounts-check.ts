@@ -10,7 +10,7 @@ import { initializeApp as adminInit, deleteApp, getApp } from 'firebase-admin/ap
 import { getAuth as adminAuth, type Auth } from 'firebase-admin/auth'
 import { getFirestore as adminFirestore, type Firestore } from 'firebase-admin/firestore'
 import { initializeApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth, signInWithEmailAndPassword, type Auth as ClientAuth } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, signInAnonymously, signInWithEmailAndPassword, type Auth as ClientAuth } from "firebase/auth"
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
@@ -60,6 +60,19 @@ async function callAs(email: string, fnName: string, data: object) {
   }
 }
 const code = () => `T${Math.random().toString(36).slice(2, 12).toUpperCase()}`
+/** A device that stays signed in (its token keeps working after the account is disabled, like a lost phone). */
+async function deviceOf(email: string) {
+  const { a, fns } = client()
+  await signInWithEmailAndPassword(a, email, PW)
+  return async (fnName: string, data: object) => {
+    try {
+      return { ok: true as const, data: (await httpsCallable(fns, fnName)(data)).data as Record<string, unknown> }
+    } catch (e) {
+      const err = e as { code?: string; message?: string }
+      return { ok: false as const, code: err.code ?? '', message: err.message ?? '' }
+    }
+  }
+}
 
 async function seedAcademy(id: string, name: string, extra: Record<string, unknown> = {}) {
   await db.doc(`academies/${id}`).set({ name, demo: false, ownerUid: 'x', createdAt: new Date(), settings: { teacherName: 'Ms. Kim', timezone: 'Asia/Seoul' }, ...extra })
@@ -206,6 +219,103 @@ try {
     const again = await callAs(owner.email, 'reissueInvite', { code: stInv })
     check(!again.ok, 'a replaced link cannot be replaced twice (use the newest one)')
     await db.doc(`memory/${sid}`).delete(); await db.doc(`students/${sid}`).delete()
+  }
+
+  // --- Replacement is final: the old device can't come back, siblings stay together, races have one winner ---
+  {
+    const owner = await mkUser('owner-fin', { role: 'owner', academyId: A })
+    await db.doc(`users/${owner.uid}`).set({ displayName: 'Pat Owner', role: 'owner', academyId: A })
+    const s1 = `s-sib1-${RUN}`; const s2 = `s-sib2-${RUN}`
+    for (const [sid, nm] of [[s1, 'Joon Lee'], [s2, 'Hana Lee']]) {
+      await db.doc(`students/${sid}`).set({ academyId: A, studentId: sid, name: nm, firstName: nm.split(' ')[0], level: 'A1', classId: null, parentIds: [], joinedAt: new Date() })
+      await db.doc(`memory/${sid}`).set({ academyId: A, studentId: sid, parentIds: [], mistakes: [] })
+      await db.collection('lessons').doc(`l-${sid}`).set({ academyId: A, studentId: sid, parentIds: [], minutes: 3 })
+    }
+    // One parent joined through two links, one per child; a second guardian has their own link for the first child.
+    const linkA = code(); const linkB = code(); const linkG = code()
+    await db.doc(`invites/${linkA}`).set({ academyId: A, role: 'parent', name: 'Mo Lee', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [], parentOf: [s1] })
+    await db.doc(`invites/${linkB}`).set({ academyId: A, role: 'parent', name: 'Mo Lee', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [], parentOf: [s2] })
+    await db.doc(`invites/${linkG}`).set({ academyId: A, role: 'parent', name: 'Sam Lee', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [], parentOf: [s1] })
+    const mo = await mkUser('mo'); const sam = await mkUser('sam')
+    const moPhone = await deviceOf(mo.email)
+    await moPhone('acceptInvite', { code: linkA })
+    await moPhone('acceptInvite', { code: linkB })
+    await callAs(sam.email, 'acceptInvite', { code: linkG })
+    const linked = async (p: string, uid: string) => (((await db.doc(p).get()).get('parentIds') ?? []) as string[]).includes(uid)
+    check(await linked(`memory/${s1}`, mo.uid) && await linked(`memory/${s2}`, mo.uid), 'sibling setup: one parent login reaches both children')
+    // Two owners (or a double click) press "New link" at the same moment: one new link, the other is told.
+    const [r1, r2] = await Promise.all([callAs(owner.email, 'reissueInvite', { code: linkA }), callAs(owner.email, 'reissueInvite', { code: linkA })])
+    const winners = [r1, r2].filter((r) => r.ok)
+    check(winners.length === 1, `two reissues at once make exactly one new link (${winners.length})`)
+    const fresh = String(winners[0]?.ok ? winners[0].data.code : '')
+    const freshDoc = (await db.doc(`invites/${fresh}`).get()).data() ?? {}
+    check(JSON.stringify([...(freshDoc.parentOf ?? [])].sort()) === JSON.stringify([s1, s2].sort()), `the new link keeps the whole family (both children: ${JSON.stringify(freshDoc.parentOf)})`)
+    check(!(await linked(`memory/${s2}`, mo.uid)) && !(await linked(`lessons/l-${s2}`, mo.uid)) && !(await linked(`memory/${s1}`, mo.uid)), "the lost phone no longer reaches either child's records (sibling's too)")
+    check(await linked(`memory/${s1}`, sam.uid), 'the other guardian keeps their own access')
+    // The lost phone still holds a token: it can't reuse its old links or take the new one.
+    const back = await moPhone('acceptInvite', { code: linkA })
+    // Refused by the turned-off login check (first) or, failing that, by the replaced link itself.
+    check(!back.ok && (back.code.includes('permission-denied') || (back.code.includes('already-exists') && /replaced/i.test(back.message))), `the old device reopening its replaced link is refused (${back.ok ? 'accepted!' : back.message.slice(0, 50)})`)
+    const steal = await moPhone('acceptInvite', { code: fresh })
+    check(!steal.ok && steal.code.includes('permission-denied'), `the old device can't use the new link (${steal.ok ? 'accepted!' : steal.code})`)
+    check(!(await linked(`memory/${s1}`, mo.uid)) && !(await linked(`memory/${s2}`, mo.uid)), 'and is not relinked to any child')
+    const sibling = await moPhone('acceptInvite', { code: linkB })
+    check(!sibling.ok, `the old device can't relink through the sibling's link either (${sibling.ok ? 'accepted!' : sibling.code})`)
+    const info = await callAs(sam.email, 'inviteInfo', { code: linkA })
+    check(!info.ok && info.code.includes('already-exists') && !/Mo Lee/.test(info.message), 'a replaced link reveals nothing and says it was replaced')
+    // The new phone joins once and gets both children back.
+    const moNew = await mkUser('monew')
+    const join = await callAs(moNew.email, 'acceptInvite', { code: fresh })
+    check(join.ok && await linked(`memory/${s1}`, moNew.uid) && await linked(`memory/${s2}`, moNew.uid), 'the new device reaches both children again')
+    // Retries are harmless: making a link again from the newest link works and keeps the family.
+    const retry = await callAs(owner.email, 'reissueInvite', { code: fresh })
+    const retryDoc = retry.ok ? (await db.doc(`invites/${String(retry.data.code)}`).get()).data() ?? {} : {}
+    check(retry.ok && (retryDoc.parentOf ?? []).length === 2 && (retryDoc.retiredUids ?? []).includes(mo.uid), 'reissuing the newest link again keeps both children and every retired login')
+    for (const sid of [s1, s2]) { await db.doc(`memory/${sid}`).delete(); await db.doc(`students/${sid}`).delete(); await db.doc(`lessons/l-${sid}`).delete() }
+  }
+
+  // --- A disabled login can't join; a typo'd class or child is refused, not guessed ---
+  {
+    const owner = await mkUser('owner-val', { role: 'owner', academyId: A })
+    await db.doc(`users/${owner.uid}`).set({ displayName: 'Pat Owner', role: 'owner', academyId: A })
+    const off = await mkUser('off')
+    const offPhone = await deviceOf(off.email)
+    await auth.updateUser(off.uid, { disabled: true })
+    const inv = code()
+    await db.doc(`invites/${inv}`).set({ academyId: A, role: 'teacher-admin', name: 'T', createdAt: new Date(), createdBy: owner.uid, acceptedUids: [] })
+    const r = await offPhone('acceptInvite', { code: inv })
+    check(!r.ok && r.code.includes('permission-denied'), `a disabled login is refused (${r.ok ? 'accepted!' : r.code})`)
+    const typo = await callAs(owner.email, 'addPeople', { people: [{ role: 'student', name: 'Typo Kid', classId: 'Starfsh' }, { role: 'parent', name: 'Half Parent', children: ['Ruby Re', 'Nobody Here'] }] })
+    const ps = (typo.ok ? (typo.data.people as { name: string; code?: string; error?: string }[]) : [])
+    check(typo.ok && ps.every((p) => !p.code && p.error), `an unknown class or child is refused with a reason (${ps.map((p) => p.error?.slice(0, 30)).join(' | ')})`)
+    const many = await callAs(owner.email, 'addPeople', { people: Array.from({ length: 201 }, (_, i) => ({ role: 'teacher', name: `T${i}` })) })
+    check(!many.ok && many.code.includes('invalid-argument'), '201 people at once are refused, not silently cut to 200')
+  }
+
+  // --- Academy creation: never two for one person, never for an invite login ---
+  {
+    const founder = await mkUser('founder')
+    const [c1, c2] = await Promise.all([
+      callAs(founder.email, 'createAcademy', { academyName: `Twin Academy ${RUN}`, ownerName: 'Fay', timezone: 'America/Boise' }),
+      callAs(founder.email, 'createAcademy', { academyName: `Twin Academy ${RUN}`, ownerName: 'Fay', timezone: 'America/Boise' }),
+    ])
+    const mine = await db.collection('academies').where('ownerUid', '==', founder.uid).get()
+    check(mine.size === 1, `two simultaneous creates make one academy (${mine.size}; ${[c1, c2].map((c) => (c.ok ? 'ok' : c.code)).join(', ')})`)
+    const ac = mine.docs[0]
+    check(ac?.get('settings.currency') === 'USD', `a US academy starts in US dollars (${ac?.get('settings.currency')})`)
+    // The claims were lost after the academy was written: retrying returns the same academy and repairs them.
+    await auth.setCustomUserClaims(founder.uid, null)
+    const again = await callAs(founder.email, 'createAcademy', { academyName: 'Another', ownerName: 'Fay', timezone: 'America/Boise' })
+    const after = await db.collection('academies').where('ownerUid', '==', founder.uid).get()
+    check(again.ok && again.data.academyId === ac?.id && after.size === 1 && (await auth.getUser(founder.uid)).customClaims?.academyId === ac?.id, 'a retry after lost claims returns the same academy and repairs the claims')
+    const { a: anonApp, fns: anonFns } = client()
+    await signInAnonymously(anonApp)
+    const anon = await httpsCallable(anonFns, 'createAcademy')({ academyName: 'Anon Academy', ownerName: 'X', timezone: 'Asia/Seoul' }).then(() => ({ ok: true, code: '' }), (e: { code?: string }) => ({ ok: false, code: e.code ?? '' }))
+    check(!anon.ok && anon.code.includes('failed-precondition'), `an anonymous invite login can't create an academy (${anon.code || 'created!'})`)
+    for (const d of after.docs) {
+      for (const c of ['staffLog', 'users']) for (const x of (await db.collection(c).where('academyId', '==', d.id).get()).docs) await x.ref.delete()
+      await d.ref.delete()
+    }
   }
 } finally {
   await cleanup()

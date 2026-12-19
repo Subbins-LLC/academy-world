@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { AcademyContext } from './academy'
+import { normalizeLang } from './urls'
+import { localGet, localSet } from './storage'
 
 export type Lang = 'en' | 'ko'
 
@@ -441,6 +443,15 @@ const strings = {
     noteUnsaved: 'You have unsaved edits for this student.',
     exportLoginWarning: 'Student data was deleted, but one or more logins could not be removed. Please contact us.',
     copyFailed: "Couldn't copy: select the text and copy it.",
+    pickATime: 'Pick a class time.',
+    classNameTaken: 'A class with this name already exists.',
+    csvBadRole: 'the first column must be student, parent or teacher',
+    csvNoName: 'a name is missing',
+    csvTooMany: 'only {n} people can be added at once; import the rest separately',
+    csvLine: 'Line',
+    csvFix: 'Nothing was added. Fix these lines and import again:',
+    reissuePartial: 'The new link works, but the old device could not be signed out yet. Make a new link again to retry.',
+    role: 'Role',
     reissue: 'New link',
     reissueHint: 'Lost device or new phone? Make a new link for this person; the old device is signed out.',
     reissueConfirm: 'Make a new link for {name}? The old link and the device it was used on stop working. Their records and history stay.',
@@ -895,6 +906,15 @@ const strings = {
     noteUnsaved: '이 학생에게 저장하지 않은 수정 내용이 있어요.',
     exportLoginWarning: '학생 데이터는 삭제됐지만 일부 로그인을 지우지 못했어요. 문의해 주세요.',
     copyFailed: '복사하지 못했어요. 글을 길게 눌러 복사해 주세요.',
+    pickATime: '수업 시간을 골라 주세요.',
+    classNameTaken: '같은 이름의 반이 이미 있어요.',
+    csvBadRole: '첫 칸은 student, parent, teacher 중 하나여야 해요',
+    csvNoName: '이름이 없어요',
+    csvTooMany: '한 번에 {n}명까지만 추가할 수 있어요. 나머지는 따로 가져오세요',
+    csvLine: '줄',
+    csvFix: '아무도 추가되지 않았어요. 아래 줄을 고친 뒤 다시 가져오세요:',
+    reissuePartial: '새 링크는 쓸 수 있지만, 이전 기기를 아직 로그아웃시키지 못했어요. 새 링크를 한 번 더 만들어 다시 시도하세요.',
+    role: '역할',
     reissue: '새 링크',
     reissueHint: '기기를 잃어버렸거나 새 휴대폰인가요? 이 사람에게 새 링크를 만들어요. 예전 기기는 로그아웃돼요.',
     reissueConfirm: '{name}님에게 새 링크를 만들까요? 예전 링크와 그 링크로 쓰던 기기는 더 이상 쓸 수 없어요. 기록과 수업 내역은 그대로 남아요.',
@@ -917,16 +937,18 @@ const strings = {
 
 export type StringKey = keyof (typeof strings)['en']
 
+export { normalizeLang } from './urls'
+
 const LangContext = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'en', setLang: () => {} })
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>(() => {
-    const l = (localStorage.getItem('lang') as Lang) || 'en'
+    const l = normalizeLang(localGet('lang'))
     document.documentElement.lang = l // screen readers and Korean line breaking follow the saved language from the first paint
     return l
   })
   const set = (l: Lang) => {
-    localStorage.setItem('lang', l)
+    localSet('lang', l)
     document.documentElement.lang = l
     setLang(l)
   }
@@ -938,7 +960,7 @@ export function useT() {
   const academy = useContext(AcademyContext)
   // Strings are written with the demo teacher's name; each academy's own AI teacher name replaces it.
   const t = (key: StringKey) => {
-    const s: string | undefined = strings[lang][key] ?? strings.en[key]
+    const s: string | undefined = (strings[lang] ?? strings.en)[key] ?? strings.en[key]
     if (!s) return key // an unknown key shows itself instead of crashing the app
     return s.replaceAll('Ms. Kim', academy.teacherName || 'Ms. Kim').replaceAll('김 선생님', academy.teacherNameKo || '김 선생님')
   }

@@ -40,6 +40,7 @@ import { CHILD_WALL, MISSION_WALL, otherTeacherAt, placeAt, placesFor, ROLE_PLAC
 import { PraiseSparkles, sparkleStats } from './Sparkles'
 import { teacherBody } from '../teacher/body'
 import { startMusic, stopMusic, useMuted, setMuted, useMusicOn, setMusicOn } from '../sound/sound'
+import { localGet, localSet, sessionGet, sessionRemove } from '../lib/storage'
 
 type Spot = PlaceId | null
 type Panel = 'desk' | 'owner' | 'parent' | 'units' | 'teacherRoom' | 'setup' | 'group' | null
@@ -162,11 +163,11 @@ export function Game() {
   // (the beacon and "Where to go" card stay, and walking anywhere else still works).
   useEffect(() => {
     if (!sceneReady || role !== 'student') return
-    if (sessionStorage.getItem('aw:autoGuide') !== '1') return
+    if (sessionGet('aw:autoGuide') !== '1') return
     const id = setInterval(() => {
       if (intro.on) return
       clearInterval(id)
-      sessionStorage.removeItem('aw:autoGuide')
+      sessionRemove('aw:autoGuide')
       goTo('teacher')
     }, 250)
     return () => clearInterval(id)
@@ -229,8 +230,8 @@ export function Game() {
   useEffect(() => {
     if (role !== 'owner' || academy.demo || !academy.academyId) return
     const key = `setupSeen-${academy.academyId}`
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(key, '1')
+    if (!localGet(key)) {
+      localSet(key, '1')
       setPanel('setup')
     }
   }, [role, academy.demo, academy.academyId])

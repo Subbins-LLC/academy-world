@@ -7,6 +7,7 @@ import { JOG_NATURAL, WalkingCharacter } from './Character'
 import { moveWithCollision, planPath, roomAt, SPAWN, type RoomId, type Vec2 } from './layout'
 import { touch } from './touch'
 import { footstep, play } from '../sound/sound'
+import { sessionGet, sessionSet } from '../lib/storage'
 
 let lastDoor = 0
 function playDoor() {
@@ -55,13 +56,13 @@ const OVERVIEW_POS = new THREE.Vector3(0, 40, 33)
 const OVERVIEW_LOOK = new THREE.Vector3(0, 0, -2)
 export const intro = {
   // ?intro=1 forces the fly-over even in automated runs (screenshots and landing-page videos).
-  on: typeof window !== 'undefined' && (location.search.includes('intro=1') || !location.search.includes('e2e')) && !sessionStorage.getItem('introSeen') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  on: typeof window !== 'undefined' && (location.search.includes('intro=1') || !location.search.includes('e2e')) && !sessionGet('introSeen') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   startedAt: 0, // wall-clock, so a slow device gets the same ~3.4 s fly-over instead of a longer one
 }
 const endIntro = () => {
   if (!intro.on) return
   intro.on = false
-  sessionStorage.setItem('introSeen', '1')
+  sessionSet('introSeen', '1')
 }
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 

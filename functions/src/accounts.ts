@@ -18,29 +18,61 @@ function requireOwner(req: CallableRequest) {
   return { uid: req.auth.uid, academyId: req.auth.token.academyId as string }
 }
 
+/** A new academy's first currency suggestion from its time zone: won in Korea, US dollars elsewhere (editable). */
+export const currencyForTimezone = (tz: string): 'KRW' | 'USD' => (tz === 'Asia/Seoul' ? 'KRW' : 'USD')
+
+/**
+ * Who may create an academy: a signed-in email account (never an anonymous invite login) that isn't already a member
+ * of an academy. Pure, so the rules can be unit-tested.
+ */
+export function createAcademyRefusal(auth: { provider?: string; email?: string | null; claimAcademyId?: string }, existingAcademyId?: string | null): string | null {
+  if (auth.provider === 'anonymous' || !auth.email) return 'Create your academy with an email and password. · 학원은 이메일과 비밀번호로 만들어 주세요.'
+  if (auth.claimAcademyId || existingAcademyId) return 'You already belong to an academy. · 이미 학원에 속해 있어요.'
+  return null
+}
+
 /** A signed-in person without an academy creates one and becomes its owner. */
 export const createAcademy = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 30 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.')
   await rateLimit(req, RATE_LIMITS.signup)
-  if (req.auth.token.academyId) throw new HttpsError('failed-precondition', 'You already belong to an academy.')
+  const uid = req.auth.uid
+  const authInfo = { provider: req.auth.token.firebase?.sign_in_provider as string | undefined, email: req.auth.token.email ?? null, claimAcademyId: req.auth.token.academyId as string | undefined }
+  const early = createAcademyRefusal(authInfo)
+  if (early) throw new HttpsError('failed-precondition', early)
   const name = clip(req.data?.academyName, 80)
   const ownerName = clip(req.data?.ownerName, 60)
   if (name.length < 2 || ownerName.length < 1) throw new HttpsError('invalid-argument', 'Academy name and your name are required.')
   const db = getFirestore()
+  const userRef = db.doc(`users/${uid}`)
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'academy'
-  const academyId = `${slug}-${randomBytes(3).toString('hex')}`
+  const timezone = tzOf(req.data?.timezone)
   const now = Timestamp.now()
-  await db.runTransaction(async (tx) => {
+  // The profile is read inside the transaction: a double click, two tabs or stale token claims can never make a
+  // second academy for the same person. If an earlier attempt already created this person's academy (the claims
+  // or the response were lost), the same academy is returned and the claims repaired.
+  const result = await db.runTransaction(async (tx) => {
+    const me = await tx.get(userRef)
+    const existing = me.exists ? (me.get('academyId') as string | undefined) : undefined
+    if (existing) {
+      if (me.get('role') === 'owner') {
+        const ac = await tx.get(db.doc(`academies/${existing}`))
+        if (ac.exists && ac.get('ownerUid') === uid) return { academyId: existing, reused: true }
+      }
+      throw new HttpsError('failed-precondition', createAcademyRefusal({ ...authInfo }, existing) ?? 'You already belong to an academy.')
+    }
+    const academyId = `${slug}-${randomBytes(3).toString('hex')}`
     tx.set(db.doc(`academies/${academyId}`), {
-      name, ownerUid: req.auth!.uid, createdAt: now, demo: false,
+      name, ownerUid: uid, createdAt: now, demo: false,
       // The time zone comes from the owner's device when they sign up, so "today" and "this week" are their own.
-      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316', timezone: tzOf(req.data?.timezone) },
+      // The currency is only a first suggestion from it; the owner can change it in Setup > Settings.
+      settings: { teacherName: 'Ms. Kim', teacherNameKo: '김 선생님', teacherLook: 'ms-kim', teacherVoice: 'cgSgspJ2msm6clMCkdW9', lessonLength: 'normal', color: '#f97316', timezone, currency: currencyForTimezone(timezone) },
     })
-    tx.set(db.doc(`users/${req.auth!.uid}`), { displayName: ownerName, email: req.auth!.token.email ?? null, role: 'owner', academyId })
+    tx.set(userRef, { displayName: ownerName, email: req.auth!.token.email ?? null, role: 'owner', academyId })
     tx.set(db.collection('staffLog').doc(), { academyId, at: now, who: 'owner', what: `${ownerName} created ${name}` })
+    return { academyId, reused: false }
   })
-  await getAuth().setCustomUserClaims(req.auth.uid, { role: 'owner', academyId })
-  return { academyId }
+  await getAuth().setCustomUserClaims(uid, { role: 'owner', academyId: result.academyId })
+  return { academyId: result.academyId, reused: result.reused }
 })
 
 interface PersonIn { role?: string; name?: string; classId?: string; children?: string[] }
@@ -74,8 +106,10 @@ export function resolveClass(entry: string, byId: Map<string, unknown>, byName: 
 export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60 }, async (req) => {
   const who = requireOwner(req)
   await refuseIfDemoLocked(who.academyId)
-  const people = (Array.isArray(req.data?.people) ? (req.data.people as PersonIn[]) : []).slice(0, 200)
+  const people = Array.isArray(req.data?.people) ? (req.data.people as PersonIn[]) : []
   if (!people.length) throw new HttpsError('invalid-argument', 'Add at least one person.')
+  // Never silently drop the rest of a long list.
+  if (people.length > 200) throw new HttpsError('invalid-argument', 'Add at most 200 people at a time; import the rest separately. · 한 번에 200명까지 추가할 수 있어요. 나머지는 따로 가져오세요.')
   const db = getFirestore()
   const [classes, students] = await Promise.all([
     db.collection('classes').where('academyId', '==', who.academyId).get(),
@@ -108,6 +142,8 @@ export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60
     if (role === 'student') {
       const cls = resolveClass(String(p.classId ?? ''), classBy, classByName)
       if (cls.ambiguous) { out.push({ role, name, code: '', error: `Two classes are named "${cls.ambiguous}". Use the class ID instead.` }); continue }
+      // A class was named but doesn't exist (a typo): don't create an unassigned student by accident.
+      if (String(p.classId ?? '').trim() && !cls.id) { out.push({ role, name, code: '', error: `No class called "${clip(String(p.classId), 80)}". Add the class first or fix the name.` }); continue }
       const classId = cls.id
       const c = classId ? classBy.get(classId) : undefined
       const ref = db.collection('students').doc()
@@ -124,12 +160,15 @@ export const addPeople = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 60
       const errors: string[] = []
       for (const c of p.children ?? []) {
         const r = resolveChild(c, studentIds, studentByName)
+        if (!clip(c, 60)) continue
         if (r.ambiguous) errors.push(`Two students are named "${r.ambiguous}". Add the student ID (for example "${r.ambiguous} (${(studentByName.get(r.ambiguous.toLowerCase()) ?? ['id'])[0]})") instead.`)
-        else if (r.id && !kids.includes(r.id)) kids.push(r.id)
+        else if (!r.id) errors.push(`No student called "${clip(c, 60)}". Add the student first or fix the name.`)
+        else if (!kids.includes(r.id)) kids.push(r.id)
       }
+      // Every named child must be found: a parent link is never issued for only some of them.
       if (errors.length) { out.push({ role, name, code: '', error: errors[0] }); continue }
       invite.parentOf = kids
-      out.push({ role, name, code: inv, ...(kids.length || !(p.children ?? []).length ? {} : { error: 'No matching child found yet; you can still invite them.' }) })
+      out.push({ role, name, code: inv })
     } else out.push({ role, name, code: inv })
     batch.set(db.doc(`invites/${inv}`), invite)
   }
@@ -144,12 +183,22 @@ export const inviteInfo = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds: 1
   const c = clip(req.data?.code, 20).toUpperCase()
   const inv = await getFirestore().doc(`invites/${c}`).get()
   if (!inv.exists) throw new HttpsError('not-found', 'This invite link is not valid.')
+  // A replaced link reveals nothing about the person or academy.
+  if (inv.get('replacedBy')) throw new HttpsError('already-exists', REPLACED_MSG)
   const academy = await getFirestore().doc(`academies/${inv.get('academyId')}`).get()
   return { academyName: academy.get('name'), name: inv.get('name'), role: inv.get('role') }
 })
 
 export interface ExistingMember { role?: string; academyId?: string; displayName?: string; studentId?: string }
-export interface InviteDoc { academyId: string; role: string; name?: string; studentId?: string; parentOf?: string[]; acceptedUids?: string[] }
+export interface InviteDoc {
+  academyId: string; role: string; name?: string; studentId?: string; parentOf?: string[]; acceptedUids?: string[]
+  /** The owner made a new link for this person: this one is final (spent for everyone). */
+  replacedBy?: string
+  /** Logins retired by a device replacement: they may never use the new link. */
+  retiredUids?: string[]
+}
+const REPLACED_MSG = 'This invite link was already replaced. Ask your academy for your newest link. · 이 초대 링크는 이미 새 링크로 바뀌었어요. 학원에 가장 최근 링크를 요청해 주세요.'
+const DISABLED_MSG = 'This login was turned off by your academy. Ask your academy for a new link. · 학원에서 이 로그인을 사용 중지했어요. 학원에 새 링크를 요청해 주세요.' 
 export type InviteDecision =
   | { kind: 'join' }
   /** link: an existing parent may be linked to this invite's children (the link is theirs: unused or used by them). */
@@ -164,6 +213,9 @@ export type InviteDecision =
  * another parent's invite. Pure, so every role combination can be unit-tested.
  */
 export function inviteDecision(existing: ExistingMember | null, invite: InviteDoc, uid: string, claim?: { role?: string; academyId?: string }): InviteDecision {
+  // A replaced link is final, for the person who used it, an existing member and a new visitor alike; a login retired
+  // by that replacement can't use the new link either.
+  if (invite.replacedBy || (invite.retiredUids ?? []).includes(uid)) return { kind: 'used' }
   const mine = existing?.academyId ? existing : claim?.academyId ? { academyId: claim.academyId, role: claim.role } : null
   const accepted = invite.acceptedUids ?? []
   const spentByOther = accepted.length > 0 && !accepted.includes(uid)
@@ -196,6 +248,11 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
   const d = inv.data() as InviteDoc
   const uid = req.auth.uid
   const claim = { role: req.auth.token.role as string | undefined, academyId: req.auth.token.academyId as string | undefined }
+  // The login itself must still be live: a device the academy replaced (disabled login) can't join or relink with a
+  // token it still holds.
+  const authUser = await getAuth().getUser(uid).catch(() => null)
+  if (!authUser) throw new HttpsError('unauthenticated', 'Sign in first.')
+  if (authUser.disabled) throw new HttpsError('permission-denied', DISABLED_MSG)
 
   // Collect every child record that needs the parent's uid (reads first: Firestore transactions read before writing).
   const parentRefs = async (tx: FirebaseFirestore.Transaction, sids: string[]): Promise<FirebaseFirestore.DocumentReference[]> => {
@@ -225,6 +282,7 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
       : null
     const decision = inviteDecision(existing, invDoc, uid, claim)
     if (decision.kind === 'other-academy') throw new HttpsError('failed-precondition', 'This account already belongs to another academy. · 이 계정은 이미 다른 학원에 속해 있어요.')
+    if (decision.kind === 'used' && invDoc.replacedBy) throw new HttpsError('already-exists', REPLACED_MSG)
     if (decision.kind === 'used') throw new HttpsError('already-exists', 'This invite link was already used. On a new phone or browser, ask your academy for a new link (your history is kept). · 이미 사용된 초대 링크예요. 새 휴대폰이나 브라우저라면 학원에 새 링크를 요청해 주세요 (기록은 그대로 남아요).')
     const sids = invDoc.role === 'parent' ? (invDoc.parentOf ?? []) : []
     const links = sids.length ? await parentRefs(tx, sids) : []
@@ -246,13 +304,15 @@ export const acceptInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds:
   })
 
   // Claims always match the stored profile (for an existing member this only repairs missing claims, never changes a role).
+  // Other custom claims (e.g. an admin flag) are kept; only role, academy and student are set.
+  const keep = { ...(authUser.customClaims ?? {}) }
   if (!result.alreadyMember) {
     await getAuth().setCustomUserClaims(uid, {
-      role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
+      ...keep, role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
     })
   } else if (claim.academyId !== result.academyId || claim.role !== result.role) {
     await getAuth().setCustomUserClaims(uid, {
-      role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
+      ...keep, role: result.role, academyId: result.academyId, ...(result.studentId ? { studentId: result.studentId } : {}),
     })
   }
   return result
@@ -270,41 +330,73 @@ export const reissueInvite = onCall({ enforceAppCheck: APP_CHECK, timeoutSeconds
   const old = clip(req.data?.code, 20).toUpperCase()
   const db = getFirestore()
   const oldRef = db.doc(`invites/${old}`)
-  const snap = await oldRef.get()
-  if (!snap.exists || snap.get('academyId') !== who.academyId) throw new HttpsError('not-found', 'This invite link is not in your academy.')
-  const inv = snap.data() as InviteDoc & { replacedBy?: string }
-  if (inv.replacedBy) throw new HttpsError('failed-precondition', 'This link was already replaced. Use the newest link for this person.')
-  const oldUids = (inv.acceptedUids ?? []).filter((u) => u !== who.uid)
   const fresh = code()
   const now = Timestamp.now()
-  const next: Record<string, unknown> = { academyId: who.academyId, role: inv.role, name: inv.name ?? '', createdAt: now, createdBy: who.uid, acceptedUids: [], replaces: old }
-  if (inv.studentId) next.studentId = inv.studentId
-  if (inv.parentOf) next.parentOf = inv.parentOf
-  // Parent links held by the old login(s): every child record that carries their uid.
-  const sids = inv.role === 'parent' ? (inv.parentOf ?? []) : []
-  const linkRefs: FirebaseFirestore.DocumentReference[] = []
-  for (const sid of sids) {
-    for (const d of PARENT_LINK_DOCS) linkRefs.push(db.doc(`${d}/${sid}`))
-    for (const col of PARENT_LINK_COLLECTIONS) {
-      const s = await db.collection(col).where('academyId', '==', who.academyId).where('studentId', '==', sid).get()
-      s.docs.forEach((x) => linkRefs.push(x.ref))
+  // One transaction: the old link is re-read (two owners pressing "New link" at once, or a family accepting the old
+  // link at that moment, can't both win), exactly one successor is created, and every record the old login(s) could
+  // read is unlinked together with it.
+  const out = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(oldRef)
+    if (!snap.exists || snap.get('academyId') !== who.academyId) throw new HttpsError('not-found', 'This invite link is not in your academy.')
+    const inv = snap.data() as InviteDoc
+    if (inv.replacedBy) throw new HttpsError('failed-precondition', 'This link was already replaced. Use the newest link for this person.')
+    const oldUids = (inv.acceptedUids ?? []).filter((u) => u !== who.uid)
+    // Never retire a login that is staff of this academy (an owner or teacher who opened the link stays as they are).
+    const users = await Promise.all(oldUids.map((u) => tx.get(db.doc(`users/${u}`))))
+    const retire = oldUids.filter((_, i) => !['owner', 'teacher-admin'].includes(String(users[i].get('role') ?? '')))
+    // A parent who joined through separate links for siblings keeps the whole family on the new link: every child
+    // that login was linked to through this academy's parent links (matched by login id, never by name).
+    let sids = inv.role === 'parent' ? [...(inv.parentOf ?? [])] : []
+    if (inv.role === 'parent' && retire.length) {
+      const others = await tx.get(db.collection('invites').where('academyId', '==', who.academyId).where('acceptedUids', 'array-contains-any', retire.slice(0, 30)))
+      for (const d of others.docs) if (d.get('role') === 'parent') sids.push(...((d.get('parentOf') as string[] | undefined) ?? []))
+      sids = [...new Set(sids)]
+    }
+    const linkRefs: FirebaseFirestore.DocumentReference[] = []
+    for (const sid of sids) {
+      for (const d of PARENT_LINK_DOCS) {
+        const r = await tx.get(db.doc(`${d}/${sid}`))
+        if (r.exists && (!r.get('academyId') || r.get('academyId') === who.academyId)) linkRefs.push(r.ref)
+      }
+      for (const col of PARENT_LINK_COLLECTIONS) {
+        const q = await tx.get(db.collection(col).where('academyId', '==', who.academyId).where('studentId', '==', sid))
+        q.docs.forEach((x) => linkRefs.push(x.ref))
+      }
+    }
+    const next: Record<string, unknown> = { academyId: who.academyId, role: inv.role, name: inv.name ?? '', createdAt: now, createdBy: who.uid, acceptedUids: [], replaces: old, retiredUids: [...new Set([...(inv.retiredUids ?? []), ...retire])] }
+    if (inv.studentId) next.studentId = inv.studentId
+    if (sids.length) next.parentOf = sids
+    tx.set(db.doc(`invites/${fresh}`), next)
+    tx.update(oldRef, { replacedBy: fresh, replacedAt: now })
+    for (const uid of retire) {
+      tx.delete(db.doc(`users/${uid}`))
+      for (const ref of linkRefs) tx.update(ref, { parentIds: FieldValue.arrayRemove(uid) })
+    }
+    return { retire, all: next.retiredUids as string[], name: inv.name ?? 'a member' }
+  })
+  // The old device's login: turned off, signed out everywhere and stripped of its academy claims. Each step is
+  // checked; the owner is told honestly if any login could not be turned off (the new link works either way).
+  const auth = getAuth()
+  let signedOut = 0
+  const failed: string[] = []
+  // Every login this person's links ever retired is (re)checked, so making a link again retries an earlier failure.
+  for (const uid of out.all) {
+    try {
+      await auth.updateUser(uid, { disabled: true })
+      await auth.revokeRefreshTokens(uid)
+      await auth.setCustomUserClaims(uid, null)
+      signedOut++
+    } catch (e) {
+      // A login that no longer exists is already gone.
+      if ((e as { code?: string }).code === 'auth/user-not-found') signedOut++
+      else { console.error('[reissueInvite] could not turn off a replaced login', e); failed.push(uid) }
     }
   }
-  // Only records that exist are touched (an update never creates a stub record).
-  const real = (await Promise.all(linkRefs.map((r) => r.get()))).filter((d) => d.exists).map((d) => d.ref)
-  const batch = db.batch()
-  batch.set(db.doc(`invites/${fresh}`), next)
-  batch.update(oldRef, { replacedBy: fresh, replacedAt: now })
-  for (const uid of oldUids) {
-    batch.delete(db.doc(`users/${uid}`))
-    for (const ref of real) batch.update(ref, { parentIds: FieldValue.arrayRemove(uid) })
-  }
-  batch.set(db.collection('staffLog').doc(), { academyId: who.academyId, at: now, who: 'owner', what: `Made a new link for ${inv.name ?? 'a member'} (the old device was signed out)` })
-  await batch.commit()
-  const auth = getAuth()
-  for (const uid of oldUids) {
-    await auth.updateUser(uid, { disabled: true }).catch(() => undefined)
-    await auth.revokeRefreshTokens(uid).catch(() => undefined)
-  }
-  return { code: fresh, signedOut: oldUids.length }
+  await db.collection('staffLog').add({
+    academyId: who.academyId, at: Timestamp.now(), who: 'owner',
+    what: failed.length
+      ? `Made a new link for ${out.name}; ${failed.length} old login(s) could not be turned off yet (make the link again to retry)`
+      : out.all.length ? `Made a new link for ${out.name} (the old device was signed out)` : `Made a new link for ${out.name}`,
+  })
+  return { code: fresh, signedOut: out.retire.length - failed.filter((u) => out.retire.includes(u)).length, failedSignOut: failed.length }
 })

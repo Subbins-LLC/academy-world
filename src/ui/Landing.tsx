@@ -6,6 +6,7 @@ import { useSession } from '../lib/session'
 import { SignIn } from '../setup/SignIn'
 import { Signup } from '../setup/Signup'
 import { PublicFooter, PublicHeader, useDocumentScroll } from './PublicShell'
+import { sessionGet, sessionRemove, sessionSet } from '../lib/storage'
 
 // Every claim on this page is either measured in the app (BUILD_LOG.md: reply time, report speed, safety suite),
 // a cited source (teacher talk time, OECD TALIS 2024; see README "What an academy gains"), or plain arithmetic the
@@ -285,11 +286,11 @@ export function Landing() {
   const enter = async (r: DemoRole, autoLesson = false) => {
     setBusy(r)
     setError(false)
-    if (autoLesson) sessionStorage.setItem('aw:autoGuide', '1')
+    if (autoLesson) sessionSet('aw:autoGuide', '1')
     try {
       await enterAsDemo(r)
     } catch {
-      if (autoLesson) sessionStorage.removeItem('aw:autoGuide')
+      if (autoLesson) sessionRemove('aw:autoGuide')
       setError(true)
       setBusy(null)
     }
@@ -299,8 +300,8 @@ export function Landing() {
   const [closed, setClosed] = useState(() => new URLSearchParams(location.search).has('closed'))
   const [closedPartial, setClosedPartial] = useState(() => {
     if (!new URLSearchParams(location.search).has('closed')) return false
-    const v = sessionStorage.getItem('aw:closedPartial') === '1'
-    sessionStorage.removeItem('aw:closedPartial')
+    const v = sessionGet('aw:closedPartial') === '1'
+    sessionRemove('aw:closedPartial')
     return v
   })
   const guide = GUIDE_INTRO[lang === 'ko' ? 'ko' : 'en']

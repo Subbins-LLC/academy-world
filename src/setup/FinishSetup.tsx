@@ -7,12 +7,13 @@ import { useSession } from '../lib/session'
 import { Logo } from '../ui/PublicShell'
 import { createAcademy } from './Signup'
 import { deviceTz } from '../../functions/src/kst'
+import { sessionGet, sessionRemove } from '../lib/storage'
 
 // Signed in, but no academy yet: the login was made and the "create academy" step failed (no connection, the
 // browser couldn't be verified, a timeout). Or the profile couldn't load at all. Never an empty campus.
 
 /** The sign-up form is still creating the academy (a flag older than a minute is a leftover from a reload). */
-const stillCreating = () => Date.now() - Number(sessionStorage.getItem('creating') ?? 0) < 60_000
+const stillCreating = () => Date.now() - Number(sessionGet('creating') ?? 0) < 60_000
 
 const TEXT = {
   en: {
@@ -51,15 +52,15 @@ export function FinishSetup() {
   const { refresh, profileError } = useSession()
   const saved = (() => {
     try {
-      return JSON.parse(sessionStorage.getItem('pendingAcademy') ?? '{}') as { academyName?: string; ownerName?: string }
+      return JSON.parse(sessionGet('pendingAcademy') ?? '{}') as { academyName?: string; ownerName?: string }
     } catch {
       return {}
     }
   })()
   const [f, setF] = useState({ academyName: saved.academyName ?? '', ownerName: saved.ownerName ?? auth.currentUser?.displayName ?? '' })
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(() => sessionStorage.getItem('pendingError'))
-  const [tries, setTries] = useState(() => (sessionStorage.getItem('pendingError') ? 1 : 0))
+  const [err, setErr] = useState<string | null>(() => sessionGet('pendingError'))
+  const [tries, setTries] = useState(() => (sessionGet('pendingError') ? 1 : 0))
   // The sign-up form may still be creating the academy (the login exists a moment before the academy does).
   const [handoff, setHandoff] = useState(stillCreating)
   useEffect(() => {
@@ -67,7 +68,7 @@ export function FinishSetup() {
     const id = setInterval(() => {
       if (stillCreating()) return
       setHandoff(false)
-      const pending = sessionStorage.getItem('pendingError')
+      const pending = sessionGet('pendingError')
       if (pending) (setErr(pending), setTries(1))
     }, 250)
     return () => clearInterval(id)
@@ -85,7 +86,7 @@ export function FinishSetup() {
     setErr(null)
     try {
       await createAcademy({ academyName: f.academyName.trim(), ownerName: f.ownerName.trim(), timezone: deviceTz() })
-      sessionStorage.removeItem('pendingAcademy')
+      sessionRemove('pendingAcademy')
       await refresh()
     } catch (e) {
       setErr(friendlyError(e, t))
@@ -95,6 +96,22 @@ export function FinishSetup() {
   }
   const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-orange-400'
   const ok = f.academyName.trim().length > 1 && f.ownerName.trim().length > 0
+  // A one-click (invite) login that isn't linked to any academy: never ask a family to "set up an academy".
+  if (auth.currentUser?.isAnonymous && !profileError) {
+    const ko = lang === 'ko'
+    return (
+      <div data-testid="guest-no-academy" className="flex min-h-full items-center justify-center bg-[#0f1430] p-5">
+        <div className="w-[min(440px,100%)] rounded-2xl bg-white p-6 text-slate-800 shadow-2xl">
+          <div className="mb-4 flex items-center gap-2 font-extrabold"><Logo /> Academy World</div>
+          <h1 className="text-xl font-bold">{ko ? '이 기기는 아직 학원에 연결되지 않았어요' : 'This device isn’t linked to an academy yet'}</h1>
+          <p className="mt-1 text-sm text-slate-600">{ko ? '학원에서 받은 초대 링크나 QR 카드를 다시 열어 주세요. 링크가 이미 사용되었다면 학원에 새 링크를 요청하세요.' : 'Open the invite link or QR card from your academy again. If the link was already used, ask your academy for a new one.'}</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button data-testid="guest-home" onClick={() => void (auth.currentUser?.delete() ?? Promise.resolve()).catch(() => signOut(auth)).finally(() => location.assign('/'))} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-white">{ko ? '홈으로' : 'Go to the home page'}</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div data-testid="finish-setup" className="flex min-h-full items-center justify-center bg-[#0f1430] p-5">

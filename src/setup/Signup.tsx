@@ -6,6 +6,7 @@ import { auth, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { deviceTz } from '../../functions/src/kst'
+import { sessionRemove, sessionSet } from '../lib/storage'
 
 export const createAcademy = httpsCallable<{ academyName: string; ownerName: string; timezone?: string }, { academyId: string }>(functions, 'createAcademy')
 
@@ -21,21 +22,21 @@ export function Signup({ onCancel }: { onCancel: () => void }) {
     setErr(null)
     // Once the login exists the app shows FinishSetup (this form unmounts), so the outcome of the academy step is
     // handed over through sessionStorage: "creating" while it runs, "pendingError" if it fails.
-    sessionStorage.setItem('pendingAcademy', JSON.stringify({ academyName: f.academyName, ownerName: f.ownerName }))
-    sessionStorage.removeItem('pendingError')
-    sessionStorage.setItem('creating', String(Date.now()))
+    sessionSet('pendingAcademy', JSON.stringify({ academyName: f.academyName, ownerName: f.ownerName }))
+    sessionRemove('pendingError')
+    sessionSet('creating', String(Date.now()))
     try {
       if (!auth.currentUser) await createUserWithEmailAndPassword(auth, f.email.trim(), f.password)
       await createAcademy({ academyName: f.academyName, ownerName: f.ownerName, timezone: deviceTz() })
-      sessionStorage.removeItem('pendingAcademy')
+      sessionRemove('pendingAcademy')
       await refresh()
     } catch (e) {
       const m = friendlyError(e, t)
-      sessionStorage.setItem('pendingError', m)
+      sessionSet('pendingError', m)
       setErr(m)
       setBusy(false)
     } finally {
-      sessionStorage.removeItem('creating')
+      sessionRemove('creating')
     }
   }
   const field = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-orange-400'

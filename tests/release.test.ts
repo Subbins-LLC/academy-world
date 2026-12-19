@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { calcPricing, parseField } from '../src/lib/pricingCalc'
-import { inviteDecision, resolveChild, resolveClass, PARENT_LINK_COLLECTIONS, PARENT_LINK_DOCS } from '../functions/src/accounts'
+import { createAcademyRefusal, currencyForTimezone, inviteDecision, resolveChild, resolveClass, PARENT_LINK_COLLECTIONS, PARENT_LINK_DOCS } from '../functions/src/accounts'
+import { csvFields, isClockTime, parseCsv } from '../src/setup/csv'
+import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -347,5 +349,76 @@ describe('plan & billing and pilot results: the subscription math the owner sees
     expect(speakingSeconds([{ who: 'student', spokeMs: 999_999 }], 3)).toBe(60)
     expect(speakingSeconds([{ who: 'student', spokeMs: 60_000 }, { who: 'student', spokeMs: 60_000 }], 1)).toBe(60)
     expect(speakingSeconds('nonsense', 2)).toBe(0)
+  })
+})
+
+describe('accounts: replaced links, academy creation, CSV import (release pass)', () => {
+  const inv = { academyId: 'a', role: 'parent', parentOf: ['s1'], acceptedUids: ['oldParent'] }
+  it('a replaced link is spent for the original login, an existing parent and a new visitor', () => {
+    const replaced = { ...inv, replacedBy: 'NEW123' }
+    expect(inviteDecision(null, replaced, 'oldParent', { role: 'parent', academyId: 'a' }).kind).toBe('used')
+    expect(inviteDecision({ role: 'parent', academyId: 'a' }, replaced, 'otherParent').kind).toBe('used')
+    expect(inviteDecision(null, replaced, 'newcomer').kind).toBe('used')
+  })
+  it('a login retired by a replacement cannot use the new link, even with its old claims', () => {
+    const fresh = { academyId: 'a', role: 'parent', parentOf: ['s1', 's2'], acceptedUids: [], retiredUids: ['oldParent'] }
+    expect(inviteDecision(null, fresh, 'oldParent', { role: 'parent', academyId: 'a' }).kind).toBe('used')
+    expect(inviteDecision(null, fresh, 'newDevice').kind).toBe('join')
+  })
+  it('only a signed-in email account without an academy may create one', () => {
+    expect(createAcademyRefusal({ provider: 'anonymous', email: null })).toMatch(/email and password/)
+    expect(createAcademyRefusal({ provider: 'password', email: null })).toMatch(/email and password/)
+    expect(createAcademyRefusal({ provider: 'password', email: 'o@x.test', claimAcademyId: 'a' })).toMatch(/already belong/)
+    expect(createAcademyRefusal({ provider: 'password', email: 'o@x.test' }, 'a')).toMatch(/already belong/)
+    expect(createAcademyRefusal({ provider: 'password', email: 'o@x.test' })).toBeNull()
+  })
+  it('a new academy starts in won in Seoul and US dollars elsewhere', () => {
+    expect(currencyForTimezone('Asia/Seoul')).toBe('KRW')
+    expect(currencyForTimezone('America/Boise')).toBe('USD')
+  })
+  it('CSV: quoted commas, known roles only, names required, line numbers kept', () => {
+    expect(csvFields('parent, "Kim, Minji", "Jiho ""JJ"" Kim"')).toEqual(['parent', 'Kim, Minji', 'Jiho "JJ" Kim'])
+    const r = parseCsv('role,name,class\nstudent, Jiho Kim, Starfish\nother, Sam, Starfish\nparent,,Jiho Kim\nteacher, Mr. Lee\nparent, "Park, Ana", Jiho Kim; ;Mina')
+    expect(r.people.map((p) => p.role)).toEqual(['student', 'teacher', 'parent'])
+    expect(r.people[2]).toEqual({ role: 'parent', name: 'Park, Ana', children: ['Jiho Kim', 'Mina'] })
+    expect(r.errors).toEqual([
+      { line: 3, text: 'other, Sam, Starfish', why: 'role' },
+      { line: 4, text: 'parent,,Jiho Kim', why: 'name' },
+    ])
+    const many = parseCsv(Array.from({ length: 201 }, (_, i) => `student, S${i}, A`).join('\n'))
+    expect(many.people).toHaveLength(200)
+    expect(many.errors).toEqual([{ line: 201, text: 'student, S200, A', why: 'tooMany' }])
+  })
+  it('class times must be real HH:mm times', () => {
+    expect(isClockTime('16:00')).toBe(true)
+    expect(isClockTime('00:00')).toBe(true)
+    expect(isClockTime('')).toBe(false)
+    expect(isClockTime('24:00')).toBe(false)
+    expect(isClockTime('7:5')).toBe(false)
+  })
+})
+
+describe('addresses and stored preferences never crash the app (release pass)', () => {
+  it('only real invite codes open the join page; anything else under /join is an invalid invite', () => {
+    expect(matchJoin('/join/ABC123')).toEqual({ code: 'ABC123' })
+    expect(matchJoin('/join/abc123')).toEqual({ code: 'abc123' })
+    expect(matchJoin('/join')).toEqual({ code: '' })
+    expect(matchJoin('/join/')).toEqual({ code: '' })
+    expect(matchJoin('/join/ABC123/extra')).toEqual({ code: '' })
+    expect(matchJoin('/join/AB')).toEqual({ code: '' })
+    expect(matchJoin('/joinery')).toBeNull()
+    expect(matchJoin('/pricing')).toBeNull()
+  })
+  it('a malformed #hash decodes safely', () => {
+    expect(hashId('#100%')).toBe('100%')
+    expect(hashId('#roi')).toBe('roi')
+    expect(hashId('#%ED%95%9C')).toBe('한')
+  })
+  it('a stored language like en-US or ko-KR maps to a supported one', () => {
+    expect(normalizeLang('en-US')).toBe('en')
+    expect(normalizeLang('ko-KR')).toBe('ko')
+    expect(normalizeLang('ko')).toBe('ko')
+    expect(normalizeLang(null)).toBe('en')
+    expect(normalizeLang('korean?')).toBe('en')
   })
 })

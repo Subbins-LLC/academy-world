@@ -13,11 +13,14 @@ service cloud.firestore {
     function inAcademy(a) { return signedIn() && request.auth.token.academyId == a; }
     function isStaff(a) { return inAcademy(a) && role() in ['owner', 'teacher-admin']; }
     function isOwner(a) { return inAcademy(a) && role() == 'owner'; }
+    // The login still has a profile: a device the academy replaced ("New link") loses its profile at once, so its
+    // still-unexpired token can't keep reading the student's records.
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
 
     // A record about one student: academy staff, that student, or that student's own parents.
     function canReadStudentRecord(d) {
       return isStaff(d.academyId)
-        || (inAcademy(d.academyId) && role() == 'student' && request.auth.token.studentId == d.studentId)
+        || (inAcademy(d.academyId) && role() == 'student' && request.auth.token.studentId == d.studentId && hasProfile())
         || (inAcademy(d.academyId) && role() == 'parent' && request.auth.uid in d.parentIds);
     }
 

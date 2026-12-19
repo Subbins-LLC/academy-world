@@ -14,6 +14,9 @@ const claims = {
   parent1: { role: 'parent', academyId: A }, // parent of s01 and s02
   parent2: { role: 'parent', academyId: A }, // parent of s03
   student1: { role: 'student', academyId: A, studentId: 's01' },
+  // The same student's old device after the owner made a new link: its token still carries the claims, but its
+  // profile was removed.
+  replacedStudent: { role: 'student', academyId: A, studentId: 's01' },
   otherOwner: { role: 'owner', academyId: B },
   demoOwner: { role: 'owner', academyId: 'demo-locked' },
 }
@@ -33,6 +36,7 @@ beforeAll(async () => {
     await setDoc(doc(db, 'academies', 'demo-locked'), { name: 'Shared Demo', demoLocked: true })
     await setDoc(doc(db, 'classes', 'demo-c1'), { academyId: 'demo-locked', name: 'Eagles', currentUnitId: 'u1' })
     await setDoc(doc(db, 'users/parent1'), { role: 'parent', academyId: A })
+    await setDoc(doc(db, 'users/student1'), { role: 'student', academyId: A, studentId: 's01' })
     await setDoc(doc(db, 'users/parent2'), { role: 'parent', academyId: A })
     for (const [id, p] of [['s01', 'parent1'], ['s02', 'parent1'], ['s03', 'parent2']] as const) {
       await setDoc(doc(db, 'students', id), { ...rec(id, [p]), name: id, classId: id === 's03' ? 'class-b' : 'class-a' })
@@ -219,6 +223,12 @@ describe('students', () => {
     await assertFails(getDoc(doc(db, 'memory/s02')))
     await assertFails(getDoc(doc(db, 'students/s03')))
     await assertFails(updateDoc(doc(db, 'memory/s01'), { mistakes: [] }))
+  })
+  it("a replaced student device (no profile) can't keep reading the student's records with its old token", async () => {
+    const db = as('replacedStudent')
+    await assertFails(getDoc(doc(db, 'memory/s01')))
+    await assertFails(getDoc(doc(db, 'students/s01')))
+    await assertFails(getDoc(doc(db, 'reports/s01_2026-W51')))
   })
   it("student sees their own class's group class, never another class's transcript", async () => {
     const db = as('student1')

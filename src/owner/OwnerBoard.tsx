@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DAY, addLocalDays, dayStart, dow, label, monthId, monthStart, weekId, weekStart, zoneName } from '../../functions/src/kst'
 import { TEACHERS, isTeacherId } from '../../functions/src/teachers'
 import { db, functions } from '../lib/firebase'
-import { useAcademy } from '../lib/academy'
+import { effectiveCurrency, useAcademy } from '../lib/academy'
 import { useT } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import { PracticeBoard } from '../habits/Habits'
@@ -177,7 +177,7 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
   const studentCount = students.docs.length
   // The Academy World subscription (paid to Subbins LLC), and what the pilot did from real records.
   const planData = usePlanData(a)
-  const plan = planFor(planData.createdAt, now, studentCount, academy.currency ?? (academy.demo ? 'KRW' : 'USD'))
+  const plan = planFor(planData.createdAt, now, studentCount, effectiveCurrency(academy))
   const pilot = pilotNumbers(planData.createdAt, now, lessons.docs, reportsAll.docs, trials.docs)
 
   return (

@@ -1,4 +1,5 @@
 // One place that turns an error into a sentence a parent, teacher or child can read, in their language.
+import { localGet } from './storage'
 // No "Firebase:" prefixes, no "(auth/…)" or "[404]" codes on screen.
 type T = (k: 'errEmailInUse' | 'errBadEmail' | 'errWeakPassword' | 'errWrongPassword' | 'errNetwork' | 'errTooMany' | 'errGeneric' | 'errVerify') => string
 
@@ -17,7 +18,7 @@ const AUTH: Record<string, Parameters<T>[0]> = {
 export function pickLang(msg: string): string {
   const parts = msg.split(' · ')
   if (parts.length !== 2 || !/[가-힣]/.test(parts[1])) return msg
-  const ko = (localStorage.getItem('lang') || document.documentElement.lang) === 'ko'
+  const ko = /^ko/i.test(localGet('lang') || document.documentElement.lang || '')
   return (ko ? parts[1] : parts[0]).trim()
 }
 

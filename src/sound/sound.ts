@@ -2,20 +2,21 @@
 // so the app feels responsive without sounding like a toy. One mute button controls everything; the choice is remembered.
 
 import { useSyncExternalStore } from 'react'
+import { localGet, localSet } from '../lib/storage'
 
 export type SoundName = 'bell' | 'correct' | 'click' | 'door' | 'wrong' | 'stepGrass' | 'stepCarpet'
 
 /** Storage can be denied (private modes, strict settings): never let that break sound or the page. */
 function readPref(key: string): string | null {
   try {
-    return localStorage.getItem(key)
+    return localGet(key)
   } catch {
     return null
   }
 }
 function writePref(key: string, v: string) {
   try {
-    localStorage.setItem(key, v)
+    localSet(key, v)
   } catch {
     /* kept in memory for this visit */
   }

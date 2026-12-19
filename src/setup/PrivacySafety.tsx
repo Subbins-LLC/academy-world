@@ -8,6 +8,7 @@ import { signOut } from 'firebase/auth'
 import { friendlyError } from '../lib/errors'
 import { auth, db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { sessionSet } from '../lib/storage'
 
 type Doc = DocumentData & { id: string }
 const exportFn = httpsCallable<{ studentId: string }, unknown>(functions, 'exportStudent')
@@ -91,7 +92,7 @@ export function PrivacySafety() {
     setClosing({ ...closing, busy: true })
     try {
       const r = await closeFn({ confirmName: closing.typed })
-      if ((r.data.authFailed ?? 0) > 0) sessionStorage.setItem('aw:closedPartial', '1')
+      if ((r.data.authFailed ?? 0) > 0) sessionSet('aw:closedPartial', '1')
       await signOut(auth).catch(() => undefined) // the login no longer exists
       location.href = '/?closed=1'
     } catch (e) {
