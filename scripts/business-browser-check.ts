@@ -102,6 +102,14 @@ try {
   await owner.waitForFunction(() => (window as unknown as { __academy?: unknown }).__academy, null, { timeout: 30000 })
   await owner.locator('[data-testid=hud-owner-board]').click()
   check(await until(owner, async () => (await owner.locator('[data-testid=activation-received]').count()) > 0, 20000), 'after a reload the board still shows the request as received')
+  // A second judge on the shared demo can press it too: the reset is local, the request stays one record with its date.
+  const firstAt = (await db.doc('activationRequests/sunshine').get()).get('requestedAt')?.toMillis?.()
+  await owner.locator('[data-testid=activation-demo-reset]').click()
+  check(await until(owner, async () => (await owner.locator('[data-testid=request-activation]').count()) > 0, 5000), 'shared demo: "reset button to test again" shows the button again')
+  await owner.locator('[data-testid=request-activation]').click()
+  check(await until(owner, async () => (await owner.locator('[data-testid=activation-received]').count()) > 0, 15000), 'pressing it again shows the existing receipt')
+  const after = await db.collection('activationRequests').where('academyId', '==', 'sunshine').get()
+  check(after.size === 1 && after.docs[0].get('requestedAt')?.toMillis?.() === firstAt, 'still one request with the original date (nothing duplicated, nothing charged)')
 
   // ---------- Admin-only list ----------
   await owner.goto(`${BASE}/admin`)

@@ -6,6 +6,8 @@ import { httpsCallable } from 'firebase/functions'
 import { useEffect, useState } from 'react'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
+import { useAcademy } from '../lib/academy'
+import { friendlyError } from '../lib/errors'
 import { formatPlanMoney, planFor, PILOT_DAYS, type PlanView } from '../../functions/src/plan'
 
 type Doc = DocumentData & { id: string }
@@ -37,11 +39,15 @@ export function usePlanData(academyId: string) {
 }
 
 export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; request: { requestedAt: number } | null; loaded: boolean }) {
-  const { lang } = useT()
+  const { lang, t } = useT()
   const ko = lang === 'ko'
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [justSent, setJustSent] = useState(false)
+  // Shared demo only: every judge can press the button themselves. Hiding the stored receipt is local to this
+  // screen; pressing again calls the same idempotent request, which keeps the first request and its date.
+  const demo = useAcademy().demo
+  const [demoReset, setDemoReset] = useState(false)
   const money = (n: number) => formatPlanMoney(n, plan.currency)
   const ask = async () => {
     setBusy(true)
@@ -49,14 +55,15 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
     try {
       await requestActivationFn({})
       setJustSent(true)
+      setDemoReset(false)
     } catch (e) {
       console.error(e)
-      setErr(ko ? '요청을 보내지 못했어요. 다시 시도해 주세요.' : "Couldn't send the request. Please try again.")
+      setErr(friendlyError(e, t))
     } finally {
       setBusy(false)
     }
   }
-  const received = justSent || request
+  const received = justSent || (request && !demoReset)
   const rows: [string, string, string][] = [
     ['plan-name', ko ? '현재 요금제' : 'Current plan', plan.plan === 'pilot' ? (ko ? `무료 파일럿 (${PILOT_DAYS}일)` : `Free pilot (${PILOT_DAYS} days)`) : (ko ? '무료 파일럿 종료' : 'Free pilot ended')],
     ['plan-days', ko ? '남은 기간' : 'Days left', ko ? `${plan.daysLeft}일` : `${plan.daysLeft} day${plan.daysLeft === 1 ? '' : 's'}`],
@@ -81,6 +88,11 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
           <div data-testid="activation-received" role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
             ✓ {ko ? '요청이 접수됐어요. Subbins에서 연락드릴게요.' : 'Request received, Subbins will contact you.'}
             {request?.requestedAt ? <span className="ml-1 font-normal text-emerald-700">({new Date(request.requestedAt).toLocaleDateString(ko ? 'ko-KR' : 'en-US')})</span> : null}
+            {demo && (
+              <button data-testid="activation-demo-reset" onClick={() => (setDemoReset(true), setJustSent(false))} className="mt-1 block text-xs font-normal text-emerald-900 underline">
+                {ko ? '공유 데모: 다시 눌러 테스트하기' : 'Shared demo: reset button to test again'}
+              </button>
+            )}
           </div>
         ) : (
           <button data-testid="request-activation" disabled={busy || !loaded} onClick={() => void ask()}
