@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs'
 import { chromium, type Page } from 'playwright-core'
 import { resetCurrentUnits } from './lib/resetUnits'
+import { headless, chromeArgs, withDebugToken } from './lib/launch'
 
 const URL = (process.env.APP_URL ?? 'http://localhost:5173') + '/?e2e=1'
 const OUT = process.argv[2] ?? 'screenshots'
@@ -23,11 +24,11 @@ const until = async (p: Page, fn: () => Promise<boolean>, ms = 15000) => {
 const phase = (p: Page) => p.getAttribute('[data-testid=lesson-phase]', 'data-phase').catch(() => null)
 
 await resetCurrentUnits() // start from the seeded current units, whatever ran before
-const browser = await chromium.launch({
+const browser = withDebugToken(await chromium.launch({
   channel: 'chrome',
-  headless: true,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
-})
+  headless,
+  args: chromeArgs,
+}))
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors: string[] = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -103,11 +104,11 @@ try {
   {
     await page.close()
     await browser.close()
-    const b2 = await chromium.launch({
+    const b2 = withDebugToken(await chromium.launch({
       channel: 'chrome',
-      headless: true,
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
-    })
+      headless,
+      args: chromeArgs,
+    }))
     const ctx = await b2.newContext({ viewport: { width: 1280, height: 720 } })
     const p = await ctx.newPage()
     const noVoiceErrs: string[] = []

@@ -3,6 +3,7 @@
 // Run: npm run check:sell [screenshot dir]
 import { mkdirSync } from 'node:fs'
 import { chromium, devices, firefox, webkit, type Page } from 'playwright-core'
+import { headless, chromeArgs, withDebugToken } from './lib/launch'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
 const OUT = process.argv[2] ?? 'screenshots/sell'
@@ -121,7 +122,7 @@ async function coveredMedia(p: Page) {
 
 const wk = await webkit.launch()
 const ff = await firefox.launch()
-const cr = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const cr = withDebugToken(await chromium.launch({ channel: 'chrome', headless, args: chromeArgs }))
 try {
   // ---------- Public pages: iPhone SE, iPhone 15, iPad (WebKit) and a laptop (Chrome), English and Korean ----------
   const targets = [

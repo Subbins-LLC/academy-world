@@ -223,7 +223,27 @@ export function Landing() {
   const [error, setError] = useState(false)
   const [tab, setTab] = useState(0)
   const [reduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  const [saveData] = useState(() => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData))
+  const [saveData] = useState(() => Boolean((navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection?.saveData))
+  // Slow or data-saving connections get the still picture only (the 3.4 MB loop is not worth the wait).
+  const [slowNet] = useState(() => /^(slow-2g|2g|3g)$/.test((navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType ?? ''))
+  // The hero loop loads after first paint (or on first interaction), so the page is usable before the video arrives.
+  const [heroVideo, setHeroVideo] = useState(false)
+  useEffect(() => {
+    if (reduced || saveData || slowNet || heroVideo) return
+    const start = () => setHeroVideo(true)
+    const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+    const id = idle ? idle(start, { timeout: 2500 }) : window.setTimeout(start, 1200)
+    window.addEventListener('pointerdown', start, { once: true })
+    window.addEventListener('keydown', start, { once: true })
+    window.addEventListener('scroll', start, { once: true, passive: true })
+    return () => {
+      const cancel = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback
+      if (idle && cancel) cancel(id as number); else clearTimeout(id as number)
+      window.removeEventListener('pointerdown', start)
+      window.removeEventListener('keydown', start)
+      window.removeEventListener('scroll', start)
+    }
+  }, [reduced, saveData, slowNet, heroVideo])
   const dialogRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
   // /?start=1 (from the pricing page) opens the free-pilot sign-up straight away.
@@ -345,7 +365,7 @@ export function Landing() {
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400/80" /><span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
                 <span className="ml-auto truncate rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">academy-world-subbins.web.app</span>
               </div>
-              {reduced || saveData
+              {reduced || saveData || slowNet || !heroVideo
                 ? <img src="/media/hero.jpg" alt={c.heroNote} width={1280} height={800} className="aspect-[16/10] w-full object-cover" />
                 : <video src="/media/hero.mp4" poster="/media/hero.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={c.heroNote} className="aspect-[16/10] w-full object-cover" />}
             </div>

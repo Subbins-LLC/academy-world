@@ -167,6 +167,11 @@ habits, look and sound, group class, the three teachers on a touch screen, prici
 feature audit, an accounts/invitation check, and a device check that lays out every main screen at phone, tablet and desktop sizes. Unit tests: 110. Rules tests: 28. Safety suite: 31 prompts.
 Headless Chrome has no microphone or voices, so the checks type; voice needs a quick manual check in Chrome.
 
+The same checks can run against the live site (`npm run live:lesson`, `live:pricing`, `live:sell`, `live:devices`). The live
+functions enforce App Check, and reCAPTCHA Enterprise refuses automated headless Chrome with a 403, so live headless runs need
+a registered App Check debug token in the `APPCHECK_DEBUG_TOKEN` environment variable (created for this project on Dec 19 and
+not committed; revoke it after judging). Without it, `HEADED=1` opens a normal Chrome window, which gets a real token.
+
 ## Architecture
 
 - **Client:** Vite + React + TypeScript, React Three Fiber for the campus, Tailwind. The 3D world is lazy-loaded.

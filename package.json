@@ -39,7 +39,11 @@
     "check:abuse": "tsx scripts/abuse-check.ts",
     "check:accounts": "tsx scripts/accounts-check.ts",
     "check:sell": "tsx scripts/sell-browser-check.ts",
-    "check:release": "tsx scripts/release-browser-check.ts"
+    "check:release": "tsx scripts/release-browser-check.ts",
+    "live:lesson": "APP_URL=https://academy-world-subbins.web.app tsx scripts/lesson-browser-check.ts",
+    "live:pricing": "APP_URL=https://academy-world-subbins.web.app tsx scripts/pricing-browser-check.ts",
+    "live:sell": "APP_URL=https://academy-world-subbins.web.app tsx scripts/sell-browser-check.ts",
+    "live:devices": "APP_URL=https://academy-world-subbins.web.app tsx scripts/devices-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

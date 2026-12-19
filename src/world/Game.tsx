@@ -335,7 +335,6 @@ export function Game() {
           <FurnitureView />
           <TeacherCharacter look={teacherShown(myTeacherId).look} pos={myStation.pos} room={myStation.room} active={canLesson} />
           <PraiseSparkles at={[myStation.pos[0], 1.45, myStation.pos[1] + 0.15]} burstAt={praise} />
-          <OfficeStaff />
           <Player target={target} onRoomChange={setRoom} closeup={lessonActive} cosmetic={cosmetic} />
           <SceneReady onReady={markReady} />
           {/* Live wall screens: the owner's room and the teacher's room are worth walking into. */}
@@ -348,8 +347,14 @@ export function Game() {
           <ChildWall lang={lang} academyId={profile?.academyId ?? ''} parentUid={role === 'parent' ? profile?.uid ?? null : null}
             position={[CHILD_WALL.x, 1.5, 10.17]} rotY={0} width={CHILD_WALL.width} />
         </Suspense>
-        {/* The other classes' teachers load in the background: the campus is ready without waiting for them. */}
-        {(Object.keys(TEACHER_STATIONS) as TeacherId[]).filter((id) => id !== myTeacherId).map((id) => (
+        {/* Everyone else (front desk, billing, the other classes' teachers) loads after the campus is already on screen,
+            so the first view only waits for the student, her own teacher and the furniture. */}
+        {sceneReady && (
+          <Suspense fallback={null}>
+            <OfficeStaff />
+          </Suspense>
+        )}
+        {sceneReady && (Object.keys(TEACHER_STATIONS) as TeacherId[]).filter((id) => id !== myTeacherId).map((id) => (
           <Suspense key={id} fallback={null}>
             <TeacherCharacter look={teacherShown(id).look} pos={TEACHER_STATIONS[id].pos} room={TEACHER_STATIONS[id].room} active={false} />
           </Suspense>

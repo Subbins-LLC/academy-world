@@ -211,4 +211,6 @@ export function WalkingCharacter({ name, height, walkRef, talkingRef, cosmetic, 
   return <primitive object={rig.root} scale={scale} />
 }
 
-for (const n of ['ms-kim', 'luna', 'max', 'sunny', 'ben', 'student'] as const) useGLTF.preload(CHARACTER_URL(n))
+// Only the student and the teachers are fetched up front; front-desk staff, billing and other classes' teachers
+// load once the campus is on screen (see Game.tsx), which keeps the first load light on slower connections.
+for (const n of ['ms-kim', 'student'] as const) useGLTF.preload(CHARACTER_URL(n))

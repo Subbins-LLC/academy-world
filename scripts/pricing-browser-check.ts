@@ -6,6 +6,7 @@ import { initializeApp as adminApp } from 'firebase-admin/app'
 import { getFirestore as adminDb } from 'firebase-admin/firestore'
 import { chromium, type Page } from 'playwright-core'
 import { KST, kstDayStart } from '../functions/src/kst'
+import { withDebugToken } from './lib/launch'
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
@@ -29,7 +30,7 @@ const monthStart = kstDayStart(Date.now()) - (new Date(Date.now() + 9 * 3600_000
 const lessons = await db.collection('lessons').where('academyId', '==', 'sunshine').get()
 const expectedMinutes = lessons.docs.filter((d) => (d.get('date')?.toMillis?.() ?? 0) >= monthStart).reduce((n, d) => n + (Number(d.get('minutes')) || 0), 0)
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const browser = withDebugToken(await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }))
 try {
   // Landing and pricing, both languages
   const p = await browser.newPage({ viewport: { width: 1280, height: 900 } })

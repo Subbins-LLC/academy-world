@@ -5,6 +5,7 @@
 // Run: npm run check:devices [screenshot dir]
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { headless, chromeArgs, withDebugToken } from './lib/launch'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
 const OUT = process.argv[2] ?? 'screenshots/devices'
@@ -95,7 +96,7 @@ async function newPage(browser: Browser, d: Device) {
   return { ctx, page, errors }
 }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const browser = withDebugToken(await chromium.launch({ channel: 'chrome', headless, args: chromeArgs }))
 const tiny: Record<string, string[]> = {}
 try {
   for (const d of DEVICES) {
