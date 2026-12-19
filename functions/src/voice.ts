@@ -265,6 +265,8 @@ function elevenFailed(e: unknown): never {
 }
 /** Time allowed for ElevenLabs to produce its first audio before falling back (keeps replies under ~2 s). */
 const ELEVEN_FIRST_MS = Number(process.env.ELEVENLABS_FIRST_MS) || 1200
+/** Time allowed to open the stream (client ready, request accepted) before the first-audio clock starts. */
+const ELEVEN_OPEN_MS = Number(process.env.ELEVENLABS_OPEN_MS) || 2500
 // A slow first byte is not an outage: live on Dec 18 one 1.2 s first byte paused ElevenLabs for a whole minute and
 // switched every lesson's voice to Chirp 3 HD. A slow sentence now falls back for that sentence only (the caller
 // asks Chirp directly for it); only ELEVEN_SLOW_LIMIT slow sentences in a row count as an outage. Hard errors
@@ -295,13 +297,13 @@ function elevenRequest(text: string, rate: number | undefined, outputFormat: 'pc
 /** One sentence as base64 PCM chunks (24 kHz, 16-bit mono): first chunk at once, then ~0.25 s batches. */
 async function* elevenStream(text: string, voice: string, rate?: number, model?: string): AsyncGenerator<string> {
   if (!elevenUp()) throw new Error('ElevenLabs paused after a recent failure')
-  // The first-audio clock covers everything before the first chunk: loading the SDK on a fresh instance, the request
-  // and its response headers (on Dec 19 a fresh instance waited ~23 s here, outside the old clock).
-  const startedAt = Date.now()
+  // Opening the stream (the SDK on a fresh instance, the request, its response headers) has its own deadline: on Dec 19
+  // a fresh instance waited ~23 s here with no clock at all. The first-audio clock below starts once it is open, as
+  // before (folding both into 1.2 s sent every sentence to the backup voice).
   let stream: ReadableStream<Uint8Array>
   {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const deadline = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
+    const deadline = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_OPEN_MS} ms to open`)), ELEVEN_OPEN_MS)))
     try {
       stream = await Promise.race([(async () => (await elevenClient()).textToSpeech.stream(voice, elevenRequest(text, rate, 'pcm_24000', model)))(), deadline])
     } catch (e) {
@@ -319,8 +321,7 @@ async function* elevenStream(text: string, voice: string, rate?: number, model?:
     let next: IteratorResult<Uint8Array>
     if (!sent) {
       let timer: ReturnType<typeof setTimeout> | undefined
-      const left = Math.max(200, ELEVEN_FIRST_MS - (Date.now() - startedAt))
-      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), left)))
+      const timeout = new Promise<never>((_, rej) => (timer = setTimeout(() => rej(new Error(`${ELEVEN_SLOW_MARK}${ELEVEN_FIRST_MS} ms`)), ELEVEN_FIRST_MS)))
       try {
         next = await Promise.race([it.next(), timeout])
       } catch (e) {
