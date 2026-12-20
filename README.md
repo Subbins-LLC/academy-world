@@ -303,31 +303,31 @@ npm run test:rules     # Firestore security rules: one academy can never see ano
 npm run check:accounts # invitation protection, parent linking (incl. skills/streaks), concurrent acceptance (needs emulators)
 ```
 
-`check:all` (35 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
+`check:all` (36 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
 timing and corrections, memory recall across lessons, front desk and billing, units (pasted list and textbook photo),
-the teacher's room, sign-up from empty, the safety suite, privacy export/delete, levels and placement, progress,
-habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, wayfinding, the
-feature audit, an accounts/invitation check, and a device check that lays out every main screen at phone, tablet and
-desktop sizes. Since Dec 19 also: lesson layout at 10 screen sizes plus race, retry and hold-to-talk cases
-(`check:lesson-layout`, deterministic, no AI calls), entry paths and hostile browsers (`check:entry`), mission
-credit (`check:missions`), a 200-row import and 260-student billing (`check:bulk`) and the business screens
-(`check:business`).
+the teacher's room, sign-up from empty, the new-owner flow end to end, the safety suite, privacy export/delete, levels
+and placement, progress, habits, look and sound, group class, the three teachers on a touch screen, pricing and usage,
+wayfinding, the feature audit, an accounts/invitation check, a 200-row import and 260-student billing, and a device
+check that lays out every main screen at phone, tablet and desktop sizes. Since Dec 19 also: lesson layout at 10 screen
+sizes plus race, retry and hold-to-talk cases (`check:lesson-layout`, deterministic, no AI calls), entry paths and
+hostile browsers (`check:entry`), mission credit (`check:missions`), Stripe checkout links (`check:entry`,
+`check:business`), the new-owner flow (`check:owner-flow`) and the business screens (`check:business`).
 
-**Latest full run (Dec 20, 2026, fresh seed, local emulators, real models): 34/34 steps passed in 48 min.** The
-bulk check was added to the runner right after and passes on its own (3/3).
+**Latest full run (Dec 20, 2026, fresh seed, local emulators, real models): 36/36 steps passed in 49 min.**
 
 | Step | Passed | Step | Passed | Step | Passed |
 |---|---:|---|---:|---|---:|
 | unit tests | 134 | rules tests | 32 | accounts | 40 |
-| lesson | 18 | robustness | 15 | lesson layout | 102 |
+| lesson | 18 | robustness | 15 | lesson layout | 103 |
 | units | 13 | memory | 7 | office | 14 |
-| teacher | 12 | setup | 14 | entry paths | 26 |
-| safety suite | 31 | abuse | 27 | privacy | 10 |
-| levels | 10 | progress | 9 | habits | 14 |
-| missions | 7 | look | 11 | group class | 17 |
-| teachers | 12 | pricing | 7 | wayfinding | 9 |
-| features | 36 | sell | 122 | release | 37 |
-| devices | 45 | actions | 79 | business | 28 |
+| teacher | 12 | setup | 14 | owner flow | 12 |
+| entry paths | 27 | bulk | 3 | safety suite | 31 |
+| abuse | 27 | privacy | 10 | levels | 10 |
+| progress | 9 | habits | 14 | missions | 7 |
+| look | 11 | group class | 17 | teachers | 12 |
+| pricing | 7 | wayfinding | 9 | features | 36 |
+| sell | 122 | release | 37 | devices | 45 |
+| actions | 79 | business | 29 | | |
 
 Headless Chrome has no microphone or voices, so the checks type, and hold-to-talk is tested with a stand-in
 recogniser; voice needs a quick manual check with a real microphone.
