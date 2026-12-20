@@ -238,7 +238,7 @@ Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
 - **Safety filters (English and Korean)** remove personal details before any model sees them and block unsafe or
   self-harm messages (a blocked message is replaced by a placeholder before it is stored, in 1:1 and group classes,
   and is never re-sent in later history or notes). Filters are
-  best-effort; human teachers review lessons and flagged moments.
+  best-effort; teachers can review every lesson and flagged moment in the teacher's room.
 - **The shared live demo is locked** (`demoLocked`, set by `npm run seed:live`): its name, teacher settings, people,
   class add/remove and student deletions are refused by the rules and the server, and a browser can't create, rewrite
   or delete its students, lessons, reports, invoices, schedules, trials or skill maps (only the tour's edits: teacher

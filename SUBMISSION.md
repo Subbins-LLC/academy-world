@@ -187,7 +187,7 @@ under 5 minutes.
 - The shared demo academy is view-only for its people, classes and name, and is rebuilt fresh every night at 2 a.m. US Pacific
   time, so every visitor sees a clean demo. Please enter fictional information only.
 - All people in the demo (Sunshine English Academy, Mina Park, Director Han…) are made up.
-- Safety filters (English and Korean) are best-effort, not complete detection; human teachers review lessons.
+- Safety filters (English and Korean) are best-effort, not complete detection; teachers can review every lesson and flagged moment in the teacher's room.
 - The real ElevenLabs rate for eleven_v4 still needs confirming on the actual plan (see docs/UNIT_ECONOMICS.md).
 - Every AI character is labelled as AI; there is no real student, parent or teacher data.
 
