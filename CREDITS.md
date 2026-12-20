@@ -10,6 +10,10 @@ configs in `tools/blender/configs/`). Since Dec 16 the clothes are made from eac
 exactly like the body and nothing can poke through; clothes, hair and eyes are recolored per character, a "jawOpen" shape
 key is added for the teachers' lip-sync, and textures are downsized for the web. The earlier outfit-pack build
 (`build_character.py`, `clean_scraps.py`, `fill_cuffs.py`) is kept for history but is no longer used.
+On Dec 19 the AI staff's faces were refined for this project with `tools/blender/refresh_face.py` (painted in Blender
+on the existing skin textures: lighter eye sockets, lash line, brows, light blush, softer lips and a hairline on the
+female faces; even lip tone on the male faces) and `tools/blender/patch_glb_image.py` (swaps only that texture inside
+each GLB). No new third-party assets; the Quaternius CC0 parts above are unchanged.
 
 | Source asset | Author | License | Source page | Used for |
 |---|---|---|---|---|
