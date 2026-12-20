@@ -204,6 +204,7 @@ under 5 minutes.
 - Safety filters (English and Korean) are best-effort, not complete detection; teachers can review every lesson and flagged moment in the teacher's room.
 - The real ElevenLabs rate for eleven_v4 still needs confirming on the actual plan (see docs/UNIT_ECONOMICS.md).
 - Every AI character is labelled as AI; there is no real student, parent or teacher data.
+- Privacy and terms are written in plain language and cover children's data (guardian consent, parental rights, no sale/ads/training, retention); they are not legal advice and should be reviewed by a lawyer before the first paying academy.
 - Voice input is tested automatically with a stand-in recogniser (full sentence kept, pauses, Android duplicates,
   "didn't catch that"); a real microphone is a manual check. Typing always works, on every browser.
 - Graphics adapt to the device: slow or software-rendered GPUs step down to lighter effects automatically.

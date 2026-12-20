@@ -52,8 +52,8 @@ export function Signup({ onCancel }: { onCancel: () => void }) {
       {err && <div role="alert" className="text-sm text-red-600">{err}</div>}
       <div data-testid="su-terms" className="text-[11px] leading-snug text-slate-500">
         {lang === 'ko'
-          ? <>학원을 만들면 <a href="/terms" target="_blank" className="underline">이용약관</a>과 <a href="/privacy" target="_blank" className="underline">개인정보 처리방침</a>에 동의하게 됩니다.</>
-          : <>By creating an academy you agree to the <a href="/terms" target="_blank" className="underline">terms</a> and the <a href="/privacy" target="_blank" className="underline">privacy policy</a>.</>}
+          ? <>학원을 만들면 <a href="/terms" target="_blank" className="underline">이용약관</a>과 <a href="/privacy" target="_blank" className="underline">개인정보 처리방침</a>에 동의하게 됩니다. 만 18세 이상이며, 학생을 추가하기 전에 보호자 동의를 받을 책임이 원장님에게 있음을 확인해 주세요.</>
+          : <>By creating an academy you agree to the <a href="/terms" target="_blank" className="underline">terms</a> and the <a href="/privacy" target="_blank" className="underline">privacy policy</a>. You confirm you are 18 or older and that you will get parent or guardian consent before adding any student.</>}
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <button data-testid="su-cancel" type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-sm text-slate-600">{t('cancel')}</button>
