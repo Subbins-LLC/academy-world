@@ -1,4 +1,4 @@
-// Live pilot path (Dec 19, after "my wife couldn't invite me"): a throwaway academy on the LIVE site signs up, adds a
+// Live pilot path (Dec 19, after a pilot owner's invite failed): a throwaway academy on the LIVE site signs up, adds a
 // class and a student, the student joins from a fresh browser with the invite link and reaches the campus, a parent
 // joins too, and the academy is then closed (every record and login deleted). Real browser (headed, so App Check
 // passes like for a person). Uses made-up names and an example.test address; nothing is sent to anyone.
