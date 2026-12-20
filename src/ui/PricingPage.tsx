@@ -67,7 +67,7 @@ const CONTENT = {
       ['Do you email or text anyone?', 'No. You share each person’s link (or print their QR card) yourself.'],
       ['Can we cancel?', 'Any month. There is no setup fee and no contract.'],
     ],
-    note: 'Every AI teacher and staff member is labelled as AI. No payments are taken during the pilot.',
+    note: 'Every AI teacher and staff member is labelled as AI. Nothing is charged during the free pilot unless you choose to subscribe. You subscribe by card on Stripe’s secure checkout (we never see your card), from Plan & billing on your owner’s board; billing is monthly per enrolled student and you can cancel any month.',
   },
   ko: {
     kicker: '요금',
@@ -126,7 +126,7 @@ const CONTENT = {
       ['이메일이나 문자를 보내나요?', '아니요. 링크(또는 QR 카드)는 학원에서 직접 전달해요.'],
       ['해지할 수 있나요?', '언제든 가능해요. 시작 비용도, 약정도 없어요.'],
     ],
-    note: '모든 AI 선생님과 직원은 AI로 표시됩니다. 파일럿 기간에는 결제가 이뤄지지 않아요.',
+    note: '모든 AI 선생님과 직원은 AI로 표시됩니다. 무료 파일럿 기간에는 직접 구독하기 전까지 아무것도 청구되지 않아요. 구독은 원장 보드의 요금제와 결제에서 Stripe의 안전한 결제 화면으로 카드 결제해요 (카드 정보는 저희가 보지 않아요). 재원생 수에 따라 매월 청구되며 언제든 해지할 수 있어요.',
   },
 }
 

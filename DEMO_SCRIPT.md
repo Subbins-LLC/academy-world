@@ -66,7 +66,7 @@ Glance at the **bold** cue, say it in your own words. Times are targets, not rul
 - (point at **Pilot results**) **Real numbers from the pilot: students who practised, lessons, reports, trials.**
 - **Estimates are labelled, with their sources — and the monthly price is right next to them.**
 - (point at **Plan & billing**) **Days left, students times price, nothing due today, auto-charging off.**
-- Click **Request paid activation** → **"Request received" — Subbins activates it by hand; Stripe is next.**
+- Point at **Subscribe with card via Stripe**: a real academy pays on Stripe's hosted checkout (student count as the quantity; the shared demo shows a note instead of a live checkout). Or click **Request paid activation** → **"Request received"**. Either way Subbins switches the academy to paid by hand.
 - Click **Write this week's parent reports** → **Twenty reports, two languages, in seconds.**
 
 **3d. Starting a pilot — 3:15–3:30**

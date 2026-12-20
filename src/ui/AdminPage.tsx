@@ -1,5 +1,6 @@
 // /admin: Subbins staff only (custom claim subbinsAdmin, set by scripts/set-subbins-admin.ts). The list of
-// "Request paid activation" requests from academy owners, to follow up by hand. No payments happen here.
+// "Request paid activation" requests from academy owners, to follow up by hand. Card subscriptions are in Stripe
+// (each carries the academy id as client_reference_id); no payment happens on this page.
 import { collection, limit, onSnapshot, orderBy, query, Timestamp, type DocumentData } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { db } from '../lib/firebase'

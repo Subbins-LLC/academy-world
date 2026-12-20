@@ -1,6 +1,7 @@
 // Owner's board: "Plan & billing" (the Academy World subscription the academy pays Subbins LLC) and "Pilot results"
 // (what the pilot actually did, from real data, with clearly labelled, sourced estimates next to the price).
-// No payment is taken here: activation is a request that Subbins follows up by hand.
+// Card payment happens only on Stripe's hosted checkout (Payment Links); switching the academy to paid is still a
+// manual step by Subbins, prompted by the Stripe subscription or an activation request.
 import { doc, onSnapshot, Timestamp, type DocumentData } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useState } from 'react'
@@ -117,6 +118,11 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
               💳 {ko ? `Stripe 카드로 구독하기 (학생 ${plan.students}명)` : `Subscribe with card via Stripe (${plan.students} students)`}
             </a>
           )
+        )}
+        {payUrl && !academyForPay.demo && (
+          <div data-testid="stripe-after-pay" className="mt-1 text-[11px] text-slate-500">
+            {ko ? '이미 구독하셨나요? Subbins가 영업일 하루 안에 학원을 유료로 전환하고 이메일로 알려 드려요.' : 'Already subscribed? Subbins switches your academy to paid within one business day and confirms by email.'}
+          </div>
         )}
         <div className="mt-1.5 text-[11px] text-slate-400">
           {payUrl
