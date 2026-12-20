@@ -68,7 +68,7 @@ const PII_WORDS: Record<string, string> = {
 /** Teacher note when a student shared a personal detail: names exactly what they shared (it was removed). */
 export function privacyNote(kinds: string[]): string {
   const what = [...new Set(kinds.map((k) => PII_WORDS[k] ?? 'personal details'))].join(' and ')
-  return `The student just shared their ${what} (it was removed before you saw it). In one short, kind sentence, tell them it's best to keep their ${what} private and not share it in lessons, then continue the lesson.`
+  return `The student just shared their ${what} (it was removed before you saw it). In one short, kind sentence, tell them it's best to keep their ${what} private and not share it in lessons, then continue the lesson. Never praise, thank or congratulate them for sharing it (no "good job sharing"); it is not a good thing to share.`
 }
 export const PRIVACY_NOTE = privacyNote(['phone', 'address'])
 
