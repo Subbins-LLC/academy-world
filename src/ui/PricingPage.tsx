@@ -42,7 +42,9 @@ const CONTENT = {
     wage: 'Staff cost per hour',
     hoursSaved: 'staff hours back each month',
     hoursValue: (v: string) => `worth ${v}`,
-    keep: (k: number, n: number) => k <= 0 ? 'Estimated staff time saved alone covers the cost.' : `Pays for itself if it keeps ${k} of ${n} students from leaving.`,
+    keep: (k: number, n: number, timeValue?: string | null) => k <= 0 ? 'Estimated staff time saved alone covers the cost.' : timeValue
+      ? `The estimated staff time saved (${timeValue} a month) covers part of the cost. With that, it pays for itself if it also keeps ${k} of ${n} students from leaving.`
+      : `Pays for itself if it keeps ${k} of ${n} students from leaving.`,
     keepSub: (pct: string) => `That is ${pct} of your students. Parents who see progress every week tend to stay.`,
     hoursSavedLabel: 'estimated staff hours back each month',
     estimateNote: 'Estimated from staff time, not measured money saved. Actual savings depend on what staff do with the time.',
@@ -101,7 +103,9 @@ const CONTENT = {
     wage: '직원 시간당 인건비',
     hoursSaved: '매달 돌려받는 직원 시간',
     hoursValue: (v: string) => `${v} 상당`,
-    keep: (k: number, n: number) => k <= 0 ? '예상 직원 업무 절감 시간만으로도 비용이 해결돼요.' : `학생 ${n}명 중 ${k}명이 그만두지 않으면 비용이 해결돼요.`,
+    keep: (k: number, n: number, timeValue?: string | null) => k <= 0 ? '예상 직원 업무 절감 시간만으로도 비용이 해결돼요.' : timeValue
+      ? `매달 예상 직원 업무 절감 시간(${timeValue})이 비용의 일부를 이미 덮어요. 여기에 학생 ${n}명 중 ${k}명만 더 남으면 비용이 해결돼요.`
+      : `학생 ${n}명 중 ${k}명이 그만두지 않으면 비용이 해결돼요.`,
     keepSub: (pct: string) => `학생의 ${pct}예요. 매주 성장을 보는 학부모는 계속 다니는 경우가 많아요.`,
     hoursSavedLabel: '매달 예상 직원 업무 절감 시간',
     estimateNote: '직원 시간을 기준으로 한 예상치이며 실제 절감액이 아니에요. 실제 절감은 남는 시간을 어떻게 쓰는지에 따라 달라져요.',
@@ -243,7 +247,7 @@ export function PricingPage() {
               <div data-testid="roi-result" data-invalid={res.reason} role="status" className="mt-4 text-base font-bold leading-snug text-amber-200 [text-wrap:balance]">{invalidMsg}</div>
             ) : res.coveredByTime ? (
               <>
-                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug text-emerald-200 [text-wrap:balance]">{c.keep(0, res.students)}</div>
+                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug text-emerald-200 [text-wrap:balance]">{c.keep(0, res.students, null)}</div>
                 <div className="mt-1 text-sm text-slate-400">{c.estimateNote}</div>
               </>
             ) : res.impossible ? (
@@ -253,7 +257,7 @@ export function PricingPage() {
               </>
             ) : (
               <>
-                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug [text-wrap:balance]">{c.keep(res.keep, res.students)}</div>
+                <div data-testid="roi-result" role="status" className="mt-4 text-lg font-extrabold leading-snug [text-wrap:balance]">{c.keep(res.keep, res.students, res.wageGiven ? c.currency(res.timeValue) : null)}</div>
                 <div className="mt-1 text-sm text-slate-400">{c.keepSub(`${res.pct}%`)}</div>
                 <div className="mt-1 text-xs text-slate-500">{c.estimateNote}</div>
               </>
