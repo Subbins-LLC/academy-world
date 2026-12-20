@@ -1,6 +1,7 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
+import { localGet, localSet } from '../lib/storage'
 
 /**
  * Graphics quality tier, picked once per visit:
@@ -25,6 +26,17 @@ function softwareRenderer(): boolean {
   }
 }
 
+const TIERS: Quality[] = ['high', 'medium', 'low', 'off']
+/** The tier this device settled on last time (the adaptive controller only ever steps down, and remembers it). */
+export function rememberedQuality(): Quality | null {
+  const v = localGet('gfx-auto')
+  return TIERS.includes(v as Quality) ? (v as Quality) : null
+}
+export function rememberQuality(q: Quality) {
+  localSet('gfx-auto', q)
+}
+export const lowerQuality = (q: Quality): Quality => TIERS[Math.min(TIERS.length - 1, TIERS.indexOf(q) + 1)]
+
 export function pickQuality(): Quality {
   const forced = new URLSearchParams(location.search).get('gfx')
   if (forced === 'high' || forced === 'medium' || forced === 'low' || forced === 'off') return forced
@@ -32,9 +44,18 @@ export function pickQuality(): Quality {
   if (softwareRenderer()) return 'off'
   const touch = matchMedia('(pointer: coarse)').matches
   const short = Math.min(screen.width, screen.height)
-  if (touch && short < 600) return 'low'
-  if (touch) return 'medium'
-  return 'high'
+  const byDevice: Quality = touch && short < 600 ? 'low' : 'medium'
+  // Device type says little about speed (a gaming laptop can run the browser on its weak built-in GPU at a huge
+  // resolution, while a phone is fast): start no higher than what this device managed last time.
+  const seen = rememberedQuality()
+  return seen && TIERS.indexOf(seen) > TIERS.indexOf(byDevice) ? seen : byDevice
+}
+
+/** Highest pixel ratio for this window: at most 1.5 (1.25 on low), and never more than ~2.4 million pixels drawn. */
+export function maxDpr(quality: Quality): number {
+  const cap = quality === 'high' ? 1.5 : quality === 'medium' ? 1.25 : 1
+  const px = Math.max(1, window.innerWidth * window.innerHeight)
+  return Math.max(0.6, Math.min(cap, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / px)))
 }
 
 /**

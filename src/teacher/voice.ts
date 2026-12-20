@@ -462,6 +462,7 @@ type Recognition = {
   interimResults: boolean
   start: () => void
   abort: () => void
+  stop: () => void
   onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
@@ -476,37 +477,56 @@ export const canListen = () =>
  */
 export class PushToTalk {
   private rec: Recognition | null = null
-  private finalText = ''
+  private session = 0
+  private holding = false
+  private finals: string[] = []
   private interim = ''
   private startedAt = 0
+  private Ctor: (new () => Recognition) | null = null
   /** How long the microphone was open for the last finished turn (ms): the student's speaking time, pauses included. */
   lastMs = 0
   onInterim?: (text: string) => void
   onError?: (error: string) => void
 
-  start() {
-    const W = window as unknown as Record<string, new () => Recognition>
-    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition
-    if (!Ctor) return false
-    this.finalText = ''
-    this.interim = ''
-    this.startedAt = Date.now()
-    const rec = new Ctor()
+  private text() {
+    return [...this.finals, this.interim].join(' ').replace(/\s+/g, ' ').trim()
+  }
+
+  /** One recognition run; while the button is still held, a run that ends on its own (a pause, a timeout) restarts. */
+  private run(session: number): boolean {
+    if (!this.Ctor) return false
+    const rec = new this.Ctor()
     rec.lang = 'en-US'
     rec.continuous = true
     rec.interimResults = true
+    const base = this.finals.length
     rec.onresult = (e) => {
+      if (session !== this.session) return
+      // Rebuild this run's text from all of its results (Android Chrome re-sends earlier results; appending them
+      // again repeated words).
+      const runFinals: string[] = []
       let interim = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i]
-        if (r.isFinal) this.finalText += r[0].transcript + ' '
+        if (r.isFinal) runFinals.push(r[0].transcript.trim())
         else interim += r[0].transcript
       }
-      this.interim = interim
-      this.onInterim?.((this.finalText + interim).trim())
+      // Some Android builds send each final result as the whole sentence so far: keep the longest, not all of them.
+      const merged = runFinals.length > 1 && runFinals.every((f, i) => i === 0 || f.startsWith(runFinals[i - 1])) ? [runFinals[runFinals.length - 1]] : runFinals
+      this.finals.splice(base, this.finals.length - base, ...merged.filter(Boolean))
+      this.interim = interim.trim()
+      this.onInterim?.(this.text())
     }
     rec.onerror = (e) => {
+      if (session !== this.session) return
       if (e.error !== 'aborted' && e.error !== 'no-speech') this.onError?.(e.error)
+    }
+    rec.onend = () => {
+      if (session !== this.session) return
+      if (this.rec === rec) this.rec = null
+      if (this.interim) (this.finals.push(this.interim), (this.interim = ''))
+      if (this.holding) this.run(session) // still holding Talk: keep listening
+      this.ended?.()
     }
     this.rec = rec
     try {
@@ -519,13 +539,58 @@ export class PushToTalk {
     }
     return true
   }
+  private ended?: () => void
 
-  finish(): string {
-    const text = (this.finalText + this.interim).trim()
+  start() {
+    const W = window as unknown as Record<string, new () => Recognition>
+    this.Ctor = W.SpeechRecognition || W.webkitSpeechRecognition || null
+    if (!this.Ctor) return false
+    const session = ++this.session
+    this.finals = []
+    this.interim = ''
+    this.startedAt = Date.now()
+    this.holding = true
+    if (!this.run(session)) {
+      this.holding = false
+      return false
+    }
+    return true
+  }
+
+  /**
+   * Release: stop listening and wait briefly (at most `graceMs`) for the recogniser to deliver the last words, which
+   * arrive about half a second after they are spoken. Aborting at once used to cut off the end of the sentence.
+   */
+  finish(graceMs = 1200): Promise<string> {
+    const session = this.session
+    this.holding = false
     this.lastMs = this.startedAt ? Date.now() - this.startedAt : 0
     this.startedAt = 0
-    this.rec?.abort()
+    const rec = this.rec
+    return new Promise((resolve) => {
+      let done = false
+      const finishNow = () => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        this.ended = undefined
+        const text = session === this.session ? this.text() : ''
+        if (this.rec === rec) this.rec = null
+        try { rec?.abort() } catch { /* already closed */ }
+        resolve(text)
+      }
+      const timer = setTimeout(finishNow, rec ? graceMs : 0)
+      this.ended = finishNow
+      try { rec?.stop() } catch { finishNow() }
+      if (!rec) finishNow()
+    })
+  }
+
+  /** Drop the current turn without sending anything (leaving the lesson, the window losing focus mid-hold). */
+  cancel() {
+    this.session++
+    this.holding = false
+    try { this.rec?.abort() } catch { /* already closed */ }
     this.rec = null
-    return text
   }
 }

@@ -5,7 +5,7 @@ import { levelName } from '../../functions/src/levels'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useSession } from '../lib/session'
-import { getLesson, lastTeacherText, leaveLesson, retrySave, retryStart, saySlower, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
+import { getLesson, getTeacher, lastTeacherText, leaveLesson, retrySave, retryStart, saySlower, sendStudentText, setInterim, setRecording, startLesson, useLesson } from './lesson'
 import { canListen, PushToTalk } from './voice'
 import { usePhone } from '../lib/useMedia'
 import type { PointerEvent as ReactPointerEvent } from 'react'
@@ -26,6 +26,8 @@ function useTalk() {
     if (!s.active || s.phase === 'thinking' || s.phase === 'starting' || s.phase === 'done') return false
     down.current = true
     setMicError(null)
+    // Talking interrupts her: her voice must not play into the microphone and end up in the student's answer.
+    getTeacher().stop()
     ptt.onInterim = (t) => setInterim(t)
     ptt.onError = (e) => setMicError(e)
     if (ptt.start()) setRecording(true)
@@ -36,9 +38,12 @@ function useTalk() {
     pointer.current = null
     if (!down.current) return
     down.current = false
-    const text = ptt.finish()
     setRecording(false)
-    if (text) void sendStudentText(text, ptt.lastMs)
+    // The last words arrive a moment after release: wait for them (briefly), then send what was heard.
+    void ptt.finish().then((text) => {
+      if (text && getLesson().active) void sendStudentText(text, ptt.lastMs)
+      else if (!text) setInterim('')
+    })
   }, [])
   const pointerDown = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
     if (pointer.current !== null || down.current) return // a second finger while one is holding
@@ -55,8 +60,8 @@ function useTalk() {
     if (pointer.current !== null && e.pointerId !== pointer.current) return
     end()
   }, [end])
-  // Leaving the lesson while holding never leaves the microphone on.
-  useEffect(() => () => end(), [end])
+  // Leaving the lesson while holding never leaves the microphone on (and sends nothing).
+  useEffect(() => () => { down.current = false; ptt.cancel() }, [])
   return { begin, end, pointerDown, pointerEnd, micError }
 }
 

@@ -41,7 +41,7 @@ const billingRunFn = httpsCallable<object, { drafted: number; flagged: number; m
 import { slippingStudents, type SlippingRow } from '../lib/boardMetrics'
 
 /** The owner's board (SPEC section 8): everything the AI staff did, live. */
-export function OwnerBoard({ onClose }: { onClose: () => void }) {
+export function OwnerBoard({ onClose, onOpenSetup }: { onClose: () => void; onOpenSetup?: () => void }) {
   const { t, lang } = useT()
   const academy = useAcademy()
   const { profile } = useSession()
@@ -370,9 +370,22 @@ export function OwnerBoard({ onClose }: { onClose: () => void }) {
           <div data-testid="tuition-flow-note" className="mb-1 text-[11px] text-slate-500">{lang === 'ko' ? '학부모 수강료 청구서 — 학원이 학부모에게 받는 금액. 벤(AI)이 테스트 모드로 초안만 작성해요.' : 'Tuition invoices to parents — what your academy charges families. Ben (AI) drafts them in test mode only.'}</div>
           <div className="text-sm">{unpaid.length} {t('unpaidThisMonth')}{unpaid.some((u) => u.flagged) ? ` · ${t('flagged')}` : ''}</div>
           <div className="mt-1 max-h-20 overflow-y-auto text-xs text-slate-600">{unpaid.map((u) => names.get(u.studentId as string)).join(', ')}</div>
-          <button data-testid="run-billing" disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
-            {busy === 'billing' ? '…' : t('askBilling')}
-          </button>
+          {/* Ben can only draft invoices for students, at the academy's tuition: say what's missing instead of offering a
+              button that can't do anything (a brand-new academy has neither yet). */}
+          {studentCount === 0 || !(Number(academy.tuitionMonthly) > 0) ? (
+            <div data-testid="billing-not-ready" className="mt-2 rounded-lg bg-violet-50 p-2 text-xs text-violet-900">
+              {studentCount === 0
+                ? (lang === 'ko' ? '학생을 추가하면 벤이 청구서 초안을 만들 수 있어요.' : 'Add students first; then Ben can draft their invoices.')
+                : (lang === 'ko' ? '설정에서 월 수강료를 입력하면 벤이 청구서 초안을 만들 수 있어요.' : 'Set your monthly tuition in Setup; then Ben can draft invoices.')}
+              {onOpenSetup && (
+                <button data-testid="billing-open-setup" onClick={onOpenSetup} className="ml-1 font-semibold underline">{lang === 'ko' ? '설정 열기' : 'Open Setup'}</button>
+              )}
+            </div>
+          ) : (
+            <button data-testid="run-billing" disabled={busy !== null} onClick={runBilling} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+              {busy === 'billing' ? '…' : t('askBilling')}
+            </button>
+          )}
           <div className="mt-1 text-[11px] text-slate-400">{t('testModeNote')}</div>
         </Card>
       </div>

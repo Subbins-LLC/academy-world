@@ -78,12 +78,55 @@ async function stubTeacher(page: Page, stub: Stub) {
   })
 }
 
+
+/** A stand-in for the browser's speech recogniser, behaving like Chrome: words arrive late (the end of a sentence
+ *  only after release), a run can end on its own mid-hold, and (mode=android) finals arrive as the whole sentence so far. */
+const FAKE_STT = (mode: string) => {
+  type Ev = { resultIndex: number; results: { isFinal: boolean; 0: { transcript: string }; length: number }[] }
+  let runs = 0
+  class FakeRec {
+    lang = ''; continuous = false; interimResults = false
+    onresult: ((e: Ev) => void) | null = null; onerror: ((e: { error: string }) => void) | null = null; onend: (() => void) | null = null
+    private res: Ev['results'] = []; private timers: number[] = []; private run = 0; private closed = false
+    private emit(final: boolean, t: string) {
+      if (this.closed) return
+      const last = this.res[this.res.length - 1]
+      if (last && !last.isFinal) this.res.pop()
+      this.res.push({ isFinal: final, 0: { transcript: t }, length: 1 })
+      this.onresult?.({ resultIndex: Math.max(0, this.res.length - 1), results: this.res })
+    }
+    private end() { if (this.closed) return; this.closed = true; this.timers.forEach(clearTimeout); setTimeout(() => this.onend?.(), 30) }
+    start() {
+      this.run = ++runs
+      ;(window as unknown as { __sttRuns: number }).__sttRuns = runs
+      const at = (ms: number, f: () => void) => this.timers.push(window.setTimeout(f, ms))
+      if (mode === 'android') {
+        at(100, () => this.emit(false, 'Last weekend'))
+        at(250, () => this.emit(true, 'Last weekend I went'))
+        at(400, () => this.emit(true, 'Last weekend I went to the park'))
+      } else if (this.run % 2 === 1) {
+        at(100, () => this.emit(false, 'Last weekend I'))
+        at(300, () => this.emit(true, 'Last weekend I go to the park'))
+        if (mode === 'restart') at(500, () => this.end()) // a pause: Chrome ends the run while Talk is still held
+      } else {
+        at(150, () => this.emit(true, 'and we played soccer'))
+      }
+    }
+    // Releasing: the last words still arrive (about half a second later), then the run ends.
+    stop() { setTimeout(() => { if (mode === 'basic') this.emit(true, 'with my brother'); this.end() }, 450) }
+    abort() { this.end() }
+  }
+  ;(window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRec
+  ;(window as unknown as Record<string, unknown>).SpeechRecognition = FakeRec
+}
+
 const newStub = (): Stub => ({ delayMs: 0, failGreeting: 0, noResult: false, saves: [] })
 const phase = (p: Page) => p.getAttribute('[data-testid=lesson-phase]', 'data-phase').catch(() => null)
 
-async function toTeacher(browser: Browser, w: number, h: number, stub: Stub, touch = false) {
+async function toTeacher(browser: Browser, w: number, h: number, stub: Stub, touch = false, stt?: string) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && w < 900 })
   await ctx.addInitScript('window.__name = (f) => f') // tsx/esbuild names helpers inside evaluate callbacks
+  if (stt) await ctx.addInitScript(FAKE_STT, stt) // (after the shim above: the fake uses it)
   const page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -112,7 +155,7 @@ async function tappable(page: Page, sel: string): Promise<{ ok: boolean; box: st
 const browser = await chromium.launch({ channel: 'chrome', headless, args: chromeArgs })
 try {
   // ---------- 1: layout at every size ----------
-  const SIZES = [[320, 568], [375, 667], [390, 844], [414, 896], [540, 600], [667, 320], [844, 390], [768, 1024], [1024, 720], [1366, 768]] as const
+  const SIZES = process.env.TALK_ONLY ? [] : [[320, 568], [375, 667], [390, 844], [414, 896], [540, 600], [667, 320], [844, 390], [768, 1024], [1024, 720], [1366, 768]] as const
   for (const [w, h] of SIZES) {
     const stub = newStub()
     const { page, errors } = await toTeacher(browser, w, h, stub, w < 900)
@@ -180,7 +223,7 @@ try {
   }
 
   // ---------- 2: End during a slow reply ----------
-  {
+  if (!process.env.TALK_ONLY) {
     const stub = newStub()
     const { page } = await toTeacher(browser, 1280, 720, stub)
     await page.locator('[data-testid=start-lesson]').click()
@@ -209,7 +252,7 @@ try {
   }
 
   // ---------- 3: a failed greeting offers "Start again" ----------
-  {
+  if (!process.env.TALK_ONLY) {
     const stub = newStub()
     stub.failGreeting = 1
     const { page } = await toTeacher(browser, 1280, 720, stub)
@@ -226,7 +269,7 @@ try {
   }
 
   // ---------- 4: a reply without its final result never locks the lesson ----------
-  {
+  if (!process.env.TALK_ONLY) {
     const stub = newStub()
     const { page } = await toTeacher(browser, 1280, 720, stub)
     await page.locator('[data-testid=start-lesson]').click()
@@ -237,6 +280,34 @@ try {
     await page.locator('[data-testid=type-box]').fill('I played soccer with my friends.')
     await page.locator('[data-testid=send]').click()
     check(await until(async () => (await phase(page)) === 'listening' && (await page.locator('[data-testid=type-box]').isEnabled()), 25000), `a reply that never sends its final result hands the turn back (phase ${await phase(page)})`)
+    await page.context().close()
+  }
+  // ---------- 5: hold Talk and speak (fake recogniser: late words, a pause mid-hold, Android duplicates) ----------
+  for (const [mode, want, label] of [
+    ['basic', 'Last weekend I go to the park with my brother', 'the words spoken just before letting go are kept'],
+    ['restart', 'Last weekend I go to the park and we played soccer', 'a pause mid-hold doesn\'t stop listening (the run restarts)'],
+    ['android', 'Last weekend I went to the park', 'Android-style repeated finals are not doubled'],
+  ] as const) {
+    const stub = newStub()
+    const { page } = await toTeacher(browser, 1280, 720, stub, false, mode)
+    await page.locator('[data-testid=start-lesson]').click()
+    await page.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click()
+    await until(async () => ((await page.locator('[data-testid=transcript]').textContent()) ?? '').includes('last weekend?'))
+    await until(async () => (await phase(page)) !== 'starting')
+    const btn = await page.locator('[data-testid=talk-btn]').boundingBox()
+    await page.mouse.move(btn!.x + btn!.width / 2, btn!.y + btn!.height / 2)
+    await page.mouse.down()
+    // Slide off the button while holding (a finger drifting): the hold must continue.
+    await page.waitForTimeout(300)
+    await page.mouse.move(btn!.x + btn!.width / 2, btn!.y - 60)
+    await page.waitForTimeout(mode === 'restart' ? 900 : 500)
+    await page.mouse.up()
+    const sent = await until(async () => (await page.locator('[data-testid=transcript] .text-sky-200').count()) > 0, 5000)
+    // The student's own words only (not the "You:" label or the correction card under them).
+    const said = sent ? await page.locator('[data-testid=transcript] .text-sky-200').first().evaluate((el) =>
+      [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim()) : ''
+    if (!said) console.log('      transcript:', ((await page.locator('[data-testid=transcript]').textContent()) ?? '').slice(0, 300), '| phase', await phase(page), '| runs', await page.evaluate(() => (window as unknown as { __sttRuns?: number }).__sttRuns), '| talk disabled', await page.locator('[data-testid=talk-btn]').isDisabled())
+    check(said.startsWith(want) && !said.slice(want.length).trim(), `talk (${mode}): ${label} ("${said}")`)
     await page.context().close()
   }
 } finally {

@@ -33,7 +33,7 @@ import { DOORS, STAFF, TEACHER_STATIONS, WALL_HEIGHT, type RoomId, type TeacherI
 import { setStageTeacher, stage } from './stage'
 import { intro, isInteractiveTarget, Player, playerState } from './Player'
 import { Sky } from './Sky'
-import { Effects, pickQuality, SceneEnvironment } from './Effects'
+import { Effects, lowerQuality, maxDpr, pickQuality, rememberQuality, SceneEnvironment, type Quality } from './Effects'
 import { Beacon } from './Beacon'
 import { GuideCard } from './GuideCard'
 import { LoadingScreen, SceneReady } from './LoadingScreen'
@@ -81,7 +81,8 @@ export function Game() {
   const [otherTeacher, setOtherTeacher] = useState<TeacherId | null>(null)
   const touchScreen = useTouch()
   const phone = usePhone()
-  const [quality] = useState(pickQuality)
+  const [quality, setQuality] = useState(pickQuality)
+  const [dpr, setDpr] = useState(() => maxDpr(quality))
   const launch = useLaunchSteps() // a new academy's setup progress (null for the demo academy)
   const launchLeft = launch ? launch.filter((s) => !s.done).length : 0
   // Each class has its own AI teacher in their own classroom; a student's lessons happen with theirs.
@@ -335,10 +336,12 @@ export function Game() {
   return (
     <div className={`relative h-full w-full ${role && role !== 'student' ? 'has-dock' : ''}`}>
       {/* While a full-screen panel covers the campus, the 3D view holds its last frame (saves battery on tablets). */}
-      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={[1, quality === 'low' ? 1.25 : 1.5]}
+      <Canvas frameloop={COVERING.includes(panel) ? 'demand' : 'always'} shadows camera={{ fov: 50, near: 0.25, far: 200 }} dpr={dpr}
         // Anti-aliasing comes from the SMAA pass in <Effects>; tone mapping happens there too (the composer turns it off here).
         gl={{ antialias: quality === 'off', toneMapping: 4, toneMappingExposure: 0.92, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.shadowMap.type = 2 /* PCFSoftShadowMap */ }}>
         <SceneStats />
+        <AdaptiveQuality quality={quality} dpr={dpr} paused={COVERING.includes(panel)}
+          onLower={(q, d) => { setQuality(q); setDpr(d); rememberQuality(q) }} />
         <Sky />
         {/* Soft distance haze in the sky's horizon colour: the forest fades into the landscape instead of ending. */}
         <fog attach="fog" args={['#e4eef6', 42, 120]} />
@@ -513,7 +516,7 @@ export function Game() {
       {!lessonActive && !panel && !chooser && <TouchControls />}
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
-      {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} />}
+      {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} onOpenSetup={() => setPanel('setup')} />}
       {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
       {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
       {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} onOpenUnits={() => setPanel('units')} />}
@@ -553,6 +556,40 @@ function WelcomeCaption({ name }: { name: string }) {
 function FramePraise({ praise }: { praise: React.RefObject<number> }) {
   useFrame(() => {
     praise.current = teacherBody.praisedAt
+  })
+  return null
+}
+
+/**
+ * Keeps the campus smooth on any device: measures real frame times and, while they stay under ~40 fps, steps down
+ * one notch at a time (lower pixel ratio first, then fewer effects). It never steps back up within a visit, and the
+ * tier reached is remembered for the next visit. Paused while a panel covers the scene or the tab is hidden.
+ */
+function AdaptiveQuality({ quality, dpr, paused, onLower }: { quality: Quality; dpr: number; paused: boolean; onLower: (q: Quality, dpr: number) => void }) {
+  const win = useRef({ t: 0, n: 0, since: performance.now() })
+  useEffect(() => {
+    ;(window as unknown as { __gfx?: unknown }).__gfx = { quality, dpr }
+  }, [quality, dpr])
+  useFrame((_, dt) => {
+    const w = win.current
+    const now = performance.now()
+    // (A very slow device has long frames too: only a gap over 3 s means the tab was hidden or switched.)
+    if (paused || document.hidden || dt > 3) { w.t = 0; w.n = 0; w.since = now; return }
+    if (now - w.since < 800 && w.n === 0) return // let a change settle before measuring
+    w.t += dt
+    w.n++
+    if (w.t < 1.2) return
+    const fps = w.n / w.t
+    w.t = 0
+    w.n = 0
+    w.since = now
+    if (fps >= 40) return
+    // Badly struggling (under 15 fps): straight to the light tier at 1×, not one notch at a time.
+    if (fps < 15 && (quality === 'high' || quality === 'medium')) return onLower('low', Math.min(dpr, 1))
+    // Sharpness first down to 1×, then effects, and below 1× only as the last resort.
+    if (dpr > 1) return onLower(quality, 1)
+    if (quality !== 'off') return onLower(lowerQuality(quality), dpr)
+    if (dpr > 0.75) return onLower(quality, 0.75)
   })
   return null
 }
