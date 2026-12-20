@@ -86,7 +86,8 @@ try {
 
   const num = async (id: string) => Number((await text(owner, `[data-testid=${id}]`)).replace(/[^\d.]/g, '') || 'NaN')
   check(await until(owner, async () => (await num('pr-lessons')) > 0), `pilot results from real records: ${await num('pr-practised')} students practised, ${await num('pr-lessons')} lessons, ${await num('pr-minutes')} min, ${await num('pr-reports')} reports, ${await num('pr-trials')} trials`)
-  check((await num('pr-trials')) >= 1 && (await num('pr-reports')) >= 1, 'pilot results count trial bookings and parent reports')
+  // Reports and trials arrive on their own listeners, a moment after the lessons: wait for them.
+  check(await until(owner, async () => (await num('pr-trials')) >= 1 && (await num('pr-reports')) >= 1, 10000), `pilot results count trial bookings and parent reports (${await num('pr-trials')} trials, ${await num('pr-reports')} reports)`)
   const est = (await text(owner, '[data-testid=pr-estimate-speaking]')) + ' ' + (await text(owner, '[data-testid=pr-estimate-parents]'))
   check(/Estimate/.test(est) && /1\.5 minutes/.test(est) && /65–75%/.test(est) && /1\.8 hours/.test(est) && /TALIS 2024/.test(est), 'estimates are labelled, with their assumptions and sources')
   check((await text(owner, '[data-testid=pr-cost]')).includes('₩500,000'), 'the subscription cost sits next to the results')
