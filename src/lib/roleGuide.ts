@@ -20,7 +20,7 @@ export const ROLE_GUIDE: Record<'en' | 'ko', Record<DemoRole, RoleGuideEntry>> =
       emoji: '🎒',
       what: 'Walk into the 3D campus, go to your AI teacher and have a one-on-one voice lesson. She remembers your last mistake and what you care about. Then do a 5-minute mission.',
       steps: [
-        'Open the link and press “Try a lesson now” — no sign-up.',
+        'Open the link and press “Try the live demo” — no sign-up.',
         'In “Where to go”, press “Take me there” to walk to Ms. Kim.',
         'Press “Talk to Ms. Kim”, hold Space (or type) and answer. Try “Say it slower” any time.',
       ],
@@ -66,7 +66,7 @@ export const ROLE_GUIDE: Record<'en' | 'ko', Record<DemoRole, RoleGuideEntry>> =
       emoji: '🎒',
       what: '3D 캠퍼스에 들어가 AI 선생님께 가서 1:1 음성 수업을 해요. 선생님은 지난주 실수와 관심사를 기억하고, 수업 뒤에는 5분 미션을 해요.',
       steps: [
-        '링크를 열고 “지금 수업 체험하기”를 누르세요 — 가입 없이 바로.',
+        '링크를 열고 “라이브 데모 체험하기”를 누르세요 — 가입 없이 바로.',
         '“어디로 갈까요”에서 “데려다 줘”를 눌러 김 선생님께 걸어가세요.',
         '“김 선생님과 대화하기”를 누르고 스페이스를 누른 채(또는 입력해서) 대답하세요. “천천히 다시 듣기”도 눌러 보세요.',
       ],

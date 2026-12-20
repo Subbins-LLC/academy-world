@@ -63,8 +63,8 @@ AI speaking teachers who remember every student, an AI front desk and weekly par
   the same model on OpenScale as an automatic fallback if Fireworks is down (it happened once during the build and
   the lesson kept working). Front desk, memory notes and reports use the same model family on OpenScale.
 - **Voice:** ElevenLabs eleven_v4 (Ms. Kim, Ms. Luna, Mr. Max), streamed; Chirp 3 HD is the automatic fallback.
-- **Checks:** 28-step full sweep (`scripts/check-all.sh`, about 40 min), 110 unit tests, 28 Firestore rules tests,
-  a 31-prompt safety suite, a 13-check account/invitation check, and browser checks across Chrome, Safari's engine
+- **Checks (Dec 19):** 34-step full sweep (`scripts/check-all.sh`, about 47 min), 134 unit tests, 32 Firestore rules tests,
+  a 31-prompt safety suite, a 40-check account/invitation check, and browser checks across Chrome, Safari's engine
   (WebKit) and Firefox at phone, tablet and desktop sizes.
 
 ## How Academy World makes money

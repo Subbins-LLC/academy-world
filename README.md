@@ -136,7 +136,7 @@ a safety log, per-student export and delete.
 
 ## For judges: a 2-minute tour
 
-1. Open the live link → **Try a lesson now** (or **Demo Student**). The demo student is walked to Ms. Kim's classroom
+1. Open the live link → **Try the live demo** (or **Demo Student**). The demo student is walked to Ms. Kim's classroom
    automatically (or press **Take me there** in "Where to go"). Press **Talk to Ms. Kim** → **This week's unit**. She
    greets Mina and recalls her last lesson. Hold Space (or type) and say: *"Last weekend I go to the park with my
    brother."* The original sentence, the improved sentence and the reason appear on the board; **What Ms. Kim
@@ -230,7 +230,7 @@ Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
 - **App Check (reCAPTCHA Enterprise)** on every Cloud Function: only our own web page can call them.
 - **Sign-in on every call** (except the invite lookup), **rate limits** per user and per IP, a **daily spend cap** on the
   demo academies (voice falls back to the free device voice) and a **monthly AI allowance** per academy.
-- **Firestore rules** (28 rules tests): one academy never sees another; parents see only their own children; a student
+- **Firestore rules** (32 rules tests): one academy never sees another; parents see only their own children; a student
   reads only their own memory, lessons, reports, skills and streaks, and only their own class's group class.
 - **Invitations never replace an existing member**: an owner (or any member) opening an invite for their own academy
   keeps their role, profile and claims; a spent link is refused; parent invitations link skills and streaks too;
@@ -266,7 +266,7 @@ npm run test:rules     # Firestore security rules: one academy can never see ano
 npm run check:accounts # invitation protection, parent linking (incl. skills/streaks), concurrent acceptance (needs emulators)
 ```
 
-`check:all` (28 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
+`check:all` (34 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
 timing and corrections, memory recall across lessons, front desk and billing, units (pasted list and textbook photo),
 the teacher's room, sign-up from empty, the safety suite, privacy export/delete, levels and placement, progress,
 habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, wayfinding, the

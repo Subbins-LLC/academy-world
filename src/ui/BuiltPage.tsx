@@ -11,7 +11,7 @@ const PHASES: { n: string; en: string; ko: string; time: string }[] = [
   { n: 'P2', en: 'The teacher talks: streaming voice, live corrections', ko: '선생님이 말하다: 스트리밍 음성, 실시간 교정', time: '34 min' },
   { n: 'P3', en: 'The teacher remembers: memory across lessons', ko: '선생님이 기억하다: 수업 사이의 기억', time: '4 min' },
   { n: 'P4', en: 'Front office and owner’s board, 20 reports in seconds', ko: '안내 데스크와 원장 보드, 리포트 20개를 몇 초에', time: '15 min' },
-  { n: 'P5', en: 'Performance pass: 3D lazy-loaded, landing page 238 KB (deploy waited on Chris)', ko: '성능 정리: 3D 지연 로딩, 랜딩 페이지 238 KB (배포는 Chris 승인 대기)', time: '42 min*' },
+  { n: 'P5', en: 'Performance pass: 3D lazy-loaded, landing page 238 KB (its deploy step was done in P6)', ko: '성능 정리: 3D 지연 로딩, 랜딩 페이지 238 KB (배포 단계는 P6에서 완료)', time: '42 min' },
   { n: 'P6', en: 'Live on Firebase, natural voice chosen from 20 samples', ko: 'Firebase에 배포, 샘플 20개 중 자연스러운 목소리 선택', time: '36 min' },
   { n: 'P7', en: 'Weekly units, drafted by AI from a word list', ko: '주간 단원, 단어 목록에서 AI가 초안 작성', time: '20 min' },
   { n: 'P8', en: 'The human teacher’s room and notes the AI follows', ko: '실제 선생님 방과 AI가 따르는 메모', time: '13 min' },
@@ -56,7 +56,7 @@ export function BuiltPage() {
         <div className="mt-8 grid gap-3 sm:grid-cols-4">
           {[
             ['17', ko ? '명세서의 단계 전부 완료, 시작부터 마지막 검사 통과까지 9시간 29분' : 'phases of the spec finished; 9 h 29 min from first line to last done check'],
-            ['28', ko ? '전체 검사 단계(실제 브라우저 흐름, 보안 규칙, 남용 방지, 안전 스위트, 단위 테스트)와 단위 테스트 110개 · 규칙 테스트 28개 · 안전 프롬프트 31개' : 'steps in the full sweep (real-browser flows, security rules, abuse protection, safety suite, unit tests), plus 110 unit tests, 28 rules tests and 31 safety prompts'],
+            ['34', ko ? '전체 검사 단계(실제 브라우저 흐름, 보안 규칙, 남용 방지, 안전 스위트, 단위 테스트)와 단위 테스트 134개 · 규칙 테스트 32개 · 계정 검사 40개 · 안전 프롬프트 31개 (12월 19일 기준)' : 'steps in the full sweep (real-browser flows, security rules, abuse protection, safety suite, unit tests), plus 134 unit tests, 32 rules tests, 40 account checks and 31 safety prompts (as of Dec 19)'],
             ['Nexus Auto', ko ? '등록한 모델 옵션: Claude Code를 Nexus Auto로 실행' : 'registered model option: Claude Code running on Nexus Auto'],
             ['DeepSeek V4.1 Flash', ko ? '제품의 AI 선생님: Fireworks에서 스트리밍, OpenScale 보완' : 'the product’s AI teachers: Fireworks, streamed, hedged with OpenScale'],
           ].map(([n, label]) => (
