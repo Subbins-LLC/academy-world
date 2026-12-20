@@ -46,10 +46,11 @@
     "check:entry": "tsx scripts/entry-browser-check.ts",
     "check:missions": "tsx scripts/missions-check.ts",
     "check:bulk": "tsx scripts/bulk-check.ts",
-    "live:lesson": "APP_URL=https://academy-world-subbins.web.app tsx scripts/lesson-browser-check.ts",
-    "live:pricing": "APP_URL=https://academy-world-subbins.web.app tsx scripts/pricing-browser-check.ts",
-    "live:sell": "APP_URL=https://academy-world-subbins.web.app tsx scripts/sell-browser-check.ts",
-    "live:devices": "APP_URL=https://academy-world-subbins.web.app tsx scripts/devices-browser-check.ts"
+    "check:owner-flow": "tsx scripts/owner-flow-check.ts",
+    "live:lesson": "APP_URL=https://academy.subbins.com tsx scripts/lesson-browser-check.ts",
+    "live:pricing": "APP_URL=https://academy.subbins.com tsx scripts/pricing-browser-check.ts",
+    "live:sell": "APP_URL=https://academy.subbins.com tsx scripts/sell-browser-check.ts",
+    "live:devices": "APP_URL=https://academy.subbins.com tsx scripts/devices-browser-check.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

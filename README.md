@@ -4,7 +4,7 @@
 in a 3D campus you can walk through in the browser. Built in one week for the Fireworks Buildathon (Startup track)
 by Subbins LLC, with Claude Code on Fireworks Nexus.
 
-**Live:** https://academy-world-subbins.web.app (one-click demo login, no sign-up: "Try the live demo", or enter as Parent, Academy Owner or Teacher)
+**Live:** https://academy.subbins.com (one-click demo login, no sign-up: "Try the live demo", or enter as Parent, Academy Owner or Teacher)
 
 | | |
 |---|---|

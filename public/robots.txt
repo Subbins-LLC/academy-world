@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://academy-world-subbins.web.app/sitemap.xml
+Sitemap: https://academy.subbins.com/sitemap.xml

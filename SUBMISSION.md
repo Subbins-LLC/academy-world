@@ -4,9 +4,9 @@ Copy-paste text for the submission form. Keep the links and the video in step wi
 
 ## Links
 
-- **Live app (one click, no sign-up):** https://academy-world-subbins.web.app
-- **How it was built (with phase times and the catches):** https://academy-world-subbins.web.app/built
-- **Pricing (with a does-it-pay calculator):** https://academy-world-subbins.web.app/pricing
+- **Live app (one click, no sign-up):** https://academy.subbins.com
+- **How it was built (with phase times and the catches):** https://academy.subbins.com/built
+- **Pricing (with a does-it-pay calculator):** https://academy.subbins.com/pricing
 - **Repository:** https://github.com/Subbins-LLC/academy-world (make sure the latest commit is pushed)
 - **Demo video:** uploaded directly in the online submission dashboard (not linked here). Official guidance: aim for 4 minutes; recording stops at 5. Raw clips of the final app: `scripts/record-demo.ts` with `REC_OUT`.
 

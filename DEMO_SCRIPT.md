@@ -1,6 +1,6 @@
 # Demo video: cue sheet (about 4 minutes, hard stop at 5)
 
-Live: https://academy-world-subbins.web.app · Chrome, 1440×900 (or 1280×720), sound on, real microphone.
+Live: https://academy.subbins.com · Chrome, 1440×900 (or 1280×720), sound on, real microphone.
 Official rules (checked Dec 19): your own voice (no AI voiceover), real input on screen, the four parts **in this
 order**, and the exact phrase "My favorite feature about Fireworks Nexus is…". Aim for 4:00; recording stops at 5:00.
 
@@ -92,7 +92,7 @@ sentences.)
 ## Close — 3:55–4:05
 
 - **"Academy World: every student gets a speaking teacher who remembers them."**
-- **"Free 30-day pilot at academy-world-subbins.web.app."**
+- **"Free 30-day pilot at academy.subbins.com."**
 
 ---
 
