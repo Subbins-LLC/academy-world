@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
+import { useSession } from '../lib/session'
 import { friendlyError } from '../lib/errors'
 import { formatPlanMoney, planFor, PILOT_DAYS, type PlanView } from '../../functions/src/plan'
 
@@ -38,7 +39,24 @@ export function usePlanData(academyId: string) {
   return { createdAt, request, loaded }
 }
 
+/**
+ * Card payment for the Academy World subscription: a Stripe-hosted Payment Link (Stripe takes and stores the card;
+ * no card data or Stripe key ever touches Academy World). The academy id travels as client_reference_id so Subbins
+ * matches each subscription to its academy in Stripe; activation stays a manual step by Subbins.
+ */
+export function stripeCheckoutUrl(currency: string, academyId: string, email: string | null | undefined): string | null {
+  const base = (currency === 'KRW' ? import.meta.env.VITE_STRIPE_LINK_KRW : import.meta.env.VITE_STRIPE_LINK_USD) as string | undefined
+  if (!base || !/^https:\/\/(buy|checkout)\.stripe\.com\//.test(base)) return null
+  const u = new URL(base)
+  u.searchParams.set('client_reference_id', academyId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 200))
+  if (email) u.searchParams.set('prefilled_email', email)
+  return u.toString()
+}
+
 export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; request: { requestedAt: number } | null; loaded: boolean }) {
+  const academyForPay = useAcademy()
+  const { user } = useSession()
+  const payUrl = stripeCheckoutUrl(plan.currency, academyForPay.academyId ?? '', user?.email)
   const { lang, t } = useT()
   const ko = lang === 'ko'
   const [busy, setBusy] = useState(false)
@@ -101,8 +119,22 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
           </button>
         )}
         {err && <div role="alert" className="mt-1 text-xs text-red-700">{err}</div>}
+        {payUrl && (
+          academyForPay.demo ? (
+            <div data-testid="stripe-demo-note" className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+              💳 {ko ? '실제 학원에서는 여기서 Stripe 카드 결제로 구독할 수 있어요 (공유 데모에서는 꺼져 있어요).' : 'In a real academy, “Subscribe with card” opens Stripe checkout here (turned off in the shared demo).'}
+            </div>
+          ) : (
+            <a data-testid="stripe-subscribe" href={payUrl} target="_blank" rel="noopener noreferrer"
+              className="mt-2 block w-full rounded-lg bg-slate-900 px-3 py-2 text-center text-sm font-bold text-white hover:bg-slate-800">
+              💳 {ko ? `Stripe 카드로 구독하기 (학생 ${plan.students}명)` : `Subscribe with card via Stripe (${plan.students} students)`}
+            </a>
+          )
+        )}
         <div className="mt-1.5 text-[11px] text-slate-400">
-          {ko ? '앱에서는 결제가 이루어지지 않아요. 카드 정보를 받지 않고, 요청하시면 Subbins가 직접 연락드려요.' : 'Nothing is charged in the app and no card is taken: Subbins contacts you to activate.'}
+          {payUrl
+            ? (ko ? `결제는 Stripe 화면에서 이루어지고 카드 정보는 Stripe만 보관해요. 결제 화면에서 학생 수(${plan.students}명)를 수량으로 입력하세요. 파일럿 기간에는 아무것도 자동 청구되지 않아요.` : `Payment happens on Stripe's page and only Stripe holds the card. Enter your student count (${plan.students}) as the quantity at checkout. Nothing is charged automatically during the pilot.`)
+            : (ko ? '앱에서는 결제가 이루어지지 않아요. 카드 정보를 받지 않고, 요청하시면 Subbins가 직접 연락드려요.' : 'Nothing is charged in the app and no card is taken: Subbins contacts you to activate.')}
         </div>
       </div>
     </div>

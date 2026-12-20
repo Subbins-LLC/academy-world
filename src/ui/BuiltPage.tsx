@@ -56,7 +56,7 @@ export function BuiltPage() {
         <div className="mt-8 grid gap-3 sm:grid-cols-4">
           {[
             ['17', ko ? '명세서의 단계 전부 완료, 시작부터 마지막 검사 통과까지 9시간 29분' : 'phases of the spec finished; 9 h 29 min from first line to last done check'],
-            ['34', ko ? '전체 검사 단계(실제 브라우저 흐름, 보안 규칙, 남용 방지, 안전 스위트, 단위 테스트)와 단위 테스트 134개 · 규칙 테스트 32개 · 계정 검사 40개 · 안전 프롬프트 31개 (12월 19일 기준)' : 'steps in the full sweep (real-browser flows, security rules, abuse protection, safety suite, unit tests), plus 134 unit tests, 32 rules tests, 40 account checks and 31 safety prompts (as of Dec 19)'],
+            ['35', ko ? '전체 검사 단계(실제 브라우저 흐름, 보안 규칙, 남용 방지, 안전 스위트, 단위 테스트)와 단위 테스트 134개 · 규칙 테스트 32개 · 계정 검사 40개 · 안전 프롬프트 31개 (12월 19일 기준)' : 'steps in the full sweep (real-browser flows, security rules, abuse protection, safety suite, unit tests), plus 134 unit tests, 32 rules tests, 40 account checks and 31 safety prompts (as of Dec 19)'],
             ['Nexus Auto', ko ? '등록한 모델 옵션: Claude Code를 Nexus Auto로 실행' : 'registered model option: Claude Code running on Nexus Auto'],
             ['DeepSeek V4.1 Flash', ko ? '제품의 AI 선생님: Fireworks에서 스트리밍, OpenScale 보완' : 'the product’s AI teachers: Fireworks, streamed, hedged with OpenScale'],
           ].map(([n, label]) => (

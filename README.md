@@ -62,9 +62,9 @@ Every number below is either measured in the app or taken from a cited source, w
   teacher talk takes 65–75% of class time (an observational study of 12 ESL sessions found about 65%; the literature
   it reviews reports 70–75%) and that students share the rest evenly. Source:
   [core.ac.uk/download/487625692.pdf](https://core.ac.uk/download/487625692.pdf).
-- *In Academy World (measured from the code and lesson records):* every AI lesson gives the student **6 speaking
-  turns** at the default length (4 short, 8 long), all one-on-one with the teacher. At 3 lessons a week that is
-  **18 one-on-one speaking turns a week**, outside class time.
+- *In Academy World (measured from the code and lesson records):* every AI lesson gives the student **5 answers**
+  at the default length (3 short, 7 long; the teacher's greeting is not counted), all one-on-one with the teacher. At
+  3 lessons a week that is **15 one-on-one answers a week**, outside class time, plus daily 3-answer missions.
 - *Speaking seconds:* from Dec 19 each spoken turn's microphone time is saved with the lesson (`speakingSeconds`,
   typed turns count 0) and shown on the owner's **Pilot results** card. We have no real-student voice lessons yet
   (the demo data is made up and the automated checks type their answers), so **we do not publish a measured
@@ -74,8 +74,8 @@ Every number below is either measured in the app or taken from a cited source, w
 - *Benchmark:* full-time teachers spend about **1.8 hours a week communicating and co-operating with parents and
   guardians** (OECD, [Results from TALIS 2024](https://doi.org/10.1787/90df6235-en), Table 6.1, lower-secondary
   average).
-- *What the AI staff handle (measured):* Sunny, the AI front desk, answers parents' questions, books free trials and
-  moves or cancels classes at any hour (the office check books a trial and shows it on the owner's board in about
+- *What the AI staff handle (measured):* Sunny, the AI front desk, answers parents' questions, books trial classes
+  (free when the academy's policy says so) and moves or cancels classes at any hour (the office check books a trial and shows it on the owner's board in about
   3.6 s). One click writes **weekly reports for 20 students in English and Korean in 4.4 s** (Dec 14) and **7.1 s**
   (Dec 19), in our automated checks against the real models.
 - We do not claim a number of hours saved: that depends on how much of a teacher's parent time an academy hands over.
@@ -83,6 +83,18 @@ Every number below is either measured in the app or taken from a cited source, w
 **3. Time to start (measured):** from an empty academy to a student's first lesson in **48 s** in the automated
 Phase 9 check (Dec 19; 49 s on Dec 14). That is a scripted browser; a person typing takes longer, and the target was
 under 5 minutes.
+
+## What could stop an academy adopting it (and what we do about it)
+
+| Barrier | Why it matters | How Academy World lowers it today | Still open |
+|---|---|---|---|
+| **Parents' consent and children's data** (Korea PIPA, US COPPA) | Academies won't onboard children without it | Names and lesson text only; personal details are removed before any model sees them; per-student export and delete; close-academy deletes everything; the owner collects consent (Terms) | A consent form template per country; legal review of the privacy and terms pages |
+| **Teachers fear being replaced, or don't trust AI corrections** | A teacher who ignores it stalls the pilot | Positioned as extra speaking practice outside class; the teacher's room shows every transcript and correction and flagged moment; teachers steer the AI with notes and can correct its memory | Measured accuracy of corrections on real students |
+| **Kids need a device and a working microphone** | No device, no practice | Runs in any modern browser (phone, iPad, laptop), no install; typing always works; clear messages when the mic is blocked, missing or hears nothing; graphics adapt to slow devices | Real-microphone tests on more phones |
+| **Setup effort for a busy owner** | Pilots die in setup | Self-serve sign-up, a 5-step launch checklist, CSV paste from their current software, invite links and QR cards; 48 s from empty to first lesson in the automated check | Live integration with Korean academy software |
+| **Price** | $20 / ₩25,000 per student is a new line item | 30-day free pilot, no card; Pilot results next to the monthly price; the pricing calculator shows the break-even with stated assumptions | Real pilot outcomes to quote |
+| **Parents expect KakaoTalk / SMS** | Reports must reach parents where they read | Reports in English and Korean, one tap to copy into KakaoTalk or any messaging app | Direct KakaoTalk / SMS delivery |
+| **Live billing** | Paid conversion needs payments | Manual activation on request (Subbins activates by hand); Stripe account approved | Stripe subscriptions |
 
 ## Ready for pilots
 
@@ -207,7 +219,8 @@ every-action audit, a device pass, and a graphics pass — all logged with timin
 
 ## Run locally (no real Firebase project needed)
 
-Needs Node 22+ and Java 21+ (for the Firebase emulators).
+Needs Node 22+, Java 21+ (for the Firebase emulators) and the Firebase CLI (`npm i -g firebase-tools`).
+Chrome (for the browser checks) is optional.
 
 ```sh
 npm install && npm --prefix functions install && npm --prefix functions run build
@@ -220,6 +233,27 @@ Everything works with no API keys: the 3D campus, all four roles, the emulated d
 the AI staff need model keys, which are never in the repo. For a local run, copy `functions/.env.example` to
 `functions/.env` and put your own `OPENSCALE_API_KEY`, `FIREWORKS_API_KEY` and (optional) `ELEVENLABS_API_KEY` in
 `functions/.secret.local` (git-ignored). Without them the teacher falls back to the browser's voice.
+
+## Run it on your own Firebase project (reproducing the live setup)
+
+The live site is project `academy-world-subbins`. To stand up your own copy:
+
+1. **Create a Firebase project on the Blaze plan** (Cloud Functions need it) and a **web app**; put its config in
+   `.env.production` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`,
+   `VITE_FIREBASE_APP_ID`) and set the project id in `.firebaserc` (`live`).
+2. **Authentication → Sign-in method: enable Email/Password _and_ Anonymous.** Owners sign up with email; invited
+   students and parents join with one click through an anonymous login. (The emulators allow both by default; on a
+   real project Anonymous is off until you turn it on, and without it nobody can join from an invite link.)
+3. **App Check:** create a reCAPTCHA Enterprise score key for your domain, put it in `VITE_RECAPTCHA_SITE_KEY`, and
+   register the web app with the reCAPTCHA Enterprise provider (every callable enforces App Check).
+4. **Secrets** (never in the repo): `firebase functions:secrets:set FIREWORKS_API_KEY`, then `OPENSCALE_API_KEY`
+   and (optional) `ELEVENLABS_API_KEY`. Model ids and providers are plain config in `functions/.env`.
+5. **Deploy:** `npm run build && firebase deploy --project live --only firestore,functions,hosting`.
+6. **Demo data:** `npm run seed:live` (needs your `gcloud auth login`; touches only the `sunshine` demo academy and
+   locks it), and optionally `npx tsx scripts/set-subbins-admin.ts you@example.com --live` for the `/admin` list of
+   paid-activation requests.
+7. **Verify:** `HEADED=1 npx tsx scripts/live-pilot-check.ts` signs up a throwaway academy, invites a student and a
+   parent, joins from fresh browsers and closes the academy again.
 
 ## Credits (CC0)
 
@@ -260,23 +294,46 @@ screenshots, `voice-samples/`, `dist/`, `functions/lib/` and `node_modules/`.
 ## Checks
 
 ```sh
-npm run check:all      # everything below, from a fresh seed, one line per check (about 35-40 min)
+npm run check:all      # everything below, from a fresh seed, one line per check (about 48 min)
 npm test               # unit tests: reply parser, safety filters, pricing calculator, time zones/DST, invites, habits, board metrics, reports, voice
 npm run test:rules     # Firestore security rules: one academy can never see another's data
 npm run check:accounts # invitation protection, parent linking (incl. skills/streaks), concurrent acceptance (needs emulators)
 ```
 
-`check:all` (34 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
+`check:all` (35 steps) runs every phase's done check in a real browser (headless Chrome): login and walking, lessons with voice
 timing and corrections, memory recall across lessons, front desk and billing, units (pasted list and textbook photo),
 the teacher's room, sign-up from empty, the safety suite, privacy export/delete, levels and placement, progress,
 habits, look and sound, group class, the three teachers on a touch screen, pricing and usage, wayfinding, the
-feature audit, an accounts/invitation check, and a device check that lays out every main screen at phone, tablet and desktop sizes. Unit tests: 110. Rules tests: 28. Safety suite: 31 prompts.
-Headless Chrome has no microphone or voices, so the checks type; voice needs a quick manual check in Chrome.
+feature audit, an accounts/invitation check, and a device check that lays out every main screen at phone, tablet and
+desktop sizes. Since Dec 19 also: lesson layout at 10 screen sizes plus race, retry and hold-to-talk cases
+(`check:lesson-layout`, deterministic, no AI calls), entry paths and hostile browsers (`check:entry`), mission
+credit (`check:missions`), a 200-row import and 260-student billing (`check:bulk`) and the business screens
+(`check:business`).
+
+**Latest full run (Dec 20, 2026, fresh seed, local emulators, real models): 34/34 steps passed in 48 min.** The
+bulk check was added to the runner right after and passes on its own (3/3).
+
+| Step | Passed | Step | Passed | Step | Passed |
+|---|---:|---|---:|---|---:|
+| unit tests | 134 | rules tests | 32 | accounts | 40 |
+| lesson | 18 | robustness | 15 | lesson layout | 102 |
+| units | 13 | memory | 7 | office | 14 |
+| teacher | 12 | setup | 14 | entry paths | 26 |
+| safety suite | 31 | abuse | 27 | privacy | 10 |
+| levels | 10 | progress | 9 | habits | 14 |
+| missions | 7 | look | 11 | group class | 17 |
+| teachers | 12 | pricing | 7 | wayfinding | 9 |
+| features | 36 | sell | 122 | release | 37 |
+| devices | 45 | actions | 79 | business | 28 |
+
+Headless Chrome has no microphone or voices, so the checks type, and hold-to-talk is tested with a stand-in
+recogniser; voice needs a quick manual check with a real microphone.
 
 The same checks can run against the live site (`npm run live:lesson`, `live:pricing`, `live:sell`, `live:devices`). The live
 functions enforce App Check, and reCAPTCHA Enterprise refuses automated headless Chrome with a 403, so live headless runs need
-a registered App Check debug token in the `APPCHECK_DEBUG_TOKEN` environment variable (created for this project on Dec 19 and
-not committed; revoke it after judging). Without it, `HEADED=1` opens a normal Chrome window, which gets a real token.
+a registered App Check debug token in the `APPCHECK_DEBUG_TOKEN` environment variable (we create one only for a run
+and delete it right after; none is committed or left active). Without it, `HEADED=1` opens a normal Chrome window,
+which gets a real token.
 
 ## Architecture
 

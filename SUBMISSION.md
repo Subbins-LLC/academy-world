@@ -52,6 +52,16 @@ AI speaking teachers who remember every student, an AI front desk and weekly par
 5. Back on the landing: **Start a free pilot** creates a real, empty academy with a launch checklist — add a class,
    snap a textbook page, share a student's link, and that student can take a lesson the same day.
 
+## How this maps to the Startup rubric
+
+| Criterion (weight) | Where to look | Evidence |
+|---|---|---|
+| **Business value (30%)**: a clear user, a valuable problem, a reason to adopt | "How Academy World makes money", "What an academy gains", adoption barriers in the README | Buyer: English academy owners (Korea + US). Problem: each student speaks ~1.5 min in a 50-min class of 10 (sourced estimate); teachers spend ~1.8 h/week on parents (OECD TALIS 2024). Benefit: 5 one-on-one answers per AI lesson, 15 a week at 3 lessons; 20 bilingual parent reports in one click (4–7 s measured); trials booked by the AI front desk. $20 / ₩25,000 per student a month; modelled 68–90% gross margin with stated assumptions; break-even calculator on `/pricing`. Barriers (consent, teacher trust, devices, setup, price, KakaoTalk, billing) with what lowers each, and what is still open. |
+| **Market readiness (25%)**: deployable to real customers within existing workflows, robust enough | "Ready for pilots" below | Live and self-serve today: sign-up → launch checklist → CSV paste from their academy software → invite links/QR → first lesson (48 s in the automated check). Proven on the live site on Dec 19–20 (`scripts/live-pilot-check.ts`): a fresh academy signed up, invited a student and a parent who joined from new browsers, then closed and deleted itself. Reports copy straight into KakaoTalk; the human teacher stays in charge in the teacher's room; manual paid activation today, Stripe next. |
+| **Technical execution (20%)**: works end to end, careful engineering, aware of failure cases | `/built`, README "Architecture" and "Checks", BUGS.md | 35-step automated sweep (last full run 34/34 + bulk 3/3): 134 unit, 32 security-rules, 40 account, 102 lesson-layout checks, a 31-prompt safety suite. Failure handling: provider fallback (Fireworks → OpenScale), voice circuit breaker (ElevenLabs → Chirp → browser voice), bounded reply waits, idempotent saves, App Check + rate limits + per-academy AI allowance, adaptive graphics for slow GPUs. Every known limit is listed in "Honest limits". |
+| **Presentation (20%)**: clear explanation and convincing demo, as yourself | The demo video (uploaded in the dashboard) | Human-narrated, about 4 minutes, following DEMO_SCRIPT.md: problem → how it was built with Nexus → a real spoken sentence corrected live → front desk trial → owner's board, pilot results and activation → 20 reports. |
+| **Documentation (5%)**: a judge can set it up and reproduce | README | Run locally with emulators (no keys needed for the campus and all roles), run it on your own Firebase project (every provider and secret listed), model ids in `functions/.env`, every check command with the latest results table. |
+
 ## Built with Fireworks Nexus
 
 - **Coding agent:** Claude Code running on Fireworks Nexus (Nexus Auto), working phase by phase from a written spec
@@ -63,7 +73,7 @@ AI speaking teachers who remember every student, an AI front desk and weekly par
   the same model on OpenScale as an automatic fallback if Fireworks is down (it happened once during the build and
   the lesson kept working). Front desk, memory notes and reports use the same model family on OpenScale.
 - **Voice:** ElevenLabs eleven_v4 (Ms. Kim, Ms. Luna, Mr. Max), streamed; Chirp 3 HD is the automatic fallback.
-- **Checks (Dec 19):** 34-step full sweep (`scripts/check-all.sh`, about 47 min), 134 unit tests, 32 Firestore rules tests,
+- **Checks (Dec 19):** 35-step full sweep (`scripts/check-all.sh`, about 48 min; last full run 34/34 before the bulk check was added, which passes alone), 134 unit tests, 32 Firestore rules tests,
   a 31-prompt safety suite, a 40-check account/invitation check, and browser checks across Chrome, Safari's engine
   (WebKit) and Firefox at phone, tablet and desktop sizes.
 
@@ -114,9 +124,9 @@ Every number below is either measured in the app or taken from a cited source, w
   teacher talk takes 65–75% of class time (an observational study of 12 ESL sessions found about 65%; the literature
   it reviews reports 70–75%) and that students share the rest evenly. Source:
   [core.ac.uk/download/487625692.pdf](https://core.ac.uk/download/487625692.pdf).
-- *In Academy World (measured from the code and lesson records):* every AI lesson gives the student **6 speaking
-  turns** at the default length (4 short, 8 long), all one-on-one with the teacher. At 3 lessons a week that is
-  **18 one-on-one speaking turns a week**, outside class time.
+- *In Academy World (measured from the code and lesson records):* every AI lesson gives the student **5 answers**
+  at the default length (3 short, 7 long; the teacher's greeting is not counted), all one-on-one with the teacher. At
+  3 lessons a week that is **15 one-on-one answers a week**, outside class time, plus daily 3-answer missions.
 - *Speaking seconds:* from Dec 19 each spoken turn's microphone time is saved with the lesson (`speakingSeconds`,
   typed turns count 0) and shown on the owner's **Pilot results** card. We have no real-student voice lessons yet
   (the demo data is made up and the automated checks type their answers), so **we do not publish a measured
@@ -190,6 +200,9 @@ under 5 minutes.
 - Safety filters (English and Korean) are best-effort, not complete detection; teachers can review every lesson and flagged moment in the teacher's room.
 - The real ElevenLabs rate for eleven_v4 still needs confirming on the actual plan (see docs/UNIT_ECONOMICS.md).
 - Every AI character is labelled as AI; there is no real student, parent or teacher data.
+- Voice input is tested automatically with a stand-in recogniser (full sentence kept, pauses, Android duplicates,
+  "didn't catch that"); a real microphone is a manual check. Typing always works, on every browser.
+- Graphics adapt to the device: slow or software-rendered GPUs step down to lighter effects automatically.
 
 ## Final submission checklist
 

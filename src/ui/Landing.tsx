@@ -79,7 +79,7 @@ const COPY = {
     mathTitle: 'The work it takes off your desk',
     mathCols: ['', 'Today', 'With Academy World'],
     mathRows: [
-      ['Speaking time per student', 'about 1.5 min in a 50-min class of 10 (est.: teacher talk takes 65–75% of class time¹)', '6 one-on-one speaking turns in every AI lesson, as often as they practise'],
+      ['Speaking time per student', 'about 1.5 min in a 50-min class of 10 (est.: teacher talk takes 65–75% of class time¹)', '5 one-on-one answers in every AI lesson (3 short, 7 long), as often as they practise'],
       ['Parent communication', 'about 1.8 hours a week per teacher (OECD TALIS 2024²)', 'weekly reports for 20 students in English and Korean in 4–7 seconds (measured)'],
       ['A parent asks about a trial at 11 PM', 'answered tomorrow, maybe', 'answered and booked tonight'],
       ['Monthly tuition invoices to parents', 'done by hand', 'drafted in one click (test mode, for you to check)'],
@@ -176,7 +176,7 @@ const COPY = {
     mathTitle: '원장님 책상에서 덜어 주는 일',
     mathCols: ['', '지금', '아카데미 월드와 함께'],
     mathRows: [
-      ['학생 1명의 말하기 시간', '학생 10명의 50분 수업에서 약 1.5분 (추정: 수업 시간의 65~75%가 교사 발화¹)', '모든 AI 수업에서 1:1 말하기 6번, 연습할 때마다'],
+      ['학생 1명의 말하기 시간', '학생 10명의 50분 수업에서 약 1.5분 (추정: 수업 시간의 65~75%가 교사 발화¹)', '모든 AI 수업에서 1:1로 5번 대답 (짧은 수업 3번, 긴 수업 7번), 연습할 때마다'],
       ['학부모 소통', '교사 1명당 주 약 1.8시간 (OECD TALIS 2024²)', '학생 20명 주간 리포트를 영어·한국어로 4~7초에 (측정)'],
       ['밤 11시 학부모의 체험 수업 문의', '내일 답장, 아마도', '오늘 밤 답하고 예약까지'],
       ['학부모 수강료 청구서', '직접 작성', '클릭 한 번으로 초안 (테스트 모드, 직접 확인)'],
