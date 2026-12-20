@@ -92,10 +92,13 @@ AI speaking teachers who remember every student, an AI front desk and weekly par
 | 6. Activation | The owner presses **Request paid activation** | Owner's board → **Plan & billing** |
 | 7. Subscription | Monthly subscription: students × price | Today activated by Subbins by hand |
 
-- **Billing today:** manual activation on request. The request (academy, owner, student count, date) is saved and
-  appears in an admin-only list at `/admin` (Subbins staff; claim set with `scripts/set-subbins-admin.ts`). Nothing is
-  charged in the app, no card is taken and no email is sent.
-- **Next:** Stripe subscriptions (Subbins LLC has an approved Stripe account; not connected yet).
+- **Billing today:** on **Plan & billing** the owner can **Subscribe with card via Stripe**: a Stripe-hosted
+  checkout (Payment Link) at $20 or ₩25,000 per student a month, with the student count as the quantity. Stripe
+  handles the card; Academy World never sees card details, and the academy's id travels as `client_reference_id`
+  so each subscription is matched to its academy. Or the owner presses **Request paid activation** (saved and shown
+  in the admin-only list at `/admin`; Subbins staff flag set with `scripts/set-subbins-admin.ts`). Either way
+  Subbins switches the academy to paid by hand. The app itself sends no email or SMS (Stripe sends its own receipts).
+- **Next:** automatic activation from Stripe webhooks and a customer portal for seat changes and cancellation.
 - **Later (future, SPEC section 2):** learners paying directly for after-hours practice.
 
 Two money flows, never mixed up:
@@ -172,10 +175,10 @@ under 5 minutes.
 
 | Live today (everything a pilot academy needs) | Next |
 |---|---|
-| Sign-up, launch checklist, CSV paste, invite links and QR cards | **Live payments** (Stripe subscriptions) |
+| Sign-up, launch checklist, CSV paste, invite links and QR cards | **Automatic activation** from Stripe (webhooks) |
 | AI lessons with memory, levels, units, missions, group class | **Email / SMS sending** (today nothing is sent) |
 | AI front desk, tuition invoice drafts (test mode), bilingual reports | **KakaoTalk delivery** of reports |
-| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
+| Teacher's room, owner's board, Pilot results, Plan & billing, card subscription via Stripe checkout, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
 | Privacy export/delete, safety filters, per-academy AI allowance; **New link** for a lost device (same student or parent, old device signed out) | |
 
 ## Numbers a judge may ask about
@@ -190,8 +193,9 @@ under 5 minutes.
 
 ## Honest limits (pilot)
 
-- No live payments: the Academy World subscription is activated by hand on request, tuition invoices to parents are
-  drafted in test mode, and nothing is sent by email or SMS.
+- Payments: an owner subscribes on Stripe's hosted checkout (Academy World never sees card details); switching the
+  academy to paid is still a manual step by Subbins (automatic activation from Stripe is next). Tuition invoices to
+  parents are drafted in test mode, and the app sends nothing by email or SMS.
 - Invited parents, students and teachers join by link without a password; on a new device the owner makes a **New
   link** (Setup → People), which rejoins the same person with their history and signs the old device out.
 - The shared demo academy is view-only for its people, classes and name, and is rebuilt fresh every night at 2 a.m. US Pacific

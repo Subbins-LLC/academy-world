@@ -86,6 +86,14 @@ try {
     await until(async () => visible(p, '[data-testid=set-saved]'))
     const ac = (await db.collection('academies').where('name', '==', `Entry Check Academy ${RUN}`).get()).docs[0]
     check(ac?.get('settings.currency') === 'USD', `saving only the teacher name keeps US dollars (stored ${ac?.get('settings.currency')})`)
+    // A real academy's Plan & billing offers card checkout on Stripe, tagged with this academy's id and the owner's email.
+    await p.keyboard.press('Escape')
+    await p.locator('[data-testid=hud-owner-board]').click({ timeout: 30000 })
+    await until(async () => (await p.locator('[data-testid=stripe-subscribe]').count()) > 0, 20000)
+    const href = (await p.locator('[data-testid=stripe-subscribe]').getAttribute('href').catch(() => null)) ?? ''
+    const u = href ? new URL(href) : null
+    check(!!u && u.host === 'buy.stripe.com' && u.searchParams.get('client_reference_id') === ac?.id && u.searchParams.get('prefilled_email') === `entry-${RUN}@example.test`,
+      `a real academy's Plan & billing links to Stripe checkout with its academy id and email (${href.slice(0, 60)}…)`)
     await p.goto(`${BASE}/?start=1`)
     check(await until(async () => visible(p, '[data-testid=pilot-gate-who]')), 'a real owner opening a pilot link is asked first, not signed out')
     check(/Robin Owner \(owner\)/.test((await p.locator('[data-testid=pilot-gate-who]').textContent()) ?? ''), 'the gate says who is signed in and as what')

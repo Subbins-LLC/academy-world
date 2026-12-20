@@ -16,7 +16,7 @@ const EN = {
     ['Contact requests', 'The contact form on this site stores the email address, message, optional name and academy, and language you send, together with your sign-in id and academy if you are signed in, so Subbins LLC can reply. Nothing is emailed automatically. Contact requests tied to an academy are deleted when the academy closes; you can ask us to delete one at any time.'],
     ['Where data is stored', 'Data is stored and processed by Google Cloud in the United States (us-central1). AI requests are processed by the providers above, also outside your country. By using Academy World, the academy agrees to this transfer and tells its families about it.'],
     ['Children', 'Academy World is used by children through their academy. The academy collects any consent its local law requires from parents or guardians (for example, in Korea a legal guardian for children under 14) before creating a child\'s login.'],
-    ['No payments or messages during the pilot', 'During the free pilot no payments are taken: invoices are drafts in test mode, and the app never sends emails or text messages.'],
+    ['Payments and messages', 'Academy World never sees or stores card details. If an academy owner subscribes, the payment happens on the checkout page of Stripe, our payment processor, which handles the card under its own privacy policy; we receive the academy id, the email used and the subscription status. Tuition invoices to parents are drafts in test mode, and the app never sends emails or text messages.'],
   ],
 }
 const KO = {
@@ -34,7 +34,7 @@ const KO = {
     ['문의 요청', '이 사이트의 문의 양식은 답장을 위해 보내신 이메일 주소, 메시지, 이름·학원(선택), 언어와 로그인한 경우 로그인 ID와 학원을 저장합니다. 자동으로 이메일을 보내지는 않습니다. 학원에 연결된 문의 요청은 학원을 닫으면 삭제되며, 언제든 삭제를 요청할 수 있습니다.'],
     ['데이터 저장 위치', '데이터는 미국(us-central1)의 Google Cloud에 저장되고 처리됩니다. AI 요청도 위의 서비스가 국외에서 처리합니다. 학원은 아카데미 월드를 사용함으로써 이 국외 이전에 동의하고 학부모에게 이를 알립니다.'],
     ['아동', '아이들은 학원을 통해 아카데미 월드를 사용합니다. 학원은 아이의 로그인을 만들기 전에 법이 요구하는 보호자 동의(한국에서는 만 14세 미만 아동의 법정대리인 동의)를 받습니다.'],
-    ['파일럿 기간 동안 결제·메시지 없음', '무료 파일럿 기간에는 결제를 받지 않습니다. 청구서는 테스트 모드 초안이며, 이메일이나 문자를 보내지 않습니다.'],
+    ['결제와 메시지', '아카데미 월드는 카드 정보를 보거나 저장하지 않습니다. 원장님이 구독하면 결제는 결제 대행사인 Stripe의 결제 화면에서 이루어지며, 카드 정보는 Stripe가 자체 개인정보처리방침에 따라 처리합니다. 저희는 학원 ID, 사용한 이메일, 구독 상태만 받습니다. 학부모 수강료 청구서는 테스트 모드 초안이며, 앱은 이메일이나 문자를 보내지 않습니다.'],
   ],
 }
 

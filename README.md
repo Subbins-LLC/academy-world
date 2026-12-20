@@ -30,10 +30,13 @@ More: [classroom](docs/screenshots/classroom.jpg), [parent view](docs/screenshot
 | 6. Activation | The owner presses **Request paid activation** | Owner's board → **Plan & billing** |
 | 7. Subscription | Monthly subscription: students × price | Today activated by Subbins by hand |
 
-- **Billing today:** manual activation on request. The request (academy, owner, student count, date) is saved and
-  appears in an admin-only list at `/admin` (Subbins staff; claim set with `scripts/set-subbins-admin.ts`). Nothing is
-  charged in the app, no card is taken and no email is sent.
-- **Next:** Stripe subscriptions (Subbins LLC has an approved Stripe account; not connected yet).
+- **Billing today:** on **Plan & billing** the owner can **Subscribe with card via Stripe**: a Stripe-hosted
+  checkout (Payment Link) at $20 or ₩25,000 per student a month, with the student count as the quantity. Stripe
+  handles the card; Academy World never sees card details, and the academy's id travels as `client_reference_id`
+  so each subscription is matched to its academy. Or the owner presses **Request paid activation** (saved and shown
+  in the admin-only list at `/admin`; Subbins staff flag set with `scripts/set-subbins-admin.ts`). Either way
+  Subbins switches the academy to paid by hand. The app itself sends no email or SMS (Stripe sends its own receipts).
+- **Next:** automatic activation from Stripe webhooks and a customer portal for seat changes and cancellation.
 - **Later (future, SPEC section 2):** learners paying directly for after-hours practice.
 
 Two money flows, never mixed up:
@@ -122,10 +125,10 @@ under 5 minutes.
 
 | Live today (everything a pilot academy needs) | Next |
 |---|---|
-| Sign-up, launch checklist, CSV paste, invite links and QR cards | **Live payments** (Stripe subscriptions) |
+| Sign-up, launch checklist, CSV paste, invite links and QR cards | **Automatic activation** from Stripe (webhooks) |
 | AI lessons with memory, levels, units, missions, group class | **Email / SMS sending** (today nothing is sent) |
 | AI front desk, tuition invoice drafts (test mode), bilingual reports | **KakaoTalk delivery** of reports |
-| Teacher's room, owner's board, Pilot results, Plan & billing, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
+| Teacher's room, owner's board, Pilot results, Plan & billing, card subscription via Stripe checkout, activation request | **Email or password sign-in** for parents (today a family joins by link; on a new device the academy makes a **New link** in one click) |
 | Privacy export/delete, safety filters, per-academy AI allowance; **New link** for a lost device (same student or parent, old device signed out) | |
 
 
@@ -215,7 +218,7 @@ every-action audit, a device pass, and a graphics pass — all logged with timin
 - **Resilience:** if Fireworks is down, teachers answer through the same model on OpenScale and switch back after a
   minute (this happened for real on Dec 15).
 - **Ready to use:** self-serve sign-up, CSV import, invite links (no email needed), EN/KO everywhere, works on laptops,
-  iPads and phones. No live payments during the pilot.
+  iPads and phones. Card payment only when an owner subscribes on Stripe's hosted checkout.
 
 ## Run locally (no real Firebase project needed)
 
@@ -281,7 +284,7 @@ Full table with authors, licenses and source pages: [CREDITS.md](CREDITS.md).
   rebuilt fresh every night at 2 a.m. US Pacific time by a scheduled function (`functions/src/demoReset.ts`), so one
   visitor's activity never carries over for long. A subtle notice in the demo asks visitors to use fictional
   information only. Only the demo academy (`sunshine`) is ever touched.
-- Content filters and personal-detail redaction on everything students type; no live payments, no email or SMS.
+- Content filters and personal-detail redaction on everything students type; card details only ever on Stripe's page; no email or SMS from the app.
 
 ## Public repository and secrets
 

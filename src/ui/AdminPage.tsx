@@ -32,7 +32,7 @@ export function AdminPage() {
       <PublicHeader />
       <main className="mx-auto max-w-5xl px-5 py-10">
         <h1 className="text-2xl font-extrabold">Paid activation requests</h1>
-        <p className="mt-1 text-sm text-slate-500">Academy World subscriptions (paid to Subbins LLC). Requests only: nothing is charged in the app. Follow up by hand.</p>
+        <p className="mt-1 text-sm text-slate-500">Academy World subscriptions (paid to Subbins LLC). Activation requests from owners. Card subscriptions arrive in Stripe (each carries the academy id as client_reference_id). Follow up by hand.</p>
         {admin === null && <p className="mt-6 text-slate-500">Checking access…</p>}
         {admin === false && <p data-testid="admin-denied" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">Subbins staff only. Sign in with a staff account on the home page, then come back to /admin.</p>}
         {err && <p role="alert" className="mt-6 text-sm text-red-700">Couldn't load the list.</p>}

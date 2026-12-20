@@ -155,7 +155,7 @@ export function BuiltPage() {
 
         <h2 className="mt-12 text-2xl font-extrabold">{ko ? '솔직한 파일럿 한계' : 'Honest pilot limitations'}</h2>
         <ul className="mt-4 space-y-2 text-sm text-slate-300">
-          <li>• {ko ? '실결제 없음: 청구서는 테스트 모드 초안이고 이메일이나 문자를 보내지 않아요.' : 'No live payments: invoices are drafts in test mode and nothing is sent by email or SMS.'}</li>
+          <li>• {ko ? '구독 결제는 Stripe 결제 화면에서만 이루어지고 카드 정보는 Stripe만 다뤄요. 학부모 수강료 청구서는 테스트 모드 초안이며 앱은 이메일이나 문자를 보내지 않아요.' : 'Subscription payments happen only on Stripe’s hosted checkout, and only Stripe handles the card. Tuition invoices to parents are test-mode drafts, and the app sends no email or SMS.'}</li>
           <li>• {ko ? '응답 시간은 측정값 범위이며 보장이 아니에요. 느린 네트워크에서는 더 길어질 수 있어요.' : 'Response times are measured ranges, not guarantees; slow networks take longer.'}</li>
           <li>• {ko ? '안전 필터와 AI 교정은 최선의 노력이며 실수할 수 있어요. 선생님은 선생님 방에서 모든 수업과 표시된 순간을 확인할 수 있어요.' : 'Safety filters and AI corrections are best-effort and can make mistakes; teachers can review every lesson and flagged moment in the teacher’s room.'}</li>
           <li>• {ko ? '공유 데모는 매일 한국 시간 오후 7시(미국 태평양 시간 새벽 2시)에 새로 초기화되고, 데모 학원의 이름·사람·반은 보기 전용이에요.' : 'The shared demo is rebuilt nightly at 2 a.m. US Pacific time; its name, people and classes are view-only.'}</li>

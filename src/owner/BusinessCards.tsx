@@ -75,7 +75,7 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
     ['plan-students', ko ? '등록 학생' : 'Enrolled students', String(plan.students)],
     ['plan-monthly', ko ? '파일럿 후 월 요금' : 'Monthly price after the pilot', `${money(plan.monthlyAfterPilot)} (${plan.students} × ${money(plan.pricePerStudent)})`],
     ['plan-due', ko ? '오늘 결제 금액' : 'Amount due today', money(0)],
-    ['plan-autocharge', ko ? '자동 결제' : 'Automatic charging', ko ? '꺼짐' : 'Off'],
+    ['plan-autocharge', ko ? '자동 결제' : 'Automatic charging', ko ? '구독 전에는 꺼짐' : 'Off until you subscribe'],
   ]
   return (
     <div data-testid="plan-card" className="rounded-xl border border-orange-200 bg-white p-3 shadow-sm">
@@ -120,7 +120,7 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
         )}
         <div className="mt-1.5 text-[11px] text-slate-400">
           {payUrl
-            ? (ko ? `결제는 Stripe 화면에서 이루어지고 카드 정보는 Stripe만 보관해요. 결제 화면에서 학생 수(${plan.students}명)를 수량으로 입력하세요. 파일럿 기간에는 아무것도 자동 청구되지 않아요.` : `Payment happens on Stripe's page and only Stripe holds the card. Enter your student count (${plan.students}) as the quantity at checkout. Nothing is charged automatically during the pilot.`)
+            ? (ko ? `결제는 Stripe 화면에서 이루어지고 카드 정보는 Stripe만 보관해요. 결제 화면에서 학생 수(${plan.students}명)를 수량으로 입력하세요. 구독하는 순간부터 매월 청구되니, 파일럿이 끝날 때(${plan.daysLeft}일 남음)까지 기다려도 돼요.` : `Payment happens on Stripe's page and only Stripe holds the card. Enter your student count (${plan.students}) as the quantity at checkout. Billing starts when you subscribe and repeats monthly, so you can wait until your pilot ends (${plan.daysLeft} days left).`)
             : (ko ? '앱에서는 결제가 이루어지지 않아요. 카드 정보를 받지 않고, 요청하시면 Subbins가 직접 연락드려요.' : 'Nothing is charged in the app and no card is taken: Subbins contacts you to activate.')}
         </div>
       </div>
