@@ -8,6 +8,7 @@ import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
 import { useSession } from '../lib/session'
+import { stripeCheckoutUrl } from '../lib/stripe'
 import { friendlyError } from '../lib/errors'
 import { formatPlanMoney, planFor, PILOT_DAYS, type PlanView } from '../../functions/src/plan'
 
@@ -37,20 +38,6 @@ export function usePlanData(academyId: string) {
     return () => (u1(), u2())
   }, [academyId])
   return { createdAt, request, loaded }
-}
-
-/**
- * Card payment for the Academy World subscription: a Stripe-hosted Payment Link (Stripe takes and stores the card;
- * no card data or Stripe key ever touches Academy World). The academy id travels as client_reference_id so Subbins
- * matches each subscription to its academy in Stripe; activation stays a manual step by Subbins.
- */
-export function stripeCheckoutUrl(currency: string, academyId: string, email: string | null | undefined): string | null {
-  const base = (currency === 'KRW' ? import.meta.env.VITE_STRIPE_LINK_KRW : import.meta.env.VITE_STRIPE_LINK_USD) as string | undefined
-  if (!base || !/^https:\/\/(buy|checkout)\.stripe\.com\//.test(base)) return null
-  const u = new URL(base)
-  u.searchParams.set('client_reference_id', academyId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 200))
-  if (email) u.searchParams.set('prefilled_email', email)
-  return u.toString()
 }
 
 export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; request: { requestedAt: number } | null; loaded: boolean }) {

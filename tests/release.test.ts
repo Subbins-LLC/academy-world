@@ -6,6 +6,7 @@ import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
 import { skillEvidence } from '../functions/src/skills'
 import { redactOtherNames } from '../functions/src/group'
 import { movableTargets, upcomingSlots } from '../functions/src/office'
+import { stripeCheckoutUrl } from '../src/lib/stripe'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -485,5 +486,23 @@ describe('front desk: schedule safety (release pass)', () => {
     ]
     const mine = [{ id: 'mine@1', at: now + 5e6 }, { id: 'mine@2', at: now + 9e6 }]
     expect(movableTargets(slots, mine, 'mine@1', now).map((s) => s.id)).toEqual(['x@1', 'y@1'])
+  })
+})
+
+describe('Stripe Payment Link for the subscription (release pass)', () => {
+  const links = { usd: 'https://buy.stripe.com/test_usd', krw: 'https://buy.stripe.com/test_krw' }
+  it('carries the academy id and the owner email, in the academy currency', () => {
+    const u = new URL(stripeCheckoutUrl('USD', 'bright-path-a1b2c3', 'owner@example.test', links)!)
+    expect(u.origin + u.pathname).toBe('https://buy.stripe.com/test_usd')
+    expect(u.searchParams.get('client_reference_id')).toBe('bright-path-a1b2c3')
+    expect(u.searchParams.get('prefilled_email')).toBe('owner@example.test')
+    expect(stripeCheckoutUrl('KRW', 'k', null, links)!.startsWith('https://buy.stripe.com/test_krw')).toBe(true)
+  })
+  it('shows nothing when no link is configured or the link is not a Stripe page', () => {
+    expect(stripeCheckoutUrl('USD', 'a', null, {})).toBeNull()
+    expect(stripeCheckoutUrl('USD', 'a', null, { usd: 'https://evil.example/pay' })).toBeNull()
+  })
+  it('keeps the reference id to characters Stripe accepts', () => {
+    expect(new URL(stripeCheckoutUrl('USD', 'a b/c?d', null, links)!).searchParams.get('client_reference_id')).toBe('a_b_c_d')
   })
 })
