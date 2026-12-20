@@ -4,6 +4,16 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
 
+// A link with a stray "%" in its #section (like /#100%) makes Google's bot-check script throw while it starts, which
+// could leave this visit unverified. Escape it once, before anything reads the address (the section stays the same).
+if (typeof location !== 'undefined' && location.hash) {
+  try {
+    decodeURIComponent(location.hash)
+  } catch {
+    history.replaceState(history.state, '', location.pathname + location.search + location.hash.replace(/%(?![0-9a-fA-F]{2})/g, '%25'))
+  }
+}
+
 const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true'
 
 // With emulators we use a "demo-" project id: Firebase runs fully offline and no real project is touched.
