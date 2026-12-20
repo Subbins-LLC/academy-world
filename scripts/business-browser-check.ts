@@ -82,7 +82,9 @@ try {
   check((await text(owner, '[data-testid=plan-monthly]')).includes('₩500,000'), `monthly price after the pilot = 20 × ₩25,000: ${await text(owner, '[data-testid=plan-monthly]')}`)
   check((await text(owner, '[data-testid=plan-due]')) === '₩0' && (await text(owner, '[data-testid=plan-autocharge]')) === 'Off until you subscribe', 'amount due today ₩0, automatic charging off until the owner subscribes')
   // Shared demo: card checkout is explained but never offered (no judge can buy a live subscription by accident).
-  check((await owner.locator('[data-testid=stripe-demo-note]').count()) === 1 && (await owner.locator('[data-testid=stripe-subscribe]').count()) === 0, 'shared demo: card subscription is explained, with no live checkout button')
+  const testHref = (await owner.locator('[data-testid=stripe-test-checkout]').getAttribute('href').catch(() => null)) ?? ''
+  check((await owner.locator('[data-testid=stripe-subscribe]').count()) === 0 && /^https:\/\/buy\.stripe\.com\/test_/.test(testHref) && /client_reference_id=sunshine/.test(testHref),
+    `shared demo: no live checkout, only a Stripe TEST-mode checkout to try (${testHref.slice(0, 48)}…)`)
   check(/what your academy pays Subbins LLC/.test(await text(owner, '[data-testid=plan-card]')), 'Plan & billing is labelled as the subscription paid to Subbins LLC')
   check(/Tuition invoices to parents/.test(await text(owner, '[data-testid=tuition-flow-note]')), "Ben's card is labelled as tuition invoices to parents, test mode")
 

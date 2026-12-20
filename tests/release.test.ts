@@ -6,7 +6,7 @@ import { hashId, matchJoin, normalizeLang } from '../src/lib/urls'
 import { skillEvidence } from '../functions/src/skills'
 import { redactOtherNames } from '../functions/src/group'
 import { movableTargets, upcomingSlots } from '../functions/src/office'
-import { stripeCheckoutUrl } from '../src/lib/stripe'
+import { stripeCheckoutUrl, stripeTestCheckoutUrl } from '../src/lib/stripe'
 import { checkDailyLimit, dailyLimitOf, missionLimitOf, missionsDoneToday } from '../functions/src/habits'
 import { needsLook, slippingStudents, toMillis } from '../src/lib/boardMetrics'
 import { Timestamp } from 'firebase/firestore'
@@ -501,6 +501,10 @@ describe('Stripe Payment Link for the subscription (release pass)', () => {
   it('shows nothing when no link is configured or the link is not a Stripe page', () => {
     expect(stripeCheckoutUrl('USD', 'a', null, {})).toBeNull()
     expect(stripeCheckoutUrl('USD', 'a', null, { usd: 'https://evil.example/pay' })).toBeNull()
+  })
+  it('the shared demo only ever gets a TEST-mode checkout', () => {
+    expect(stripeTestCheckoutUrl('KRW', 'sunshine', { krw: 'https://buy.stripe.com/test_abc' })).toContain('client_reference_id=sunshine')
+    expect(stripeTestCheckoutUrl('KRW', 'sunshine', { krw: 'https://buy.stripe.com/live_abc' })).toBeNull()
   })
   it('keeps the reference id to characters Stripe accepts', () => {
     expect(new URL(stripeCheckoutUrl('USD', 'a b/c?d', null, links)!).searchParams.get('client_reference_id')).toBe('a_b_c_d')

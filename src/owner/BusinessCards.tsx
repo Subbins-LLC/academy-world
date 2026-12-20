@@ -9,7 +9,7 @@ import { db, functions } from '../lib/firebase'
 import { useT } from '../lib/i18n'
 import { useAcademy } from '../lib/academy'
 import { useSession } from '../lib/session'
-import { stripeCheckoutUrl } from '../lib/stripe'
+import { stripeCheckoutUrl, stripeTestCheckoutUrl } from '../lib/stripe'
 import { friendlyError } from '../lib/errors'
 import { formatPlanMoney, planFor, PILOT_DAYS, type PlanView } from '../../functions/src/plan'
 
@@ -45,6 +45,7 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
   const academyForPay = useAcademy()
   const { user } = useSession()
   const payUrl = stripeCheckoutUrl(plan.currency, academyForPay.academyId ?? '', user?.email)
+  const testUrl = academyForPay.demo ? stripeTestCheckoutUrl(plan.currency, academyForPay.academyId ?? '') : null
   const { lang, t } = useT()
   const ko = lang === 'ko'
   const [busy, setBusy] = useState(false)
@@ -110,7 +111,16 @@ export function PlanBillingCard({ plan, request, loaded }: { plan: PlanView; req
         {payUrl && (
           academyForPay.demo ? (
             <div data-testid="stripe-demo-note" className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
-              💳 {ko ? '실제 학원에서는 여기서 Stripe 카드 결제로 구독할 수 있어요 (공유 데모에서는 꺼져 있어요).' : 'In a real academy, “Subscribe with card” opens Stripe checkout here (turned off in the shared demo).'}
+              💳 {ko ? '실제 학원에서는 여기서 Stripe 카드 결제로 구독해요. 공유 데모에서는 Stripe 테스트 모드로 체험할 수 있어요 (실제 결제 없음).' : 'In a real academy this opens live Stripe checkout. In the shared demo you can try it in Stripe test mode (no real payment).'}
+              {testUrl && (
+                <>
+                  <a data-testid="stripe-test-checkout" href={testUrl} target="_blank" rel="noopener noreferrer"
+                    className="mt-1.5 block rounded-lg bg-slate-800 px-3 py-1.5 text-center font-bold text-white hover:bg-slate-700">
+                    {ko ? '테스트 결제 체험하기 (Stripe 테스트 모드)' : 'Try checkout (Stripe test mode)'}
+                  </a>
+                  <span className="mt-1 block">{ko ? '테스트 카드: 4242 4242 4242 4242, 미래 날짜, 아무 CVC' : 'Test card: 4242 4242 4242 4242, any future date, any CVC'}</span>
+                </>
+              )}
             </div>
           ) : (
             <a data-testid="stripe-subscribe" href={payUrl} target="_blank" rel="noopener noreferrer"

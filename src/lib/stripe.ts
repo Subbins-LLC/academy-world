@@ -9,7 +9,20 @@ export function stripeCheckoutUrl(currency: string, academyId: string, email: st
   usd: import.meta.env?.VITE_STRIPE_LINK_USD as string | undefined,
   krw: import.meta.env?.VITE_STRIPE_LINK_KRW as string | undefined,
 }): string | null {
-  const base = currency === 'KRW' ? links.krw : links.usd
+  return withReference(currency === 'KRW' ? links.krw : links.usd, academyId, email)
+}
+
+/** The shared demo's checkout: Stripe TEST mode (card 4242 4242 4242 4242), so judges can try the whole flow and
+ *  nobody can buy a live subscription from the demo. */
+export function stripeTestCheckoutUrl(currency: string, academyId: string, links: { usd?: string; krw?: string } = {
+  usd: import.meta.env?.VITE_STRIPE_TEST_LINK_USD as string | undefined,
+  krw: import.meta.env?.VITE_STRIPE_TEST_LINK_KRW as string | undefined,
+}): string | null {
+  const url = withReference(currency === 'KRW' ? links.krw : links.usd, academyId, null)
+  return url && /^https:\/\/buy\.stripe\.com\/test_/.test(url) ? url : null
+}
+
+function withReference(base: string | undefined, academyId: string, email: string | null | undefined): string | null {
   if (!base || !/^https:\/\/(buy|checkout)\.stripe\.com\//.test(base)) return null
   const u = new URL(base)
   u.searchParams.set('client_reference_id', academyId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 200))
