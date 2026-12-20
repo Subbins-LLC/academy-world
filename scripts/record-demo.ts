@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
 const BASE = process.env.APP_URL ?? 'http://localhost:5173'
-const MEDIA = 'public/media'
+const MEDIA = process.env.REC_OUT ?? 'public/media' // REC_OUT: write somewhere else (e.g. raw clips for the demo video)
 const TMP = process.env.REC_TMP ?? '/tmp/aw-rec'
 const W = 1440
 const H = 900
