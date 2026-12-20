@@ -110,3 +110,36 @@ sentences.)
 - [ ] Under 5:00 (aim for about 4:00).
 - [ ] No real student, parent or teacher data on screen (the demo academy is made up).
 - [ ] Submit before 8:59 PM Pacific on Sunday, December 20 (9:59 PM Nampa; 04:59 UTC Monday).
+
+## Ready-to-read narration (about 3:50, in your own voice)
+
+Read each line in your own words; the times are targets, not rules. Screen order: Part 1 over the landing page
+(`academy.subbins.com`), Part 2 over `/built` and `BUILD_LOG.md`, Part 3 over your own screen capture (or the clips in
+`screenshots/video-clips/`: lesson 63 s, office 22 s, owner 23 s), Part 4 straight to camera.
+
+**1. The problem (0:00–0:30)** — landing page
+> English academies can't give every student enough speaking time. In a 50-minute class of ten kids, each one talks
+> for about a minute and a half. And owners spend almost two hours a week on parent messages and reports. That's the
+> problem I built Academy World for.
+
+**2. How I built it (0:30–1:15)** — `/built`, then `BUILD_LOG.md`
+> I built it with Claude Code on Fireworks Nexus Auto. Nexus wrote the code, ran the tests, and read the live logs
+> when something broke. For example, lessons were freezing, and Nexus traced it to the cloud function running out of
+> memory, not to the AI model. The whole app went from an empty folder to live in one week, and you can read every
+> step and every mistake in BUILD_LOG.md.
+
+**3. Working demo (1:15–3:30)** — screen capture with your own voice
+> This is a real student walking into the 3D campus. Ms. Kim is an AI teacher. She remembers what the student got
+> wrong last time. [Hold Talk and say: "Last weekend I go to the park with my brother."] She hears it, and corrects it
+> to "went", and explains why.
+> Now a parent. At the front desk, Sunny answers questions and books a trial class. Ben, the billing clerk, drafts
+> the invoice in test mode.
+> And the owner's board. Every parent report in English and Korean, twenty of them, in one click. Pilot results next
+> to the price: twenty dollars or twenty-five thousand won per student a month, with a 30-day free pilot. The owner
+> subscribes on Stripe's checkout, or requests activation.
+
+**4. My favorite feature (3:30–3:50)** — to camera
+> My favorite feature about Fireworks Nexus is … [your own words and one example].
+
+**Closing (3:50–3:55)**
+> It's live today at academy dot subbins dot com. Try the demo with one click.
