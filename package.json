@@ -45,6 +45,7 @@
     "check:business": "tsx scripts/business-browser-check.ts",
     "check:entry": "tsx scripts/entry-browser-check.ts",
     "check:missions": "tsx scripts/missions-check.ts",
+    "check:bulk": "tsx scripts/bulk-check.ts",
     "live:lesson": "APP_URL=https://academy-world-subbins.web.app tsx scripts/lesson-browser-check.ts",
     "live:pricing": "APP_URL=https://academy-world-subbins.web.app tsx scripts/pricing-browser-check.ts",
     "live:sell": "APP_URL=https://academy-world-subbins.web.app tsx scripts/sell-browser-check.ts",

@@ -40,6 +40,7 @@ run office   npx tsx scripts/office-browser-check.ts "$OUT/p4"
 run teacher  npx tsx scripts/teacher-browser-check.ts "$OUT/p8"
 run setup    npx tsx scripts/setup-browser-check.ts "$OUT/p9"
 run accounts npx tsx scripts/accounts-check.ts
+run bulk     npx tsx scripts/bulk-check.ts
 run entry    npx tsx scripts/entry-browser-check.ts "$OUT/entry"
 run safety   npx tsx scripts/safety-suite.ts
 run abuse    npx tsx scripts/abuse-check.ts
