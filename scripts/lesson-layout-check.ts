@@ -100,7 +100,9 @@ const FAKE_STT = (mode: string) => {
       this.run = ++runs
       ;(window as unknown as { __sttRuns: number }).__sttRuns = runs
       const at = (ms: number, f: () => void) => this.timers.push(window.setTimeout(f, ms))
-      if (mode === 'android') {
+      if (mode === 'silent') {
+        // hears nothing at all
+      } else if (mode === 'android') {
         at(100, () => this.emit(false, 'Last weekend'))
         at(250, () => this.emit(true, 'Last weekend I went'))
         at(400, () => this.emit(true, 'Last weekend I went to the park'))
@@ -308,6 +310,23 @@ try {
       [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim()) : ''
     if (!said) console.log('      transcript:', ((await page.locator('[data-testid=transcript]').textContent()) ?? '').slice(0, 300), '| phase', await phase(page), '| runs', await page.evaluate(() => (window as unknown as { __sttRuns?: number }).__sttRuns), '| talk disabled', await page.locator('[data-testid=talk-btn]').isDisabled())
     check(said.startsWith(want) && !said.slice(want.length).trim(), `talk (${mode}): ${label} ("${said}")`)
+    await page.context().close()
+  }
+  // ---------- 6: a hold where nothing is heard says so (instead of silently doing nothing) ----------
+  {
+    const stub = newStub()
+    const { page } = await toTeacher(browser, 1280, 720, stub, false, 'silent')
+    await page.locator('[data-testid=start-lesson]').click()
+    await page.locator('[data-testid=lt-unit], [data-testid=lt-placement]').first().click()
+    await until(async () => ((await page.locator('[data-testid=transcript]').textContent()) ?? '').includes('last weekend?'))
+    await until(async () => (await phase(page)) !== 'starting')
+    const btn = await page.locator('[data-testid=talk-btn]').boundingBox()
+    await page.mouse.move(btn!.x + btn!.width / 2, btn!.y + btn!.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(1400)
+    await page.mouse.up()
+    const hint = await until(async () => /didn't catch that/i.test((await page.locator('[data-testid=lesson-error]').textContent().catch(() => '')) ?? ''), 5000)
+    check(hint && (await page.locator('[data-testid=transcript] > div.text-sky-200').count()) === 0, 'talk (silent): nothing heard shows "I didn\'t catch that…" with how to retry or type, and sends nothing')
     await page.context().close()
   }
 } finally {

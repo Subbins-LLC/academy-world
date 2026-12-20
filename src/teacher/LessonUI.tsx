@@ -13,6 +13,15 @@ import { Picture } from './pictures'
 
 const ptt = new PushToTalk()
 
+/** What a microphone or speech-recognition problem means for the student, and what to do (typing always works). */
+function micMessage(code: string, t: ReturnType<typeof useT>['t']): string {
+  if (code === 'no-speech') return t('micNoSpeech')
+  if (code === 'not-allowed' || code === 'service-not-allowed') return t('micDenied')
+  if (code === 'audio-capture') return t('micNone')
+  if (code === 'network') return t('micNetwork')
+  return t('micProblem')
+}
+
 /** Hold to talk (button or Space). Releasing sends right away. Stable callbacks so the Space listeners attach once.
  *  The Talk button captures its pointer, so a finger sliding off the button doesn't end the hold early; a second
  *  finger is ignored; up, cancel, lost capture, blur, tab hide and unmount each end the hold exactly once. */
@@ -42,7 +51,12 @@ function useTalk() {
     // The last words arrive a moment after release: wait for them (briefly), then send what was heard.
     void ptt.finish().then((text) => {
       if (text && getLesson().active) void sendStudentText(text, ptt.lastMs)
-      else if (!text) setInterim('')
+      else if (!text) {
+        setInterim('')
+        // Nothing was heard: say so (and how to try again) instead of silently doing nothing. A quick tap is not
+        // an attempt, so only a hold of a second or more gets the hint.
+        if (getLesson().active && ptt.lastMs >= 1000) setMicError((cur) => cur ?? 'no-speech')
+      }
     })
   }, [])
   const pointerDown = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -339,7 +353,7 @@ export function LessonUI() {
           {s.notice === 'slowerTextOnly' && !s.error && (
             <div data-testid="slower-text-only" role="status" className="rounded bg-slate-800/90 px-3 py-1 text-center text-sm text-white">{t('slowerTextOnly')}</div>
           )}
-          {(talk.micError || s.error) && <div data-testid="lesson-error" role="alert" className="rounded bg-red-600/90 px-3 py-1 text-center text-sm text-white">{talk.micError ? `${t('micProblem')} (${talk.micError})` : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : s.error === 'errVerify' ? t('errVerify') : s.error === 'slowerFailed' ? t('slowerFailed') : t('teacherError'))}</div>}
+          {(talk.micError || s.error) && <div data-testid="lesson-error" role="alert" className="rounded bg-red-600/90 px-3 py-1 text-center text-sm text-white">{talk.micError ? micMessage(talk.micError, t) : s.errorMessage ?? (s.error === 'capReached' ? t('capReached') : s.error === 'errVerify' ? t('errVerify') : s.error === 'slowerFailed' ? t('slowerFailed') : t('teacherError'))}</div>}
         </div>
       )}
 
