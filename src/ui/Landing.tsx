@@ -100,7 +100,7 @@ const COPY = {
     trustTitle: 'Built for the trust parents give you',
     trust: [
       ['🤖', 'Always labelled as AI', 'An “AI teacher” badge in class, a spoken introduction in the first lesson, and the same label on every report.'],
-      ['🧑‍🏫', 'Your teachers steer it', 'Teachers read every transcript, correct the AI’s notes and leave notes it follows in the next lesson.'],
+      ['🧑‍🏫', 'Your teachers steer it', 'Teachers can read every transcript, correct the AI’s notes and leave notes it follows in the next lesson.'],
       ['🛡️', 'On-topic and safe', 'Never asks for personal details. Off-topic or unsafe moments are flagged for you. 31 of 31 safety tests pass.'],
       ['🔒', 'Your data stays yours', 'Each academy sees only its own data, parents only their own children. Export or delete a student in two clicks.'],
     ],
@@ -197,7 +197,7 @@ const COPY = {
     trustTitle: '학부모가 맡긴 신뢰에 맞게 만들었어요',
     trust: [
       ['🤖', '항상 AI로 표시', '교실의 “AI 선생님” 표시, 첫 수업의 음성 소개, 모든 리포트에 같은 표시가 있어요.'],
-      ['🧑‍🏫', '선생님이 이끌어요', '선생님은 모든 대화 기록을 읽고, AI의 메모를 고치고, 다음 수업에 반영될 메모를 남겨요.'],
+      ['🧑‍🏫', '선생님이 이끌어요', '선생님은 모든 대화 기록을 읽을 수 있고, AI의 메모를 고치고, 다음 수업에 반영될 메모를 남길 수 있어요.'],
       ['🛡️', '주제 유지와 안전', '개인정보를 묻지 않아요. 주제를 벗어나거나 안전하지 않은 순간은 표시돼요. 안전 테스트 31개 모두 통과.'],
       ['🔒', '데이터는 학원의 것', '학원은 자기 데이터만, 학부모는 자기 아이 정보만 봐요. 학생 데이터는 두 번 클릭으로 내보내거나 삭제해요.'],
     ],
