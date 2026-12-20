@@ -102,6 +102,7 @@ try {
   check(totalS < 300, `from empty academy to a student's lesson in ${totalS.toFixed(0)} s (< 5 minutes)`)
 
   // The owner's launch checklist ticks off each step as it happens (the unit step is left for the units check).
+  // The collapsed checklist shows the progress line only; expand it to read each step's tick.
   const doneIds = async () => {
     const out: string[] = []
     for (const id of ['teacher', 'class', 'students', 'unit', 'joined']) if ((await owner.getAttribute(`[data-testid=launch-${id}]`, 'data-done', { timeout: 1000 }).catch(() => null)) === 'true') out.push(id)

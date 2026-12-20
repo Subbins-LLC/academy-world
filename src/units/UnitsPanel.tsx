@@ -36,7 +36,8 @@ const toForm = (u: Doc): UnitForm => ({
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
 
 /** Weekly units (SPEC Phase 7): pick this week's unit per class, edit units, draft one with AI from pasted text or a photo of a page. */
-export function UnitsPanel({ onClose }: { onClose: () => void }) {
+/** onBack: shown when Weekly units was opened from Setup's launch checklist, so the owner can return to it. */
+export function UnitsPanel({ onClose, onBack }: { onClose: () => void; onBack?: () => void }) {
   const { t, lang } = useT()
   const { profile } = useSession()
   const a = profile?.academyId ?? ''
@@ -170,10 +171,23 @@ export function UnitsPanel({ onClose }: { onClose: () => void }) {
   const field = 'w-full rounded-lg border border-slate-300 px-2 py-1 text-base outline-none focus:border-indigo-400'
   return (
     <div data-testid="units-panel" className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-2xl bg-slate-50 text-slate-800 shadow-2xl">
-      <div className="flex items-center justify-between border-b bg-white px-4 py-3">
-        <div className="text-xl font-extrabold">📚 {t('weeklyUnits')}</div>
-        <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
+      <div className="flex items-center justify-between gap-2 border-b bg-white px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {onBack && (
+            <button data-testid="units-back-to-setup" onClick={onBack} className="shrink-0 rounded-lg bg-orange-100 px-2.5 py-1.5 text-sm font-semibold text-orange-800 hover:bg-orange-200">
+              ← {lang === 'ko' ? '설정으로' : 'Back to setup'}
+            </button>
+          )}
+          <div className="truncate text-xl font-extrabold">📚 {t('weeklyUnits')}</div>
+        </div>
+        <button data-testid="panel-close" aria-label={lang === 'ko' ? '닫기' : 'Close'} onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
+      {onBack && cls?.currentUnitId && (
+        <div data-testid="units-next-step" className="flex flex-wrap items-center gap-2 border-b bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
+          <span>✓ {lang === 'ko' ? '이번 주 단원이 정해졌어요. 다음: 학생이 초대 링크로 들어오면 준비 끝이에요.' : 'This week’s unit is set. Next: a student joins with their invite link.'}</span>
+          <button onClick={onBack} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700">{lang === 'ko' ? '설정으로 돌아가기' : 'Back to setup'}</button>
+        </div>
+      )}
       {loadErr && <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-red-50 px-4 py-2 text-sm text-red-800"><span>{t('loadFailed')}</span><button onClick={() => setTick((n) => n + 1)} className="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{t('retry')}</button></div>}
       <div className="flex gap-2 border-b bg-white px-4 py-2">
         {classes.map((c) => (

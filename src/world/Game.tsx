@@ -119,6 +119,8 @@ export function Game() {
     return () => window.removeEventListener('pointerdown', close)
   }, [menu])
   const [chooser, setChooser] = useState(false)
+  // Weekly units opened from Setup's launch checklist offers a way back to it.
+  const [unitsFromSetup, setUnitsFromSetup] = useState(false)
   // Escape closes whatever is open on top of the campus: the phone menu, the lesson chooser, or a panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -517,9 +519,9 @@ export function Game() {
       <LessonUI />
       {panel === 'desk' && <FrontDeskChat onClose={() => setPanel(null)} />}
       {panel === 'owner' && <OwnerBoard onClose={() => setPanel(null)} onOpenSetup={() => setPanel('setup')} />}
-      {panel === 'units' && <UnitsPanel onClose={() => setPanel(null)} />}
+      {panel === 'units' && <UnitsPanel onClose={() => (setPanel(null), setUnitsFromSetup(false))} onBack={unitsFromSetup ? () => (setPanel('setup'), setUnitsFromSetup(false)) : undefined} />}
       {panel === 'teacherRoom' && <TeacherRoom onClose={() => setPanel(null)} />}
-      {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} onOpenUnits={() => setPanel('units')} />}
+      {panel === 'setup' && <SetupPanel onClose={() => setPanel(null)} onOpenUnits={() => (setUnitsFromSetup(true), setPanel('units'))} />}
       {panel === 'group' && <GroupClass onClose={() => setPanel(null)} />}
       {panel === 'parent' && <ParentView onClose={() => setPanel(null)} onChat={() => setPanel('desk')} />}
 

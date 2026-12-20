@@ -53,12 +53,16 @@ export function SetupPanel({ onClose, onOpenUnits }: { onClose: () => void; onOp
         <div className="text-xl font-extrabold">⚙️ {t('academySetup')}</div>
         <button data-testid="panel-close" aria-label="Close" onClick={onClose} className="rounded-lg bg-slate-200 px-3 py-1.5 text-sm hover:bg-slate-300">✕</button>
       </div>
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-b bg-white px-4 py-2">
+      {/* The tab row scrolls on a narrow screen: an edge fade + a bigger scroll area make that discoverable. */}
+      <div className="relative">
+      <div className="flex gap-1.5 overflow-x-auto border-b bg-white px-4 py-2">
         {(['settings', 'classes', 'people', 'privacy'] as const).map((k) => (
           <button key={k} data-testid={`setup-tab-${k}`} onClick={() => setTab(k)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold ${tab === k ? 'bg-slate-800 text-white' : 'bg-slate-100'}`}>
             {t(`setup.${k}`)}
           </button>
         ))}
+        <span aria-hidden="true" className="pointer-events-none sticky right-0 ml-1 rounded-full bg-gradient-to-l from-white via-white/80 to-transparent py-1 pl-6 pr-1 text-slate-400">›</span>
+      </div>
       </div>
       {academy.demoLocked && <DemoLockedNote />}
       {steps && <LaunchChecklist steps={steps} onGo={go} />}
