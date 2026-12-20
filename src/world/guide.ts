@@ -55,6 +55,8 @@ export function otherTeacherAt(room: RoomId, x: number, z: number, mine: Teacher
 export const ROLE_PLACES: Record<string, PlaceId[]> = {
   student: ['teacher', 'missionBoard'],
   parent: ['desk', 'childWall'],
-  owner: ['ownerBoard', 'desk', 'teacher', 'teacherDesk'],
-  'teacher-admin': ['teacherDesk', 'teacher'],
+  // Owners and human teachers don't take lessons (only students do), so the guide doesn't send them to the teacher
+  // with "Talk to Ms. Kim" and no action there; the owner can ask Sunny at the front desk and open the teacher's room.
+  owner: ['ownerBoard', 'desk', 'teacherDesk'],
+  'teacher-admin': ['teacherDesk'],
 }

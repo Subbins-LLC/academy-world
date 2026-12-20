@@ -202,7 +202,7 @@ export function Game() {
   // Students: wake Ms. Kim's server on arrival too, not only at the classroom door, so the first greeting is quick.
   // Owners: wake the speed check behind "Measure now".
   useEffect(() => {
-    if (role === 'parent') warmFrontDesk()
+    if (role === 'parent' || role === 'owner') warmFrontDesk()
     if (role === 'student') warmTeacher()
     if (role === 'owner') void httpsCallable(functions, 'ping')({ warm: true }).catch(() => undefined)
   }, [role])
@@ -326,7 +326,7 @@ export function Game() {
     lessonActive || panel ? null
     : chooser ? null
     : spot === 'teacher' && canLesson ? { id: 'start-lesson', text: `🎤 ${t('talkToTeacher')}`, hint: phone ? t('pressToStartPhone') : t('pressToStart'), go: () => setChooser(true), color: 'bg-indigo-600 hover:bg-indigo-700' }
-    : spot === 'desk' && role === 'parent' ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
+    : spot === 'desk' && (role === 'parent' || role === 'owner') ? { id: 'open-desk', text: `💬 ${t('chatWithSunny')}`, hint: '', go: () => setPanel('desk'), color: 'bg-sky-600 hover:bg-sky-700' }
     : spot === 'teacherDesk' && (role === 'teacher-admin' || role === 'owner') ? { id: 'open-teacher-room', text: `🧑‍🏫 ${t('openTeacherRoom')}`, hint: '', go: () => setPanel('teacherRoom'), color: 'bg-emerald-600 hover:bg-emerald-700' }
     : spot === 'ownerBoard' && role === 'owner' ? { id: 'open-board', text: `📋 ${t('openOwnerBoard')}`, hint: '', go: () => setPanel('owner'), color: 'bg-slate-800 hover:bg-slate-700' }
     : spot === 'missionBoard' && canLesson && missionDoneToday ? { id: 'mission-done-here', text: `✅ ${t('missionDoneToday')}`, hint: '', go: () => undefined, color: 'bg-emerald-600 cursor-default' }
