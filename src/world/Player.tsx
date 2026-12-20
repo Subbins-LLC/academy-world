@@ -82,6 +82,12 @@ export function isInteractiveTarget(t: EventTarget | null): boolean {
   return !!el?.closest?.('input, textarea, select, button, a[href], summary, [role="button"], [role="dialog"], [contenteditable=""], [contenteditable="true"]')
 }
 
+/** A key press aimed at text the person is editing. */
+function isEditableTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  return !!el?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
+}
+
 function useHeldKeys(paused: boolean) {
   const held = useRef(new Set<string>())
   const pausedRef = useRef(paused)
@@ -93,7 +99,8 @@ function useHeldKeys(paused: boolean) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       // Behind an overlay the arrows scroll and edit natively; in a field they move the caret.
-      if (!KEY_DIRS[e.code] || pausedRef.current || isInteractiveTarget(e.target)) return
+      // (A HUD button that keeps focus after a click must not stop walking: only text fields keep the arrows.)
+      if (!KEY_DIRS[e.code] || pausedRef.current || isEditableTarget(e.target)) return
       held.current.add(e.code)
       e.preventDefault()
     }

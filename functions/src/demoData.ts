@@ -153,6 +153,7 @@ export function buildDemoData(nowMs = Date.now()) {
     // seven is drifting (their last lesson dips) next to the ones who stopped coming (the owner's "slipping" list).
     const dipping = i % 7 === 3
     const head = i % 3
+    rand() // keeps the seeded random sequence as it was (weak points, interests and ages of later students unchanged)
     let lastClassDay = -1
     for (let d = HISTORY_START; d < HISTORY_END; d += KST.DAY) if (cls.days.includes(kstDow(d))) lastClassDay = d
     for (let day = HISTORY_START; day < HISTORY_END; day += KST.DAY) {
@@ -173,6 +174,7 @@ export function buildDemoData(nowMs = Date.now()) {
       // Answers 1–2: the remembered mistake, then the fixed sentence. Answers 3–5: correct, or a second slip.
       const extra = [0, 1, 2].map((k) => (k < extraOk ? { said: okLines[k], ok: true as const } : { said: m2.said, fix: m2.better, note: m2.text }))
       const score = 4 + 10 + extra.reduce((t, e) => t + ('ok' in e ? 10 : 4), 0)
+      rand() // (the old per-lesson score step drew here; kept so the sequence is unchanged)
       const minutes = 3 + Math.floor(rand() * 3)
       const summary = `Talked about ${topic}. Practised: ${m.text.toLowerCase()}. New phrase: "${phrase}"`
       const lessonId = `${id}-${date.getTime()}`

@@ -256,8 +256,21 @@ export function Landing() {
   }, [reduced, saveData, slowNet, heroVideo])
   const dialogRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
-  // /?start=1 (from the pricing page) opens the free-pilot sign-up straight away.
-  const [form, setForm] = useState<'signup' | 'signin' | null>(() => (new URLSearchParams(location.search).has('start') ? 'signup' : null))
+  // /?start=1 (from the pricing page) opens the free-pilot sign-up straight away, /?signin=1 the sign-in sheet. The
+  // flag is used once and removed from the address (other query and #section kept), so after signing up the new owner
+  // goes straight to their academy and a reload doesn't reopen the sheet.
+  const [form, setForm] = useState<'signup' | 'signin' | null>(() => {
+    const q = new URLSearchParams(location.search)
+    return q.has('start') ? 'signup' : q.has('signin') ? 'signin' : null
+  })
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    if (!q.has('start') && !q.has('signin')) return
+    q.delete('start')
+    q.delete('signin')
+    const rest = q.toString()
+    history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash)
+  }, [])
 
   // Accessible dialog: Escape closes, focus moves into the sheet and returns to the button that opened it, and Tab
   // stays inside the dialog while it is open.

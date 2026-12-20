@@ -235,7 +235,9 @@ try {
       await q.goto(`${BASE}/?e2e=1&as=demo-student@sunshine.demo`)
       const shown = await until(q, async () => (await q.locator('[data-testid=crash-screen]').count()) > 0, 40000)
       const t = (await q.locator('[data-testid=crash-screen]').textContent().catch(() => '')) ?? ''
-      check(shown && (lang === 'en' ? /3D is turned off/.test(t) && /Lockdown Mode/.test(t) : /3D가 꺼져/.test(t)), `${lang}: with 3D turned off, the student sees why and what to do`)
+      // What to do, without telling anyone to switch off a security protection like Lockdown Mode (Dec 19).
+      check(shown && (lang === 'en' ? /3D is turned off/.test(t) && /another browser|hardware acceleration/.test(t) && !/Lockdown/.test(t) : /3D가 꺼져/.test(t) && !/차단 모드를 끄/.test(t)), `${lang}: with 3D turned off, the student sees why and what to do`)
+      check(shown && (await q.locator('[data-testid=crash-signout]').count()) === 1, `${lang}: …with a way out (public pages, sign out) instead of a Home link back into the same campus`)
       await q.screenshot({ path: `${OUT}/no-webgl-${lang}.png` })
       if (!shown) console.log('      console:', logs.slice(0, 4).join(' | '), q.url())
       await c2.close()

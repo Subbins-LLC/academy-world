@@ -69,16 +69,17 @@ try {
     await p.context().close()
   }
 
-  // ---------- 2 + 3: a real owner ----------
+  // ---------- 2 + 3: a real owner (signing up from the pricing page's /?start=1 link) ----------
   {
-    const p = await open(browser, '/?e2e=1')
-    await p.locator('[data-testid=start-academy]').first().click()
+    const p = await open(browser, '/?e2e=1&start=1')
+    check(await until(async () => visible(p, '[data-testid=su-academy]')), '/?start=1 opens the sign-up sheet')
+    check(!/start=1/.test(p.url()) && /e2e=1/.test(p.url()), `the start flag is removed from the address, other parts kept (${p.url().replace(BASE, '')})`)
     await p.locator('[data-testid=su-academy]').fill(`Entry Check Academy ${RUN}`)
     await p.locator('[data-testid=su-owner]').fill('Robin Owner')
     await p.locator('[data-testid=su-email]').fill(`entry-${RUN}@example.test`)
     await p.locator('[data-testid=su-password]').fill('test-password-1')
     await p.locator('[data-testid=su-submit]').click()
-    check(await until(async () => visible(p, '[data-testid=setup-panel]'), 40000), 'a new owner signs up and lands in Setup')
+    check(await until(async () => visible(p, '[data-testid=setup-panel]'), 40000) && !(await visible(p, '[data-testid=pilot-gate]')), 'a new owner signs up and lands in Setup (not the "already signed in" screen)')
     check(await until(async () => (await p.locator('[data-testid=set-currency]').inputValue()) === 'USD', 10000), `a new US academy is in US dollars (${await p.locator('[data-testid=set-currency]').inputValue().catch(() => '?')})`)
     await p.locator('[data-testid=set-teacher-name]').fill('Ms. Rivera')
     await p.locator('[data-testid=set-save]').click()

@@ -115,7 +115,10 @@ try {
   }
   {
     const [ctx, p] = await open(PHONE, '/no-such-page')
-    check(await until(p, async () => (await count(p, '[data-testid=open-signin]')) > 0, 10000), 'an unknown address shows the home page, not a blank screen')
+    // Since Dec 19 an unknown address says so (in both languages) instead of passing for the home page; Home is one tap.
+    check(await until(p, async () => (await count(p, '[data-testid=not-found]')) > 0 && (await count(p, '[data-testid=not-found-home]')) > 0, 10000), 'an unknown address shows "Page not found" with a way home, not a blank screen')
+    await p.locator('[data-testid=not-found-home]').click()
+    check(await until(p, async () => (await count(p, '[data-testid=open-signin]')) > 0, 10000), '…and Home opens the home page')
     await ctx.close()
   }
 

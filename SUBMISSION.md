@@ -126,7 +126,7 @@ Every number below is either measured in the app or taken from a cited source, w
 - *Benchmark:* full-time teachers spend about **1.8 hours a week communicating and co-operating with parents and
   guardians** (OECD, [Results from TALIS 2024](https://doi.org/10.1787/90df6235-en), Table 6.1, lower-secondary
   average).
-- *What the AI staff handle (measured):* Sunny, the AI front desk, answers parents' questions, books free trials and
+- *What the AI staff handle (measured):* Sunny, the AI front desk, answers parents' questions, books trial classes (free when the academy's trial policy says so) and
   moves or cancels classes at any hour (the office check books a trial and shows it on the owner's board in about
   3.6 s). One click writes **weekly reports for 20 students in English and Korean in 4.4 s** (Dec 14) and **7.1 s**
   (Dec 19), in our automated checks against the real models.

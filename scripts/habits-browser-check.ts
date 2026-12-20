@@ -96,9 +96,15 @@ try {
   const fns = getFunctions(app, 'us-central1')
   connectFunctionsEmulator(fns, '127.0.0.1', 5001)
   await signInWithEmailAndPassword(auth, 'demo-student@sunshine.demo', 'academy-world-demo')
-  const refused = await httpsCallable(fns, 'finishLesson')({ turns: [{ who: 'student', text: 'i like cats' }], score: 5, startedAt: Date.now() - 60000, lessonType: 'mission' })
+  // The refusal comes at the start, before any paid model or voice call (since Dec 19); a second save that still
+  // arrives keeps the practice but adds no mission credit.
+  const refused = await httpsCallable(fns, 'teacherTurn')({ start: true, lessonType: 'mission', history: [] })
     .then(() => '', (e: { message?: string }) => e.message ?? '')
-  check(/mission is done/i.test(refused), `with a daily limit on, the server refuses a second mission today (${refused.slice(0, 80)})`)
+  check(/mission is done/i.test(refused), `with a daily limit on, the server refuses to start a second mission today (${refused.slice(0, 80)})`)
+  const before = Number((await db.doc(`streaks/${SID}`).get()).get('missions') ?? 0)
+  await httpsCallable(fns, 'finishLesson')({ turns: [{ who: 'teacher', text: 'Hi!' }, { who: 'student', text: 'i like cats' }, { who: 'student', text: 'i have two cats' }, { who: 'student', text: 'they are black' }], score: 30, startedAt: Date.now() - 60000, lessonType: 'mission', lessonKey: `second-${Date.now()}` }).catch(() => undefined)
+  const after = Number((await db.doc(`streaks/${SID}`).get()).get('missions') ?? 0)
+  check(after === before, `and a second mission saved anyway adds no credit (missions ${before} → ${after})`)
   await db.doc('academies/sunshine').update({ 'settings.dailyPracticeLimit': 0 })
 
   // Practice board toggle
